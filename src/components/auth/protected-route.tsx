@@ -8,17 +8,13 @@ import {
   hasAnyPermission,
   hasAnyRole,
 } from '@/lib/auth/auth-permissions';
-import type {
-  PermissionCode,
-  RoleCode,
-  UserProfileResponse,
-} from '@/types/auth';
+import type { IamPermissionCode, IamRoleCode } from '@/types/iam';
 
 type ProtectedRouteProps = {
   children: ReactNode;
   redirectTo?: string;
-  requiredRoles?: readonly RoleCode[];
-  requiredPermissions?: readonly PermissionCode[];
+  requiredRoles?: readonly IamRoleCode[];
+  requiredPermissions?: readonly IamPermissionCode[];
   requireAllPermissions?: boolean;
 };
 
@@ -30,9 +26,7 @@ export function ProtectedRoute({
   requireAllPermissions = false,
 }: ProtectedRouteProps) {
   const router = useRouter();
-  const hasHydrated = useAuth().hasHydrated;
-  const isAuthenticated = useAuth().isAuthenticated;
-  const user = useAuth().user as UserProfileResponse | null;
+  const { hasHydrated, isAuthenticated, mustChangePassword, user } = useAuth();
 
   useEffect(() => {
     if (!hasHydrated) {
@@ -41,6 +35,11 @@ export function ProtectedRoute({
 
     if (!isAuthenticated) {
       router.replace(redirectTo);
+      return;
+    }
+
+    if (mustChangePassword) {
+      router.replace('/change-password');
       return;
     }
 
@@ -65,6 +64,7 @@ export function ProtectedRoute({
   }, [
     hasHydrated,
     isAuthenticated,
+    mustChangePassword,
     redirectTo,
     requiredPermissions,
     requiredRoles,
@@ -73,7 +73,7 @@ export function ProtectedRoute({
     user,
   ]);
 
-  if (!hasHydrated || !isAuthenticated) {
+  if (!hasHydrated || !isAuthenticated || mustChangePassword) {
     return null;
   }
 

@@ -43,8 +43,8 @@ export function UserDropdown() {
     return (
       <div className="flex items-center gap-2 border-l border-cyan/15 pl-3 select-none opacity-50">
         <Avatar
-          avatarUrl={user?.avatarUrl || null}
-          fullName={user?.fullName || user?.username || 'N/A'}
+          avatarUrl={null}
+          fullName={user?.display_name || user?.username || 'N/A'}
           size="sm"
           variant="square"
         />
@@ -53,7 +53,7 @@ export function UserDropdown() {
             {user?.username || 'N/A'}
           </div>
           <div className="label-mono text-[9px] text-muted-foreground">
-            {getRoleName(user?.roleCodes?.[0]) || 'N/A'}
+            {getRoleName(user?.role) || 'N/A'}
           </div>
         </div>
         <ChevronDown className="size-3.5 text-muted-foreground" />
@@ -69,8 +69,8 @@ export function UserDropdown() {
       <DropdownMenu.Trigger asChild>
         <button className="flex items-center gap-2 border-l border-cyan/15 pl-3 select-none focus:outline-none group cursor-pointer text-left">
           <Avatar
-            avatarUrl={user?.avatarUrl || null}
-            fullName={user?.fullName || user?.username || 'N/A'}
+            avatarUrl={null}
+            fullName={user?.display_name || user?.username || 'N/A'}
             size="sm"
             variant="square"
           />
@@ -79,7 +79,7 @@ export function UserDropdown() {
               {user?.username || 'N/A'}
             </div>
             <div className="label-mono text-[9px] text-muted-foreground">
-              {getRoleName(user?.roleCodes?.[0]) || 'N/A'}
+              {getRoleName(user?.role) || 'N/A'}
             </div>
           </div>
           <ChevronDown className="size-3.5 text-muted-foreground group-hover:text-cyan transition-colors" />
@@ -96,7 +96,7 @@ export function UserDropdown() {
           <div className="flex items-center gap-2.5 px-3 py-2.5 border-b border-foreground/15">
             <div className="leading-tight min-w-0">
               <div className="text-sm font-semibold text-foreground truncate">
-                {user?.fullName || user?.username || 'N/A'}
+                {user?.display_name || user?.username || 'N/A'}
               </div>
               <div className="text-[11px] text-muted-foreground font-semibold truncate">
                 {user?.email || 'N/A'}

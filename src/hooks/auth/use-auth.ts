@@ -3,33 +3,36 @@ import { useAuthStore } from '@/stores/auth-store';
 export function useAuth() {
   const user = useAuthStore((state) => state.user);
   const accessToken = useAuthStore((state) => state.accessToken);
-  const refreshToken = useAuthStore((state) => state.refreshToken);
-  const sessionId = useAuthStore((state) => state.sessionId);
+  const csrfToken = useAuthStore((state) => state.csrfToken);
+  const mustChangePassword = useAuthStore((state) => state.mustChangePassword);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
+  const sessionRestoreError = useAuthStore(
+    (state) => state.sessionRestoreError
+  );
   const isAuthenticated = useAuthStore(
-    (state) => !!state.accessToken && !!state.refreshToken
+    (state) =>
+      !!state.accessToken && (state.user !== null || state.mustChangePassword)
   );
 
   return {
     user,
     accessToken,
-    refreshToken,
-    sessionId,
+    csrfToken,
+    mustChangePassword,
     hasHydrated,
+    sessionRestoreError,
     isAuthenticated,
   };
 }
 
 export function useAuthActions() {
-  const login = useAuthStore((state) => state.login);
-  const logout = useAuthStore((state) => state.logout);
-  const setTokens = useAuthStore((state) => state.setTokens);
+  const setBrowserSession = useAuthStore((state) => state.setBrowserSession);
+  const clearSession = useAuthStore((state) => state.clearSession);
   const setUser = useAuthStore((state) => state.setUser);
 
   return {
-    login,
-    logout,
-    setTokens,
+    setBrowserSession,
+    clearSession,
     setUser,
   };
 }

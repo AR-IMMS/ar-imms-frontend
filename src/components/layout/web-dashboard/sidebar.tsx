@@ -19,14 +19,19 @@ import isActivePath from '@/lib/utils/isActivePath';
 import { useSidebar } from '@/hooks/common/use-ui-config';
 import { Tooltip } from '@/components/common/tooltip';
 import { useAuth } from '@/hooks/auth/use-auth';
-import { hasAnyRole, hasRole } from '@/lib/auth/auth-permissions';
-import type { UserProfileResponse } from '@/types/auth';
+import {
+  hasAnyRole,
+  hasPermission,
+  hasRole,
+} from '@/lib/auth/auth-permissions';
+import type { IamCurrentPrincipal, IamPermissionCode } from '@/types/iam';
 
 type NavItem = {
   icon: LucideIcon;
   label: string;
   to: string;
   badge?: string;
+  requiredPermission?: IamPermissionCode;
 };
 
 type NavSection = {
@@ -40,11 +45,17 @@ const sections: NavSection[] = [
     items: [
       // { icon: LayoutGrid, label: "Overview", to: "/overview" },
       // { icon: Gauge, label: "Operations", to: "/operations" },
-      { icon: Activity, label: 'Monitoring', to: '/monitoring' },
+      {
+        icon: Activity,
+        label: 'Monitoring',
+        to: '/monitoring',
+        requiredPermission: 'monitoring:read',
+      },
       {
         icon: AlertTriangle,
         label: 'Alerts & Tickets',
         to: '/tickets',
+        requiredPermission: 'ticket:read',
       },
       // { icon: FileText, label: "Audit Logs", to: "/audit" },
     ],
@@ -52,8 +63,18 @@ const sections: NavSection[] = [
   {
     title: 'Management',
     items: [
-      { icon: Users, label: 'Users', to: '/users' },
-      { icon: Server, label: 'Assets', to: '/assets' },
+      {
+        icon: Users,
+        label: 'Users',
+        to: '/users',
+        requiredPermission: 'user:read',
+      },
+      {
+        icon: Server,
+        label: 'Assets',
+        to: '/assets',
+        requiredPermission: 'asset:read',
+      },
     ],
   },
 ];
@@ -63,10 +84,10 @@ const footerItems: NavItem[] = [
   { icon: LifeBuoy, label: 'Support', to: '/support' },
 ];
 
-function getTicketNavTarget(user: UserProfileResponse | null) {
+function getTicketNavTarget(user: IamCurrentPrincipal | null) {
   if (
-    hasRole(user, 'MAINTENANCE_TECHNICIAN') &&
-    !hasAnyRole(user, ['IT_ADMINISTRATOR', 'SYSTEM_MONITORING_OPERATOR'])
+    hasRole(user, 'TECHNICIAN') &&
+    !hasAnyRole(user, ['IT_ADMIN', 'OPERATOR'])
   ) {
     return '/tickets/me';
   }
@@ -74,15 +95,23 @@ function getTicketNavTarget(user: UserProfileResponse | null) {
   return '/tickets';
 }
 
-function buildSections(user: UserProfileResponse | null): NavSection[] {
+function buildSections(user: IamCurrentPrincipal | null): NavSection[] {
   const ticketTarget = getTicketNavTarget(user);
 
-  return sections.map((section) => ({
-    ...section,
-    items: section.items.map((item) =>
-      item.to === '/tickets' ? { ...item, to: ticketTarget } : item
-    ),
-  }));
+  return sections
+    .map((section) => ({
+      ...section,
+      items: section.items
+        .filter(
+          (item) =>
+            !item.requiredPermission ||
+            hasPermission(user, item.requiredPermission)
+        )
+        .map((item) =>
+          item.to === '/tickets' ? { ...item, to: ticketTarget } : item
+        ),
+    }))
+    .filter((section) => section.items.length > 0);
 }
 
 /* ---------- Helper Components ---------- */
@@ -179,7 +208,7 @@ export default function Sidebar() {
   const pathname = usePathname();
   const { isCollapsed, toggleSidebar } = useSidebar();
   const { user } = useAuth();
-  const visibleSections = buildSections(user as UserProfileResponse | null);
+  const visibleSections = buildSections(user);
 
   return (
     <div

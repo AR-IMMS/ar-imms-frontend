@@ -1,47 +1,44 @@
-import { USER_PERMISSION } from '@/types/auth';
 import type {
-  PermissionCode,
-  RoleCode,
-  UserProfileResponse,
-} from '@/types/auth';
+  IamCurrentPrincipal,
+  IamPermissionCode,
+  IamRoleCode,
+} from '@/types/iam';
 
 export function hasPermission(
-  user: UserProfileResponse | null,
-  permission: PermissionCode
+  user: IamCurrentPrincipal | null,
+  permission: IamPermissionCode
 ): boolean {
-  return user?.permissions?.includes(permission) ?? false;
+  return user?.effective_permissions.includes(permission) ?? false;
 }
 
 export function hasAnyPermission(
-  user: UserProfileResponse | null,
-  permissions: readonly PermissionCode[]
+  user: IamCurrentPrincipal | null,
+  permissions: readonly IamPermissionCode[]
 ): boolean {
   return permissions.some((permission) => hasPermission(user, permission));
 }
 
 export function hasAllPermissions(
-  user: UserProfileResponse | null,
-  permissions: readonly PermissionCode[]
+  user: IamCurrentPrincipal | null,
+  permissions: readonly IamPermissionCode[]
 ): boolean {
   return permissions.every((permission) => hasPermission(user, permission));
 }
 
 export function hasRole(
-  user: UserProfileResponse | null,
-  role: RoleCode
+  user: IamCurrentPrincipal | null,
+  role: IamRoleCode
 ): boolean {
-  return user?.roleCodes.includes(role) ?? false;
+  return user?.role === role;
 }
 
 export function hasAnyRole(
-  user: UserProfileResponse | null,
-  roles: readonly RoleCode[]
+  user: IamCurrentPrincipal | null,
+  roles: readonly IamRoleCode[]
 ): boolean {
   return roles.some((role) => hasRole(user, role));
 }
 
-export function isAdminUser(user: UserProfileResponse | null): boolean {
-  return hasRole(user, 'IT_ADMINISTRATOR');
+export function isAdminUser(user: IamCurrentPrincipal | null): boolean {
+  return hasRole(user, 'IT_ADMIN');
 }
-
-export { USER_PERMISSION };

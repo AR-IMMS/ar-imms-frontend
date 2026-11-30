@@ -1,11 +1,3 @@
-export const AUTH_ENDPOINTS = {
-  LOGIN: '/api/v1/auth/login',
-  REFRESH: '/api/v1/auth/refresh',
-  LOGOUT: '/api/v1/auth/logout',
-  ME: '/api/v1/auth/me',
-  CHANGE_PASSWORD: '/api/v1/auth/change-password',
-} as const;
-
 export const IDENTITY_ENDPOINTS = {
   GET_ROLES: '/api/v1/iam/roles',
   CREATE_USERS: '/api/v1/users',
@@ -17,6 +9,30 @@ export const IDENTITY_ENDPOINTS = {
   UPDATE_USER_ROLES: (userId: string) =>
     `/api/v1/users/${encodeURIComponent(userId)}/role`,
   GET_TECHNICIANS: '/technicians',
+} as const;
+
+export const IAM_API_ENDPOINTS = {
+  BROWSER_LOGIN: '/api/v1/auth/browser/login',
+  BROWSER_REFRESH: '/api/v1/auth/browser/refresh',
+  BROWSER_LOGOUT: '/api/v1/auth/browser/logout',
+  CURRENT_PRINCIPAL: '/api/v1/auth/me',
+  PRESENCE_HEARTBEAT: '/api/v1/auth/me/presence/heartbeat',
+  PRESENCE_PREFERENCE: '/api/v1/auth/me/presence-preference',
+  CHANGE_PASSWORD: '/api/v1/auth/change-password',
+  USERS: '/api/v1/users',
+  USER_BY_ID: (userId: string) => `/api/v1/users/${encodeURIComponent(userId)}`,
+  USER_ROLE: (userId: string) =>
+    `/api/v1/users/${encodeURIComponent(userId)}/role`,
+  USER_ADDITIONAL_PERMISSIONS: (userId: string) =>
+    `/api/v1/users/${encodeURIComponent(userId)}/additional-permissions`,
+  USER_STATUS: (userId: string) =>
+    `/api/v1/users/${encodeURIComponent(userId)}/status`,
+  USER_RESET_PASSWORD: (userId: string) =>
+    `/api/v1/users/${encodeURIComponent(userId)}/reset-password`,
+  USER_REVOKE_SESSIONS: (userId: string) =>
+    `/api/v1/users/${encodeURIComponent(userId)}/revoke-sessions`,
+  ROLES: '/api/v1/iam/roles',
+  PERMISSIONS: '/api/v1/iam/permissions',
 } as const;
 
 export const ASSET_ENDPOINTS = {

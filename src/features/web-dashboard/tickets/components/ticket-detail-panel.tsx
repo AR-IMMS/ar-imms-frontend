@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/auth/use-auth';
+import { getRoleName } from '@/lib/utils/roleConverter';
 import {
   useAddTicketCommentMutation,
   useAssignTicketMutation,
@@ -29,6 +30,7 @@ import {
   useTicketEvidenceQuery,
 } from '@/hooks/tickets/use-ticket-queries';
 import type { TechnicianOption, TicketProps } from '@/types/ticket';
+import type { IamCurrentPrincipal } from '@/types/iam';
 import {
   formatDateTime,
   getTechnicianName,
@@ -906,20 +908,14 @@ function resolveActorName(
 function resolveActorProfile(
   actorUserId: string,
   technicians: TechnicianOption[],
-  currentUser: {
-    id?: string;
-    fullName?: string;
-    username?: string;
-    roleCodes?: string[];
-  } | null
+  currentUser: IamCurrentPrincipal | null
 ) {
-  if (currentUser?.id === actorUserId) {
+  if (currentUser?.user_id === actorUserId) {
+    const name = currentUser.display_name ?? currentUser.username;
     return {
-      name: currentUser.fullName ?? currentUser.username ?? 'Operator',
-      initials: getInitials(
-        currentUser.fullName ?? currentUser.username ?? 'Operator'
-      ),
-      role: formatActorRole(currentUser.roleCodes),
+      name,
+      initials: getInitials(name),
+      role: getRoleName(currentUser.role),
     };
   }
 
@@ -947,11 +943,4 @@ function getInitials(name: string) {
     .map((part) => part.charAt(0))
     .join('')
     .toUpperCase();
-}
-
-function formatActorRole(roleCodes?: string[]) {
-  if (roleCodes?.includes('SYSTEM_MONITORING_OPERATOR')) return 'Operator';
-  if (roleCodes?.includes('IT_ADMINISTRATOR')) return 'Administrator';
-  if (roleCodes?.includes('MAINTENANCE_TECHNICIAN')) return 'Technician';
-  return 'Operator';
 }

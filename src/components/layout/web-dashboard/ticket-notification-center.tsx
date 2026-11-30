@@ -23,17 +23,14 @@ import {
   type TicketNotification,
   type TicketNotificationTone,
 } from '@/features/web-dashboard/tickets/lib/ticket-notifications';
-import type { UserProfileResponse } from '@/types/auth';
 
 const MAX_VISIBLE_NOTIFICATIONS = 40;
 
 export function TicketNotificationCenter() {
   const router = useRouter();
   const { accessToken, isAuthenticated, user } = useAuth();
-  const profile = user as UserProfileResponse | null;
   const shouldUseAssignedTickets =
-    hasRole(profile, 'MAINTENANCE_TECHNICIAN') &&
-    !hasAnyRole(profile, ['IT_ADMINISTRATOR', 'SYSTEM_MONITORING_OPERATOR']);
+    hasRole(user, 'TECHNICIAN') && !hasAnyRole(user, ['IT_ADMIN', 'OPERATOR']);
   const allTicketsQuery = useTicketsQuery(undefined, !shouldUseAssignedTickets);
   const assignedTicketsQuery = useMyTicketsQuery(
     undefined,
@@ -46,7 +43,7 @@ export function TicketNotificationCenter() {
   const realtime = useTicketEventNotifications({
     accessToken,
     enabled: isAuthenticated,
-    userId: user?.id,
+    userId: user?.user_id,
   });
   const snapshotNotifications = useMemo(
     () => buildTicketNotifications(ticketsQuery.data ?? []),
@@ -57,7 +54,7 @@ export function TicketNotificationCenter() {
       mergeNotifications([...realtime.notifications, ...snapshotNotifications]),
     [realtime.notifications, snapshotNotifications]
   );
-  const storageKey = `ar-imms:ticket-notifications:read:${user?.id ?? 'operator'}`;
+  const storageKey = `ar-imms:ticket-notifications:read:${user?.user_id ?? 'operator'}`;
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState(false);
 

@@ -1,15 +1,7 @@
 export const AUTH_HEADERS = {
   SKIP_AUTH_INJECTION: 'X-Skip-Auth-Injection',
   SKIP_AUTH_REFRESH: 'X-Skip-Auth-Refresh',
-  AUTH_RETRY: 'X-Ky-Auth-Retry',
 } as const;
-
-export const AUTH_ERROR_CODES = new Set([
-  'TOKEN_EXPIRED',
-  'INVALID_TOKEN',
-  'MISSING_TOKEN',
-  'UNAUTHORIZED',
-]);
 
 export type RoleCode =
   'IT_ADMINISTRATOR' | 'MAINTENANCE_TECHNICIAN' | 'SYSTEM_MONITORING_OPERATOR';
@@ -77,32 +69,6 @@ export interface USER {
   roleCodes: RoleCode[];
   status: UserStatus;
   permissions?: PermissionCode[];
-}
-
-export interface AuthTokens {
-  accessToken: string;
-  refreshToken: string;
-  sessionId: string;
-}
-
-export interface LoginRequestPayload {
-  email: string;
-  password: string;
-}
-
-export interface LoginResponse {
-  user: UserProfileResponse;
-  tokens: AuthTokens;
-}
-
-export interface RefreshTokenRequestPayload {
-  sessionId: string;
-  refreshToken: string;
-}
-
-export interface ChangePasswordRequestPayload {
-  currentPassword: string;
-  newPassword: string;
 }
 
 export interface UserProfileResponse extends USER {

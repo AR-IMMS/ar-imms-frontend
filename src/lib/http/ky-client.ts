@@ -1,5 +1,6 @@
-import ky from 'ky';
+import ky, { HTTPError } from 'ky';
 import { AUTH_HEADERS } from '@/types/auth';
+import { IAM_API_ENDPOINTS } from '@/lib/react-query/api-endpoint';
 import { handleAuthError } from '../auth/auth-handlers';
 import { useAuthStore } from '@/stores/auth-store';
 import type {
@@ -8,7 +9,7 @@ import type {
   FieldError,
   ValidationErrorCode,
 } from '@/types/api';
-import { clearState } from '@/hooks/auth/use-auth-mutation';
+import { clearAuthState } from '@/lib/auth/browser-session';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? '';
 const DEFAULT_TIMEOUT = 15_000;
@@ -34,6 +35,7 @@ export const kyClient = ky.create({
         // Kiểm tra xem request này có yêu cầu bỏ qua việc tiêm token không
         if (request.headers.has(AUTH_HEADERS.SKIP_AUTH_INJECTION)) {
           request.headers.delete(AUTH_HEADERS.SKIP_AUTH_INJECTION);
+          request.headers.delete(AUTH_HEADERS.SKIP_AUTH_REFRESH);
           return;
         }
 
@@ -47,9 +49,9 @@ export const kyClient = ky.create({
     ],
     afterResponse: [
       async ({ request, response }) => {
-        const shouldSkipAuthRefresh = request.headers.has(
-          AUTH_HEADERS.SKIP_AUTH_REFRESH
-        );
+        const shouldSkipAuthRefresh =
+          request.headers.has(AUTH_HEADERS.SKIP_AUTH_REFRESH) ||
+          isBrowserAuthEndpoint(request.url);
 
         const contentType = response.headers.get('content-type');
         let problemResponse: ErrorResponse | null = null;
@@ -71,27 +73,21 @@ export const kyClient = ky.create({
         if (!response.ok) {
           const apiError = toApiError(problemResponse, response);
 
-          const hasRetriedAuth = request.headers.has(AUTH_HEADERS.AUTH_RETRY);
-
-          // Nếu gặp lỗi 401 và KHÔNG mang cờ chặn refresh
           if (response.status === 401 && !shouldSkipAuthRefresh) {
-            if (!hasRetriedAuth) {
-              try {
-                const newToken = await handleAuthError(apiError);
+            const newToken = await handleAuthError(apiError);
+            const newRequest = request.clone();
+            newRequest.headers.set('Authorization', `Bearer ${newToken}`);
 
-                if (newToken) {
-                  const newRequest = request.clone();
-                  newRequest.headers.set('Authorization', `Bearer ${newToken}`);
-                  newRequest.headers.set(AUTH_HEADERS.AUTH_RETRY, 'true');
-
-                  return ky(newRequest);
-                }
-              } catch (refreshError) {
-                throw refreshError;
+            try {
+              return await ky(newRequest);
+            } catch (retryError: unknown) {
+              if (
+                retryError instanceof HTTPError &&
+                retryError.response.status === 401
+              ) {
+                clearAuthState();
               }
-            } else {
-              // Đã retry nhưng vẫn bị 401 -> Token mới cũng không hợp lệ hoặc session đã bị huỷ
-              clearState();
+              throw retryError;
             }
           }
 
@@ -102,6 +98,15 @@ export const kyClient = ky.create({
     ],
   },
 });
+
+function isBrowserAuthEndpoint(requestUrl: string): boolean {
+  const pathname = new URL(requestUrl).pathname;
+  return [
+    IAM_API_ENDPOINTS.BROWSER_LOGIN,
+    IAM_API_ENDPOINTS.BROWSER_REFRESH,
+    IAM_API_ENDPOINTS.BROWSER_LOGOUT,
+  ].some((endpoint) => pathname.endsWith(endpoint));
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;

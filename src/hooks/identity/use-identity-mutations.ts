@@ -2,7 +2,6 @@ import { useMutation } from '@tanstack/react-query';
 import { identityService } from '@/services/identity/identity-service';
 import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';
-import { useAuthStore } from '@/stores/auth-store';
 import type { ListResponse } from '@/types/api';
 import type {
   CreateUserRequestPayload,
@@ -69,15 +68,6 @@ function syncUpdatedUserCaches(updatedUser: UserProfileResponse) {
       return cachedData;
     }
   );
-
-  const currentUser = queryClient.getQueryData<UserProfileResponse | null>(
-    queryKeys.auth.currentUser()
-  );
-
-  if (currentUser?.id === updatedUser.id) {
-    queryClient.setQueryData(queryKeys.auth.currentUser(), updatedUser);
-    useAuthStore.getState().setUser(updatedUser);
-  }
 }
 
 function createOptimisticUser(

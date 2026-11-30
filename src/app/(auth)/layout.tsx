@@ -1,24 +1,42 @@
 'use client';
 
 import { useEffect, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/auth/use-auth';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const { hasHydrated, isAuthenticated } = useAuth();
+  const pathname = usePathname();
+  const { hasHydrated, isAuthenticated, mustChangePassword, user } = useAuth();
 
   useEffect(() => {
     if (hasHydrated && isAuthenticated) {
-      router.replace('/');
+      const target = mustChangePassword
+        ? '/change-password'
+        : user?.role === 'TECHNICIAN'
+          ? '/tickets/me'
+          : '/tickets';
+      if (pathname !== target) {
+        router.replace(target);
+      }
     }
-  }, [hasHydrated, isAuthenticated, router]);
+  }, [
+    hasHydrated,
+    isAuthenticated,
+    mustChangePassword,
+    pathname,
+    router,
+    user?.role,
+  ]);
 
   if (!hasHydrated) {
     return <div className="min-h-dvh bg-(--background)" aria-hidden="true" />;
   }
 
-  if (isAuthenticated) {
+  if (
+    isAuthenticated &&
+    !(mustChangePassword && pathname === '/change-password')
+  ) {
     return <div className="min-h-dvh bg-(--background)" aria-hidden="true" />;
   }
 

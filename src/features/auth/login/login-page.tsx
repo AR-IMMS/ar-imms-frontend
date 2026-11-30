@@ -4,25 +4,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { motion } from 'framer-motion';
 import { Activity, ArrowRight, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 import { useLoginMutation } from '@/hooks/auth/use-auth-mutation';
-import type { LoginRequestPayload } from '@/types/auth';
-
-function getPostLoginRoute(roleCodes: readonly string[]) {
-  if (
-    roleCodes.includes('MAINTENANCE_TECHNICIAN') &&
-    !roleCodes.includes('SYSTEM_MONITORING_OPERATOR') &&
-    !roleCodes.includes('IT_ADMINISTRATOR')
-  ) {
-    return '/tickets/me';
-  }
-
-  return '/tickets';
-}
+import { useAuth } from '@/hooks/auth/use-auth';
+import type { IamLoginRequest } from '@/types/iam';
 
 const loginSchema = z.object({
-  email: z.string().email('Please enter a valid email address'),
+  identifier: z.string().trim().min(1, 'Please enter your email or username'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
 });
 
@@ -54,26 +42,25 @@ const CAPABILITY_RAIL = [
 ] as const;
 
 export function LoginPage() {
-  const router = useRouter();
   const loginMutation = useLoginMutation();
+  const { sessionRestoreError } = useAuth();
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: '',
+      identifier: '',
       password: '',
     },
     mode: 'onSubmit',
   });
 
   async function onSubmit(values: LoginFormValues) {
-    const payload: LoginRequestPayload = {
-      email: values.email,
+    const payload: IamLoginRequest = {
+      identifier: values.identifier,
       password: values.password,
     };
 
-    const response = await loginMutation.mutateAsync(payload);
-    router.replace(getPostLoginRoute(response.user.roleCodes));
+    await loginMutation.mutateAsync(payload);
   }
 
   return (
@@ -157,26 +144,26 @@ export function LoginPage() {
                 className="space-y-5"
                 onSubmit={form.handleSubmit(onSubmit)}
               >
-                {/* Email Field */}
+                {/* Identifier Field */}
                 <div className="space-y-2">
                   <label
-                    htmlFor="email"
+                    htmlFor="identifier"
                     className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground flex items-center justify-between"
                   >
-                    <span>Email</span>
+                    <span>Email or username</span>
                   </label>
                   <input
-                    id="email"
-                    type="email"
-                    autoComplete="email"
+                    id="identifier"
+                    type="text"
+                    autoComplete="username"
                     className="h-11 w-full rounded-lg border border-border bg-background/60 px-3.5 text-xs text-foreground font-mono placeholder:text-muted-foreground/60 placeholder:font-mono outline-none transition-all duration-300 focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20 focus:bg-background"
-                    placeholder="operator@company.com"
-                    {...form.register('email')}
+                    placeholder="Email or username"
+                    {...form.register('identifier')}
                   />
-                  {form.formState.errors.email ? (
+                  {form.formState.errors.identifier ? (
                     <p className="flex items-center gap-1.5 text-[11px] font-mono text-rose-400 mt-1">
                       <TriangleAlert className="h-3.5 w-3.5 shrink-0" />
-                      {form.formState.errors.email.message}
+                      {form.formState.errors.identifier.message}
                     </p>
                   ) : null}
                 </div>
@@ -206,14 +193,14 @@ export function LoginPage() {
                 </div>
 
                 {/* Mutation Error readout */}
-                {loginMutation.error ? (
+                {loginMutation.error || sessionRestoreError ? (
                   <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-3 text-xs font-mono text-rose-400 flex items-start gap-2">
                     <TriangleAlert className="h-4 w-4 shrink-0 mt-0.5" />
                     <div>
                       <span className="font-semibold block uppercase text-[10px] tracking-wider text-rose-500 mb-0.5">
                         Authorization Error
                       </span>
-                      {(loginMutation.error as Error).message}
+                      {loginMutation.error?.message ?? sessionRestoreError}
                     </div>
                   </div>
                 ) : null}
