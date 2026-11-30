@@ -1,289 +1,228 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useCreateUserMutation } from '@/hooks/identity/use-identity-mutations';
+import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
-import type { RoleCode, CreateUserRequestPayload } from '@/types/auth';
+import type { IamCreateUserRequest, IamRoleCode } from '@/types/iam';
+import { useCreateUserMutation } from '@/hooks/identity/use-identity-mutations';
+import { useRolesQuery } from '@/hooks/identity/use-identity-queries';
 import ModalLayout from '@/components/layout/modal-layout';
 import IdentityFields from './components/identity-fields';
 import RoleSelector from './components/role-selector';
 import UserPreview from './components/user-preview';
+import { getIamErrorMessage, getIamFieldError } from './lib/api-error';
 
 interface AddUserModalProps {
   onClose: () => void;
 }
 
 interface FormErrors {
-  fullName?: string;
+  display_name?: string;
   username?: string;
   email?: string;
-  department?: string;
-  roleCodes?: string;
-  apiError?: string;
-}
-
-interface FormDataState {
-  fullName: string;
-  username: string;
-  email: string;
-  phoneNumber: string;
-  jobTitle: string;
-  department: string;
-  avatarUrl: string;
+  role?: string;
 }
 
 export default function AddUserModal({ onClose }: AddUserModalProps) {
-  const createUserMutation = useCreateUserMutation();
-
-  // Form states
-  const [formData, setFormData] = useState<FormDataState>({
-    fullName: '',
-    username: '',
-    email: '',
-    phoneNumber: '',
-    jobTitle: '',
-    department: '',
-    avatarUrl: '',
-  });
-  const [selectedRoles, setSelectedRoles] = useState<RoleCode[]>([]);
-
-  // Validation & error states
+  const [displayName, setDisplayName] = useState('');
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [selectedRole, setSelectedRole] = useState<IamRoleCode | ''>('');
   const [errors, setErrors] = useState<FormErrors>({});
-  const [loadingText, setLoadingText] = useState('PROCESSING...');
+  const [temporaryPassword, setTemporaryPassword] = useState<string | null>(
+    null
+  );
+  const rolesQuery = useRolesQuery();
+  const roles = rolesQuery.data ?? [];
+  const selectedRoleEntry =
+    roles.find((role) => role.code === selectedRole) ?? null;
+  const createUserMutation = useCreateUserMutation((password) => {
+    setTemporaryPassword(password);
+  });
 
-  // Monospace animated text loader for button
-  useEffect(() => {
-    if (!createUserMutation.isPending) return;
-    const frames = ['PROCESSING.  ', 'PROCESSING.. ', 'PROCESSING...'];
-    let i = 0;
-    const interval = setInterval(() => {
-      setLoadingText(frames[i % frames.length]);
-      i++;
-    }, 400);
-    return () => clearInterval(interval);
-  }, [createUserMutation.isPending]);
+  function clearFieldError(field: keyof FormErrors) {
+    setErrors((previous) => ({ ...previous, [field]: undefined }));
+  }
 
-  // Toggle role selection
-  const handleRoleToggle = (role: RoleCode) => {
-    setSelectedRoles((prev) => {
-      const isSelected = prev.includes(role);
-      const next = isSelected
-        ? prev.filter((r) => r !== role)
-        : [...prev, role];
-      // Clear error if selection is made
-      if (next.length > 0 && errors.roleCodes) {
-        setErrors((err) => ({ ...err, roleCodes: undefined }));
-      }
-      return next;
-    });
-  };
-
-  const handleInputChange = (field: keyof FormDataState, value: string) => {
-    let cleanValue = value;
-
-    // Logic đặc thù xử lý dọn dẹp kí tự của username trực tiếp khi gõ
-    if (field === 'username') {
-      cleanValue = value.replace(/[^a-zA-Z0-9_-]/g, '');
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (createUserMutation.isPending) {
+      return;
     }
 
-    setFormData((prev) => ({ ...prev, [field]: cleanValue }));
+    const trimmedUsername = username.trim();
+    const trimmedEmail = email.trim();
+    const trimmedDisplayName = displayName.trim();
+    const nextErrors: FormErrors = {};
 
-    // Tự động xóa lỗi của trường đó nếu người dùng bắt đầu nhập lại dữ liệu
-    const errorKey = field as keyof FormErrors;
-    if (errors[errorKey]) {
-      setErrors((err) => ({ ...err, [errorKey]: undefined }));
+    if (trimmedUsername.length < 3 || trimmedUsername.length > 64) {
+      nextErrors.username = 'Username must be between 3 and 64 characters.';
     }
-  };
-
-  // Form submission
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (createUserMutation.isPending) return;
-
-    // Reset API error
-    setErrors((err) => ({ ...err, apiError: undefined }));
-
-    const newErrors: FormErrors = {};
-    const {
-      fullName,
-      username,
-      email,
-      phoneNumber,
-      jobTitle,
-      department,
-      avatarUrl,
-    } = formData;
-
-    if (!fullName.trim()) {
-      newErrors.fullName = 'Full name is required.';
+    if (
+      trimmedEmail.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
+    ) {
+      nextErrors.email =
+        'Enter a valid email address (maximum 254 characters).';
+    }
+    if (trimmedDisplayName.length > 0 && trimmedDisplayName.length > 128) {
+      nextErrors.display_name = 'Display name must be at most 128 characters.';
+    }
+    if (!selectedRole || !roles.some((role) => role.code === selectedRole)) {
+      nextErrors.role = 'Select a role from the IAM catalog.';
     }
 
-    if (!username.trim()) {
-      newErrors.username = 'Username is required.';
-    } else if (/\s/.test(username) || !/^[a-zA-Z0-9_-]+$/.test(username)) {
-      newErrors.username =
-        'Username must not contain spaces or special characters.';
-    }
-
-    const emailLower = email.trim().toLowerCase();
-    const isEmailValidPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLower);
-    const endsWithAllowedDomain =
-      emailLower.endsWith('@gmail.com') || emailLower.endsWith('@arimms.io');
-
-    if (!email.trim()) {
-      newErrors.email = 'Email address is required.';
-    } else if (!isEmailValidPattern) {
-      newErrors.email = 'Must be a valid email address.';
-    } else if (!endsWithAllowedDomain) {
-      newErrors.email =
-        'Organization email must end with @gmail.com or @arimms.io.';
-    }
-
-    if (selectedRoles.length === 0) {
-      newErrors.roleCodes = 'At least one role must be selected.';
-    }
-
-    // Set errors and abort if invalid
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0 || !selectedRole) {
       toast.error('Please correct the highlighted fields.');
       return;
     }
 
-    // Construct final payload
-    const payload: CreateUserRequestPayload = {
-      username: username.trim(),
-      email: email.trim(),
-      fullName: fullName.trim(),
-      phoneNumber: phoneNumber.trim() || undefined,
-      jobTitle: jobTitle.trim() || undefined,
-      department: department.trim(),
-      avatarUrl: avatarUrl.trim() || undefined,
-      roleCodes: selectedRoles,
+    const payload: IamCreateUserRequest = {
+      username: trimmedUsername,
+      email: trimmedEmail,
+      role: selectedRole,
+      ...(trimmedDisplayName ? { display_name: trimmedDisplayName } : {}),
     };
 
     try {
       await createUserMutation.mutateAsync(payload);
-      onClose();
-    } catch (err) {
-      console.error('AddUserModal submit failure:', err);
-      let errorMsg = 'Failed to create user. Please try again.';
-      let targetField: keyof FormErrors = 'apiError';
-
-      // Try parsing the error payload
-      if (err && typeof err === 'object') {
-        const errorWithMsg = err as {
-          message?: string;
-          json?: () => Promise<unknown>;
-        };
-        const rawMsg = errorWithMsg.message || '';
-        errorMsg = rawMsg;
-
-        if (rawMsg.toLowerCase().includes('email')) {
-          targetField = 'email';
-        } else if (rawMsg.toLowerCase().includes('username')) {
-          targetField = 'username';
-        } else if (rawMsg.toLowerCase().includes('name')) {
-          targetField = 'fullName';
-        }
-
-        try {
-          if (typeof errorWithMsg.json === 'function') {
-            const jsonErr = (await errorWithMsg.json()) as {
-              error?: { message?: string };
-              message?: string;
-              details?: { message?: string };
-            };
-            const detailMsg =
-              jsonErr?.error?.message ||
-              jsonErr?.message ||
-              jsonErr?.details?.message;
-            if (detailMsg) {
-              errorMsg = detailMsg;
-              if (detailMsg.toLowerCase().includes('email')) {
-                targetField = 'email';
-              } else if (detailMsg.toLowerCase().includes('username')) {
-                targetField = 'username';
-              }
-            }
-          }
-        } catch {
-          // Ignore
-        }
-      }
-
-      setErrors((prev) => ({
-        ...prev,
-        [targetField]: errorMsg,
-        ...(targetField !== 'apiError' ? { apiError: errorMsg } : {}),
-      }));
-      toast.error(errorMsg);
+      toast.success('User created. Share the temporary password securely.');
+    } catch (error: unknown) {
+      setErrors({
+        username: getIamFieldError(error, 'username'),
+        email: getIamFieldError(error, 'email'),
+        display_name: getIamFieldError(error, 'display_name'),
+        role: getIamFieldError(error, 'role'),
+      });
+      toast.error(
+        getIamErrorMessage(
+          error,
+          'Unable to create the user. Please try again.'
+        )
+      );
     }
-  };
+  }
+
+  const hasTemporaryPassword = temporaryPassword !== null;
 
   return (
     <ModalLayout
       onClose={onClose}
-      eyebrow="// CREATE ACCOUNT"
-      title="Add New Infrastructure Operator"
+      eyebrow="// CREATE IAM USER"
+      title={hasTemporaryPassword ? 'User Created' : 'Add User'}
       isPending={createUserMutation.isPending}
     >
-      {/* Modal Content - 2 Column Layout */}
-      <div className="grid flex-1 grid-cols-1 overflow-y-auto md:grid-cols-12">
-        {/* Left Column: Form */}
-        <form
-          onSubmit={handleSubmit}
-          className="flex flex-col gap-5 border-r-0 border-border p-6 md:col-span-7 md:border-r"
-        >
-          {/* Section: Operator Metadata */}
-          <IdentityFields
-            {...formData}
-            errors={errors}
-            isPending={createUserMutation.isPending}
-            onFullNameChange={(val) => handleInputChange('fullName', val)}
-            onUsernameChange={(val) => handleInputChange('username', val)}
-            onEmailChange={(val) => handleInputChange('email', val)}
-            onPhoneNumberChange={(val) => handleInputChange('phoneNumber', val)}
-            onJobTitleChange={(val) => handleInputChange('jobTitle', val)}
-            onDepartmentChange={(val) => handleInputChange('department', val)}
-            onAvatarUrlChange={(val) => handleInputChange('avatarUrl', val)}
-          />
-
-          {/* Section: Roles Selection */}
-          <RoleSelector
-            selectedRoles={selectedRoles}
-            onRoleToggle={handleRoleToggle}
-            errors={errors}
-            isPending={createUserMutation.isPending}
-          />
-
-          {/* Actions Bar */}
-          <div className="mt-2 flex items-center justify-center gap-3 border-t border-border pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={createUserMutation.isPending}
-              className="label-mono h-9 rounded-md border border-border bg-transparent px-4 py-2 text-[10px] text-muted-foreground hover:bg-white/5 hover:text-foreground transition disabled:opacity-50 cursor-pointer"
-            >
-              Cancel Action
-            </button>
-            <button
-              type="submit"
-              disabled={createUserMutation.isPending}
-              className="label-mono h-9 rounded-md bg-cyan px-5 py-2 text-[10px] text-primary-foreground hover:bg-cyan/90 hover:shadow-[0_0_15px_rgba(0,209,255,0.25)] transition disabled:opacity-50 disabled:hover:shadow-none flex items-center justify-center font-semibold cursor-pointer"
-            >
-              {createUserMutation.isPending ? (
-                <span className="font-mono">{loadingText}</span>
-              ) : (
-                'Create Account'
-              )}
-            </button>
+      {hasTemporaryPassword ? (
+        <div className="flex flex-col gap-4 p-6">
+          <div
+            className="rounded-md border border-amber/40 bg-amber/5 p-4"
+            aria-label="One-time temporary password"
+          >
+            <div className="label-mono text-[10px] text-amber">
+              Temporary password — show once
+            </div>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Securely share this password with the user. It is not stored and
+              will be cleared when this window closes.
+            </p>
+            <input
+              aria-label="Temporary password"
+              readOnly
+              value={temporaryPassword}
+              onFocus={(event) => event.currentTarget.select()}
+              className="mt-3 w-full select-all rounded border border-border bg-background px-3 py-2 font-mono text-sm text-foreground"
+            />
           </div>
-        </form>
-
-        {/* Right Column: Live Profile Preview */}
-        <UserPreview {...formData} selectedRoles={selectedRoles} />
-      </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="ml-auto rounded-md bg-cyan px-4 py-2 text-xs font-semibold text-primary-foreground"
+          >
+            Done
+          </button>
+        </div>
+      ) : (
+        <div className="grid flex-1 grid-cols-1 overflow-y-auto md:grid-cols-12">
+          <form
+            onSubmit={handleSubmit}
+            className="flex flex-col gap-5 border-r-0 border-border p-6 md:col-span-7 md:border-r"
+          >
+            <IdentityFields
+              displayName={displayName}
+              username={username}
+              email={email}
+              errors={errors}
+              isPending={createUserMutation.isPending}
+              onDisplayNameChange={(value) => {
+                setDisplayName(value);
+                clearFieldError('display_name');
+              }}
+              onUsernameChange={(value) => {
+                setUsername(value);
+                clearFieldError('username');
+              }}
+              onEmailChange={(value) => {
+                setEmail(value);
+                clearFieldError('email');
+              }}
+            />
+            <RoleSelector
+              roles={roles}
+              selectedRole={selectedRole}
+              onRoleChange={(role) => {
+                setSelectedRole(role);
+                clearFieldError('role');
+              }}
+              errors={errors}
+              isPending={createUserMutation.isPending}
+              isLoading={rolesQuery.isLoading}
+            />
+            {rolesQuery.isError ? (
+              <p role="alert" className="text-xs text-critical">
+                {getIamErrorMessage(
+                  rolesQuery.error,
+                  'Unable to load IAM roles.'
+                )}
+              </p>
+            ) : null}
+            {createUserMutation.isError ? (
+              <p role="alert" className="text-xs text-critical">
+                {getIamErrorMessage(
+                  createUserMutation.error,
+                  'Unable to create the user.'
+                )}
+              </p>
+            ) : null}
+            <div className="mt-2 flex items-center justify-center gap-3 border-t border-border pt-4">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={createUserMutation.isPending}
+                className="label-mono h-9 rounded-md border border-border bg-transparent px-4 py-2 text-[10px] text-muted-foreground transition hover:bg-white/5 hover:text-foreground disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  createUserMutation.isPending ||
+                  rolesQuery.isLoading ||
+                  rolesQuery.isError
+                }
+                className="label-mono flex h-9 items-center justify-center rounded-md bg-cyan px-5 py-2 text-[10px] font-semibold text-primary-foreground transition hover:bg-cyan/90 disabled:opacity-50"
+              >
+                {createUserMutation.isPending ? 'Creating...' : 'Create User'}
+              </button>
+            </div>
+          </form>
+          <UserPreview
+            displayName={displayName}
+            username={username}
+            email={email}
+            selectedRole={selectedRoleEntry}
+          />
+        </div>
+      )}
     </ModalLayout>
   );
 }

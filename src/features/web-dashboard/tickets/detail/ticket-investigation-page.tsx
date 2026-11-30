@@ -19,7 +19,7 @@ import Header from '@/components/layout/web-dashboard/header';
 import { useIncidentDetailQuery } from '@/hooks/incidents/use-incident-queries';
 import { useUpdateTicketStatusMutation } from '@/hooks/tickets/use-ticket-mutations';
 import { useTicketDetailQuery } from '@/hooks/tickets/use-ticket-queries';
-import { useUserByIdQuery } from '@/hooks/identity/use-identity-queries';
+import { useIamUserByIdQuery } from '@/hooks/identity/use-identity-queries';
 import type { IncidentDetail } from '@/types/incident';
 import type { Ticket, TicketActivity, TicketStatus } from '@/types/ticket';
 import { formatDateTime, STATUS_OPTIONS } from '../lib/ticket-ui';
@@ -579,7 +579,11 @@ function TicketCommandPanel({
 }
 
 function UserDetailText({ userId }: { userId: string }) {
-  const { data: user, isLoading, isError } = useUserByIdQuery(userId, !!userId);
+  const {
+    data: user,
+    isLoading,
+    isError,
+  } = useIamUserByIdQuery(userId, !!userId);
 
   if (!userId) return <span>--</span>;
 
@@ -595,8 +599,8 @@ function UserDetailText({ userId }: { userId: string }) {
     return <span>{userId}</span>;
   }
 
-  const displayName = user.fullName
-    ? `${user.fullName} (${user.username})`
+  const displayName = user.display_name
+    ? `${user.display_name} (${user.username})`
     : user.username;
 
   return (

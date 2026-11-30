@@ -1,13 +1,4 @@
 export const IDENTITY_ENDPOINTS = {
-  GET_ROLES: '/api/v1/iam/roles',
-  CREATE_USERS: '/api/v1/users',
-  GET_USERS: '/api/v1/users',
-  GET_USER_BY_ID: (userId: string) =>
-    `/api/v1/users/${encodeURIComponent(userId)}`,
-  UPDATE_USER_STATUS: (userId: string) =>
-    `/api/v1/users/${encodeURIComponent(userId)}/status`,
-  UPDATE_USER_ROLES: (userId: string) =>
-    `/api/v1/users/${encodeURIComponent(userId)}/role`,
   GET_TECHNICIANS: '/technicians',
 } as const;
 

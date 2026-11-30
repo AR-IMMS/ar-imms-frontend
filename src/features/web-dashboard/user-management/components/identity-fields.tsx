@@ -1,200 +1,123 @@
 'use client';
 
 interface FormErrors {
-  fullName?: string;
+  display_name?: string;
   username?: string;
   email?: string;
-  department?: string;
-  roleCodes?: string;
-  apiError?: string;
 }
 
 interface IdentityFieldsProps {
-  fullName: string;
+  displayName: string;
   username: string;
   email: string;
-  phoneNumber: string;
-  jobTitle: string;
-  department: string;
-  avatarUrl: string;
   errors: FormErrors;
   isPending: boolean;
-  onFullNameChange: (val: string) => void;
-  onUsernameChange: (val: string) => void;
-  onEmailChange: (val: string) => void;
-  onPhoneNumberChange: (val: string) => void;
-  onJobTitleChange: (val: string) => void;
-  onDepartmentChange: (val: string) => void;
-  onAvatarUrlChange: (val: string) => void;
+  onDisplayNameChange: (_value: string) => void;
+  onUsernameChange: (_value: string) => void;
+  onEmailChange: (_value: string) => void;
 }
 
 export default function IdentityFields({
-  fullName,
+  displayName,
   username,
   email,
-  phoneNumber,
-  jobTitle,
-  department,
-  avatarUrl,
   errors,
   isPending,
-  onFullNameChange,
+  onDisplayNameChange,
   onUsernameChange,
   onEmailChange,
-  onPhoneNumberChange,
-  onJobTitleChange,
-  onDepartmentChange,
-  onAvatarUrlChange,
 }: IdentityFieldsProps) {
   return (
     <div className="space-y-4">
       <h3 className="title-display text-[10px] tracking-wider text-cyan-ice">
-        Primary Identity Context
+        Account Details
       </h3>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {/* Full Name */}
         <div className="flex flex-col gap-1.5">
-          <label className="label-mono text-[9px] text-muted-foreground">
-            Full Name <span className="text-[#ff4d6d]">*</span>
-          </label>
-          <input
-            type="text"
-            disabled={isPending}
-            value={fullName}
-            onChange={(e) => onFullNameChange(e.target.value)}
-            placeholder="E.g., Lena Okafor"
-            className={`h-9 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all duration-200 ${
-              errors.fullName
-                ? 'border-critical shadow-[0_0_8px_rgba(247,84,84,0.2)]'
-                : 'border-border focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20'
-            }`}
-          />
-          {errors.fullName && (
-            <span className="text-[10px] text-[#ff4d6d]">
-              {errors.fullName}
-            </span>
-          )}
-        </div>
-
-        {/* Username */}
-        <div className="flex flex-col gap-1.5">
-          <label className="label-mono text-[9px] text-muted-foreground">
+          <label
+            htmlFor="new-user-username"
+            className="label-mono text-[9px] text-muted-foreground"
+          >
             Username <span className="text-[#ff4d6d]">*</span>
           </label>
           <input
+            id="new-user-username"
             type="text"
+            required
+            minLength={3}
+            maxLength={64}
             disabled={isPending}
             value={username}
-            onChange={(e) => onUsernameChange(e.target.value)}
-            placeholder="alpha_numeric-only"
-            className={`h-9 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all duration-200 ${
+            onChange={(event) => onUsernameChange(event.target.value)}
+            autoComplete="off"
+            className={`h-9 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all ${
               errors.username
-                ? 'border-critical shadow-[0_0_8px_rgba(247,84,84,0.2)]'
+                ? 'border-critical'
                 : 'border-border focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20'
             }`}
           />
-          {errors.username && (
+          {errors.username ? (
             <span className="text-[10px] text-[#ff4d6d]">
               {errors.username}
             </span>
-          )}
+          ) : null}
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {/* Email */}
         <div className="flex flex-col gap-1.5">
-          <label className="label-mono text-[9px] text-muted-foreground">
+          <label
+            htmlFor="new-user-email"
+            className="label-mono text-[9px] text-muted-foreground"
+          >
             Email Address <span className="text-[#ff4d6d]">*</span>
           </label>
           <input
-            type="text"
+            id="new-user-email"
+            type="email"
+            required
+            maxLength={254}
             disabled={isPending}
             value={email}
-            onChange={(e) => onEmailChange(e.target.value)}
-            placeholder="name@gmail.com"
-            className={`h-9 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all duration-200 ${
+            onChange={(event) => onEmailChange(event.target.value)}
+            autoComplete="off"
+            className={`h-9 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all ${
               errors.email
-                ? 'border-critical shadow-[0_0_8px_rgba(247,84,84,0.2)]'
+                ? 'border-critical'
                 : 'border-border focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20'
             }`}
           />
-          {errors.email && (
+          {errors.email ? (
             <span className="text-[10px] text-[#ff4d6d]">{errors.email}</span>
-          )}
-        </div>
-
-        {/* Phone Number (Optional) */}
-        <div className="flex flex-col gap-1.5">
-          <label className="label-mono text-[9px] text-muted-foreground">
-            Phone Number (Optional)
-          </label>
-          <input
-            type="text"
-            disabled={isPending}
-            value={phoneNumber}
-            onChange={(e) => onPhoneNumberChange(e.target.value)}
-            placeholder="+1 (555) 000-0000"
-            className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all duration-200 focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20"
-          />
+          ) : null}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {/* Department */}
-        <div className="flex flex-col gap-1.5">
-          <label className="label-mono text-[9px] text-muted-foreground">
-            Department (Optional)
-          </label>
-          <input
-            type="text"
-            disabled={isPending}
-            value={department}
-            onChange={(e) => onDepartmentChange(e.target.value)}
-            placeholder="E.g., Infrastructure, IT Support"
-            className={`h-9 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all duration-200 ${
-              errors.department
-                ? 'border-critical shadow-[0_0_8px_rgba(247,84,84,0.2)]'
-                : 'border-border focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20'
-            }`}
-          />
-          {errors.department && (
-            <span className="text-[10px] text-[#ff4d6d]">
-              {errors.department}
-            </span>
-          )}
-        </div>
-
-        {/* Job Title (Optional) */}
-        <div className="flex flex-col gap-1.5">
-          <label className="label-mono text-[9px] text-muted-foreground">
-            Job Title (Optional)
-          </label>
-          <input
-            type="text"
-            disabled={isPending}
-            value={jobTitle}
-            onChange={(e) => onJobTitleChange(e.target.value)}
-            placeholder="E.g., Senior Systems Analyst"
-            className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all duration-200 focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20"
-          />
-        </div>
-      </div>
-
-      {/* Avatar URL (Optional) */}
       <div className="flex flex-col gap-1.5">
-        <label className="label-mono text-[9px] text-muted-foreground">
-          Avatar Image URL (Optional)
+        <label
+          htmlFor="new-user-display-name"
+          className="label-mono text-[9px] text-muted-foreground"
+        >
+          Display Name (Optional)
         </label>
         <input
+          id="new-user-display-name"
           type="text"
+          minLength={1}
+          maxLength={128}
           disabled={isPending}
-          value={avatarUrl}
-          onChange={(e) => onAvatarUrlChange(e.target.value)}
-          placeholder="https://example.com/avatar.jpg"
-          className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all duration-200 focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20"
+          value={displayName}
+          onChange={(event) => onDisplayNameChange(event.target.value)}
+          className={`h-9 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all ${
+            errors.display_name
+              ? 'border-critical'
+              : 'border-border focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20'
+          }`}
         />
+        {errors.display_name ? (
+          <span className="text-[10px] text-[#ff4d6d]">
+            {errors.display_name}
+          </span>
+        ) : null}
       </div>
     </div>
   );

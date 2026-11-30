@@ -2,11 +2,12 @@
 
 import { ChevronRight } from 'lucide-react';
 import { useDeferredValue, useMemo, useState } from 'react';
-import type { RoleCode, UserProfileResponse, UserStatus } from '@/types/auth';
+import type { IamRoleCode, IamUser, IamUserStatus } from '@/types/iam';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import UserDetailPanel from './user-detail-panel';
-import { ROLE_COLORS } from './lib/constant';
-import { ListUsersRequest } from '@/types/users';
+import { formatIamCode, ROLE_COLORS } from './lib/constant';
+import type { IamListUsersParams } from '@/types/iam';
+import { getIamErrorMessage } from './lib/api-error';
 import {
   useRolesQuery,
   useUsersQuery,
@@ -14,117 +15,91 @@ import {
 import UserListFilters from './components/user-list-filters';
 import { Avatar } from '@/components/common/avatar';
 
-type RoleFilter = RoleCode | 'ALL';
-type StatusFilter = UserStatus | 'ALL';
+type RoleFilter = IamRoleCode | 'ALL';
+type StatusFilter = IamUserStatus | 'ALL';
 type MenuKey = 'role' | 'status' | null;
 
-function getRoleLabel(
-  roleCode: RoleCode,
-  roleNameMap: Map<RoleCode, string>
-): string {
-  return roleNameMap.get(roleCode) ?? roleCode.replace(/_/g, ' ');
-}
-
-function getRoleTone(roleCode: RoleCode): string {
-  return (
-    ROLE_COLORS[roleCode] ?? 'border-white/10 bg-white/5 text-muted-foreground'
-  );
-}
+const EMPTY_USERS: IamUser[] = [];
 
 export default function UserListView() {
   const [search, setSearch] = useState('');
-  const [selectedUsername, setSelectedUsername] = useState<string | null>(null);
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<RoleFilter>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<StatusFilter>('ALL');
   const [openMenu, setOpenMenu] = useState<MenuKey>(null);
-  const [cursor, setCursor] = useState<string | undefined>(undefined);
+  const [cursor, setCursor] = useState<string | undefined>();
   const [cursorHistory, setCursorHistory] = useState<string[]>([]);
 
-  const deferredSearch = useDeferredValue(search.trim());
-
-  const params: ListUsersRequest = useMemo(() => {
-    const listParams: ListUsersRequest = {
+  const deferredSearch = useDeferredValue(search.trim().toLowerCase());
+  const params: IamListUsersParams = useMemo(
+    () => ({
       page_size: 20,
       ...(cursor ? { cursor } : {}),
-    };
-
-    return listParams;
-  }, [cursor]);
+    }),
+    [cursor]
+  );
 
   const rolesQuery = useRolesQuery();
   const usersQuery = useUsersQuery(params);
-  const roleOptions = rolesQuery.data ?? [];
+  const roles = rolesQuery.data ?? [];
+  const pageUsers = usersQuery.data?.data ?? EMPTY_USERS;
 
-  const roleNameMap = useMemo(() => {
-    return new Map(
-      (rolesQuery.data ?? []).map((role) => [role.code, role.name] as const)
-    );
-  }, [rolesQuery.data]);
+  const users = useMemo(
+    () =>
+      pageUsers.filter((user) => {
+        if (
+          deferredSearch &&
+          ![user.username, user.display_name, user.email, user.id]
+            .filter((value): value is string => typeof value === 'string')
+            .some((value) => value.toLowerCase().includes(deferredSearch))
+        ) {
+          return false;
+        }
+        if (selectedRole !== 'ALL' && user.role !== selectedRole) {
+          return false;
+        }
+        if (selectedStatus !== 'ALL' && user.status !== selectedStatus) {
+          return false;
+        }
+        return true;
+      }),
+    [deferredSearch, pageUsers, selectedRole, selectedStatus]
+  );
 
-  const users = useMemo(() => {
-    const searchValue = deferredSearch.toLowerCase();
-    return (usersQuery.data?.data ?? []).filter((user) => {
-      if (
-        searchValue &&
-        ![user.username, user.fullName, user.email, user.id]
-          .filter((value): value is string => typeof value === 'string')
-          .some((value) => value.toLowerCase().includes(searchValue))
-      ) {
-        return false;
-      }
-      if (selectedRole !== 'ALL' && !user.roleCodes.includes(selectedRole)) {
-        return false;
-      }
-      if (selectedStatus !== 'ALL' && user.status !== selectedStatus) {
-        return false;
-      }
-      return true;
-    });
-  }, [deferredSearch, selectedRole, selectedStatus, usersQuery.data?.data]);
-
-  const handleSearchChange = (value: string) => {
-    setSearch(value);
+  function resetPagination() {
     setCursor(undefined);
     setCursorHistory([]);
-  };
+    setSelectedUserId(null);
+  }
+
+  function handleSearchChange(value: string) {
+    setSearch(value);
+    resetPagination();
+  }
 
   function selectRoleFilter(roleCode: RoleFilter) {
     setSelectedRole(roleCode);
-    setCursor(undefined);
-    setCursorHistory([]);
+    resetPagination();
     setOpenMenu(null);
   }
 
   function selectStatusFilter(status: StatusFilter) {
     setSelectedStatus(status);
-    setCursor(undefined);
-    setCursorHistory([]);
+    resetPagination();
     setOpenMenu(null);
   }
 
   const selectedRoleLabel =
-    selectedRole === 'ALL'
-      ? 'All'
-      : (roleNameMap.get(selectedRole) ?? selectedRole.replace(/_/g, ' '));
-
-  const selectedUser = useMemo(() => {
-    if (!selectedUsername) {
-      return null;
-    }
-
-    return (
-      users.find(
-        (user: UserProfileResponse) => user.username === selectedUsername
-      ) ?? null
-    );
-  }, [selectedUsername, users]);
+    selectedRole === 'ALL' ? 'All' : formatIamCode(selectedRole);
+  const selectedUser =
+    pageUsers.find((user) => user.id === selectedUserId) ?? null;
 
   return (
     <>
       <UserListFilters
         search={search}
         onSearchChange={handleSearchChange}
-        roleOptions={roleOptions}
+        roleOptions={roles}
         selectedRole={selectedRole}
         selectedRoleLabel={selectedRoleLabel}
         selectedStatus={selectedStatus}
@@ -133,10 +108,15 @@ export default function UserListView() {
         openMenu={openMenu}
         setOpenMenu={setOpenMenu}
       />
+      {rolesQuery.isError ? (
+        <p role="alert" className="text-xs text-critical">
+          {getIamErrorMessage(rolesQuery.error, 'Unable to load IAM roles.')}
+        </p>
+      ) : null}
 
       <div className="panel flex flex-col overflow-hidden">
         <div className="grid grid-cols-12 border-b border-border bg-surface-1/50 light:bg-accent px-4 py-3 shrink-0">
-          <div className="col-span-3 label-mono text-[10px]">Full Name</div>
+          <div className="col-span-3 label-mono text-[10px]">Display Name</div>
           <div className="col-span-2 label-mono text-[10px]">Username</div>
           <div className="col-span-1 label-mono text-[10px]">User ID</div>
           <div className="col-span-3 label-mono text-[10px] text-center">
@@ -162,87 +142,76 @@ export default function UserListView() {
             </div>
           ) : usersQuery.isError ? (
             <div className="p-6 text-sm text-center text-muted-foreground">
-              Failed to load users list.
+              {getIamErrorMessage(
+                usersQuery.error,
+                'Unable to load users. Check your access and try again.'
+              )}
             </div>
           ) : users.length === 0 ? (
             <div className="p-6 text-sm text-center text-muted-foreground">
-              No users match the current filters.
+              No users on this page match the current filters.
             </div>
           ) : (
-            users.map((user: UserProfileResponse, index: number) => {
-              const roleCode = user.roleCodes?.[0];
-              const roleLabel = roleCode
-                ? getRoleLabel(roleCode, roleNameMap)
-                : 'N/A';
-
-              return (
-                <div
-                  key={user.id || `user-key-${user.username || index}-${index}`}
-                  onClick={() => setSelectedUsername(user.username)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault();
-                      setSelectedUsername(user.username);
-                    }
-                  }}
-                  className="group grid w-full grid-cols-12 items-center border-b border-border/60 px-4 py-3 text-left transition light:bg-muted hover:bg-cyan/4 light:hover:bg-white"
-                >
-                  <div className="col-span-3 flex min-w-0 items-center gap-3">
-                    <Avatar
-                      avatarUrl={user.avatarUrl}
-                      fullName={user.fullName || user.username || 'User'}
-                      variant="square"
-                      size="sm"
-                    />
-                    <div className="min-w-0">
-                      <div className="truncate text-sm text-foreground">
-                        {user.fullName || 'N/A'}
-                      </div>
-                      <div className="truncate font-mono text-[11px] text-muted-foreground">
-                        {user.email || 'N/A'}
-                      </div>
+            users.map((user: IamUser) => (
+              <button
+                key={user.id}
+                type="button"
+                onClick={() => setSelectedUserId(user.id)}
+                className="group grid w-full grid-cols-12 items-center border-b border-border/60 px-4 py-3 text-left transition light:bg-muted hover:bg-cyan/4 light:hover:bg-white"
+              >
+                <div className="col-span-3 flex min-w-0 items-center gap-3">
+                  <Avatar
+                    fullName={user.display_name || user.username}
+                    variant="square"
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <div className="truncate text-sm text-foreground">
+                      {user.display_name || 'N/A'}
+                    </div>
+                    <div className="truncate font-mono text-[11px] text-muted-foreground">
+                      {user.email}
                     </div>
                   </div>
-
-                  <div className="col-span-2 truncate text-sm text-foreground">
-                    {user.username || 'N/A'}
-                  </div>
-
-                  <div className="col-span-1 min-w-0">
-                    <CopyableUserId value={user.id || ''} />
-                  </div>
-
-                  <div className="col-span-3 flex justify-center">
-                    <span
-                      className={`label-mono rounded border px-2 py-1 text-[10px] ${roleCode ? getRoleTone(roleCode) : 'border-white/10 bg-white/5 text-muted-foreground'}`}
-                    >
-                      {user.roleCodes && user.roleCodes.length > 1
-                        ? `${roleLabel} +${user.roleCodes.length - 1}`
-                        : roleLabel}
-                    </span>
-                  </div>
-
-                  <div
-                    className={`col-span-2 font-mono text-xs text-center light:font-bold ${user.status === 'ACTIVE' ? 'text-neon-green' : user.status === 'LOCKED' ? 'text-critical' : 'text-amber'}`}
-                  >
-                    {user.status}
-                  </div>
-
-                  <div className="col-span-1 flex justify-end">
-                    <ChevronRight className="size-4 text-muted-foreground group-hover:text-cyan-ice" />
-                  </div>
                 </div>
-              );
-            })
+
+                <div className="col-span-2 truncate text-sm text-foreground">
+                  {user.username}
+                </div>
+
+                <div className="col-span-1 min-w-0">
+                  <CopyableUserId value={user.id} />
+                </div>
+
+                <div className="col-span-3 flex justify-center">
+                  <span
+                    className={`label-mono rounded border px-2 py-1 text-[10px] ${ROLE_COLORS[user.role]}`}
+                  >
+                    {formatIamCode(user.role)}
+                  </span>
+                </div>
+
+                <div
+                  className={`col-span-2 font-mono text-xs text-center light:font-bold ${
+                    user.status === 'ACTIVE' ? 'text-neon-green' : 'text-amber'
+                  }`}
+                >
+                  {user.status}
+                </div>
+
+                <div className="col-span-1 flex justify-end">
+                  <ChevronRight className="size-4 text-muted-foreground group-hover:text-cyan-ice" />
+                </div>
+              </button>
+            ))
           )}
         </div>
       </div>
 
-      {/* Pagination */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-[11px] font-mono uppercase tracking-[0.16em] text-muted-foreground">
-        <span>Loaded {users.length} users</span>
+        <span>
+          Showing {users.length} of {pageUsers.length} users on this page
+        </span>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -250,6 +219,7 @@ export default function UserListView() {
             disabled={cursorHistory.length === 0 || usersQuery.isFetching}
             onClick={() => {
               const previousCursor = cursorHistory.at(-1);
+              setSelectedUserId(null);
               setCursorHistory((history) => history.slice(0, -1));
               setCursor(previousCursor || undefined);
             }}
@@ -261,16 +231,16 @@ export default function UserListView() {
             className="rounded border border-border px-3 py-2 disabled:cursor-not-allowed disabled:opacity-50"
             disabled={
               usersQuery.isFetching ||
-              usersQuery.data?.pagination?.type !== 'cursor' ||
-              usersQuery.data.pagination.next_cursor === null
+              usersQuery.data?.pagination.next_cursor === null
             }
             onClick={() => {
-              const pagination = usersQuery.data?.pagination;
-              if (pagination?.type !== 'cursor' || !pagination.next_cursor) {
+              const nextCursor = usersQuery.data?.pagination.next_cursor;
+              if (!nextCursor) {
                 return;
               }
+              setSelectedUserId(null);
               setCursorHistory((history) => [...history, cursor ?? '']);
-              setCursor(pagination.next_cursor);
+              setCursor(nextCursor);
             }}
           >
             Next
@@ -281,8 +251,7 @@ export default function UserListView() {
       {selectedUser ? (
         <UserDetailPanel
           user={selectedUser}
-          onClose={() => setSelectedUsername(null)}
-          roleNameMap={roleNameMap}
+          onClose={() => setSelectedUserId(null)}
         />
       ) : null}
     </>

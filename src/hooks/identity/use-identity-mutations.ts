@@ -1,266 +1,118 @@
 import { useMutation } from '@tanstack/react-query';
-import { identityService } from '@/services/identity/identity-service';
+import { iamApi } from '@/services/identity/iam-api';
 import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';
-import type { ListResponse } from '@/types/api';
 import type {
-  CreateUserRequestPayload,
-  UserProfileResponse,
-} from '@/types/auth';
-import {
-  UpdateUserRolesRequestPayload,
-  UpdateUserStatusRequestPayload,
-} from '@/types/users';
+  IamCreateUserRequest,
+  IamReplacePermissionsRequest,
+  IamReplaceRoleRequest,
+  IamSetUserStatusRequest,
+  IamUser,
+} from '@/types/iam';
 
-type UsersListQueryParams = typeof queryKeys.identity.users.list extends (
-  ...args: infer Args
-) => unknown
-  ? Args[0]
-  : never;
+type TemporaryPasswordHandler = (_password: string) => void;
 
-type CreateUserMutationContext = {
-  optimisticUserId: string;
-  previousListQueries: Array<
-    [readonly unknown[], ListResponse<UserProfileResponse> | undefined]
-  >;
-};
-
-function isPaginatedUserResponse(
-  value: unknown
-): value is ListResponse<UserProfileResponse> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'data' in value &&
-    Array.isArray((value as ListResponse<UserProfileResponse>).data)
-  );
-}
-
-function syncUpdatedUserCaches(updatedUser: UserProfileResponse) {
-  queryClient.setQueriesData(
-    { queryKey: queryKeys.identity.users.all },
-    (cachedData: unknown) => {
-      if (!cachedData) {
-        return cachedData;
-      }
-
-      if (isPaginatedUserResponse(cachedData)) {
-        return {
-          ...cachedData,
-          data: cachedData.data.map((user) =>
-            user.id === updatedUser.id ? { ...user, ...updatedUser } : user
-          ),
-        };
-      }
-
-      if (
-        typeof cachedData === 'object' &&
-        cachedData !== null &&
-        'id' in cachedData &&
-        (cachedData as { id?: string }).id === updatedUser.id
-      ) {
-        return {
-          ...cachedData,
-          ...updatedUser,
-        };
-      }
-
-      return cachedData;
-    }
-  );
-}
-
-function createOptimisticUser(
-  payload: CreateUserRequestPayload
-): UserProfileResponse {
-  const now = new Date().toISOString();
-
-  return {
-    id: `temp-user-${Date.now()}`,
-    username: payload.username,
-    email: payload.email,
-    fullName: payload.fullName,
-    phoneNumber: payload.phoneNumber,
-    jobTitle: payload.jobTitle,
-    department: payload.department,
-    avatarUrl: payload.avatarUrl,
-    roleCodes: payload.roleCodes,
-    status: 'ACTIVE',
-    mustChangePassword: false,
-    lastLoginAt: now,
-    createdAt: now,
-    updatedAt: now,
-  };
-}
-
-function isUsersListQueryKey(queryKey: readonly unknown[]): boolean {
-  return (
-    queryKey[0] === 'identity' &&
-    queryKey[1] === 'users' &&
-    queryKey[2] === 'list' &&
-    typeof queryKey[3] === 'object' &&
-    queryKey[3] !== null
-  );
-}
-
-function matchesUsersListFilters(
-  _user: UserProfileResponse,
-  _params: UsersListQueryParams
-): boolean {
-  return true;
-}
-
-function insertOptimisticUserIntoList(
-  data: ListResponse<UserProfileResponse>,
-  optimisticUser: UserProfileResponse,
-  params: UsersListQueryParams
-): ListResponse<UserProfileResponse> {
-  const nextItems = [
-    optimisticUser,
-    ...data.data.filter((item) => item.id !== optimisticUser.id),
+function invalidateUserQueries(userId?: string) {
+  const invalidations = [
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.identity.users.all,
+    }),
   ];
 
-  return {
-    ...data,
-    data: params.cursor ? data.data : nextItems,
-  };
-}
-
-function replaceOptimisticUserInList(
-  data: ListResponse<UserProfileResponse>,
-  optimisticUserId: string,
-  createdUser: UserProfileResponse,
-  params: UsersListQueryParams
-): ListResponse<UserProfileResponse> {
-  const nextItems = data.data.map((item) =>
-    item.id === optimisticUserId ? createdUser : item
-  );
-
-  if (params.cursor) {
-    return data;
-  }
-
-  return {
-    ...data,
-    data: nextItems,
-  };
-}
-
-function syncCreatedUserCaches(
-  createdUser: UserProfileResponse,
-  optimisticUserId: string
-) {
-  const listQueries = queryClient.getQueriesData<
-    ListResponse<UserProfileResponse>
-  >({ queryKey: queryKeys.identity.users.all });
-
-  for (const [queryKey, cachedData] of listQueries) {
-    if (!cachedData || !isUsersListQueryKey(queryKey)) {
-      continue;
-    }
-
-    const params = queryKey[3] as UsersListQueryParams;
-
-    if (!matchesUsersListFilters(createdUser, params)) {
-      continue;
-    }
-
-    queryClient.setQueryData(
-      queryKey,
-      replaceOptimisticUserInList(
-        cachedData,
-        optimisticUserId,
-        createdUser,
-        params
-      )
+  if (userId) {
+    invalidations.push(
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.identity.users.detailById(userId),
+      })
     );
   }
 
-  queryClient.setQueryData(
-    queryKeys.identity.users.detailById(createdUser.id),
-    createdUser
-  );
+  return Promise.all(invalidations);
 }
 
-export function useCreateUserMutation() {
+function cacheUpdatedUser(user: IamUser) {
+  queryClient.setQueryData(queryKeys.identity.users.detailById(user.id), user);
+  return invalidateUserQueries(user.id);
+}
+
+export function useCreateUserMutation(
+  onTemporaryPassword: TemporaryPasswordHandler
+) {
   return useMutation({
-    mutationFn: (payload: CreateUserRequestPayload) =>
-      identityService.createUser(payload),
-    onMutate: async (payload): Promise<CreateUserMutationContext> => {
-      await queryClient.cancelQueries({
-        queryKey: queryKeys.identity.users.all,
-      });
-
-      const optimisticUser = createOptimisticUser(payload);
-      const previousListQueries = queryClient.getQueriesData<
-        ListResponse<UserProfileResponse>
-      >({ queryKey: queryKeys.identity.users.all });
-
-      for (const [queryKey, cachedData] of previousListQueries) {
-        if (!cachedData || !isUsersListQueryKey(queryKey)) {
-          continue;
-        }
-
-        const params = queryKey[3] as UsersListQueryParams;
-
-        if (!matchesUsersListFilters(optimisticUser, params)) {
-          continue;
-        }
-
-        queryClient.setQueryData(
-          queryKey,
-          insertOptimisticUserIntoList(cachedData, optimisticUser, params)
-        );
-      }
-
-      return {
-        optimisticUserId: optimisticUser.id,
-        previousListQueries,
-      };
+    mutationFn: async (payload: IamCreateUserRequest): Promise<IamUser> => {
+      const { data } = await iamApi.createUser(payload);
+      const { temporary_password: temporaryPassword, ...createdUser } = data;
+      onTemporaryPassword(temporaryPassword);
+      return createdUser;
     },
-    onError: (_error, _payload, context) => {
-      if (!context) {
-        return;
-      }
+    onSuccess: () => invalidateUserQueries(),
+    onError: () => invalidateUserQueries(),
+  });
+}
 
-      for (const [queryKey, cachedData] of context.previousListQueries) {
-        queryClient.setQueryData(queryKey, cachedData);
-      }
-    },
-    onSuccess: (createdUser, _payload, context) => {
-      syncCreatedUserCaches(createdUser, context?.optimisticUserId ?? '');
-    },
+export function useUpdateUserRoleMutation() {
+  return useMutation({
+    mutationFn: async ({
+      userId,
+      payload,
+    }: {
+      userId: string;
+      payload: IamReplaceRoleRequest;
+    }): Promise<IamUser> =>
+      (await iamApi.replaceUserRole(userId, payload)).data,
+    onSuccess: cacheUpdatedUser,
+    onError: (_error, { userId }) => invalidateUserQueries(userId),
+  });
+}
+
+export function useReplaceUserPermissionsMutation() {
+  return useMutation({
+    mutationFn: async ({
+      userId,
+      payload,
+    }: {
+      userId: string;
+      payload: IamReplacePermissionsRequest;
+    }): Promise<IamUser> =>
+      (await iamApi.replaceUserPermissions(userId, payload)).data,
+    onSuccess: cacheUpdatedUser,
+    onError: (_error, { userId }) => invalidateUserQueries(userId),
   });
 }
 
 export function useUpdateUserStatusMutation() {
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       userId,
       payload,
     }: {
       userId: string;
-      payload: UpdateUserStatusRequestPayload;
-    }): Promise<UserProfileResponse> =>
-      identityService.updateUserStatus(userId, payload),
-    onSuccess: (updatedUser) => {
-      syncUpdatedUserCaches(updatedUser);
-    },
+      payload: IamSetUserStatusRequest;
+    }): Promise<IamUser> => (await iamApi.setUserStatus(userId, payload)).data,
+    onSuccess: cacheUpdatedUser,
+    onError: (_error, { userId }) => invalidateUserQueries(userId),
   });
 }
 
-export function useUpdateUserRolesMutation() {
+export function useResetUserPasswordMutation(
+  onTemporaryPassword: TemporaryPasswordHandler
+) {
   return useMutation({
-    mutationFn: ({
-      userId,
-      payload,
-    }: {
-      userId: string;
-      payload: UpdateUserRolesRequestPayload;
-    }): Promise<UserProfileResponse> =>
-      identityService.updateUserRoles(userId, payload),
-    onSuccess: (updatedUser) => {
-      syncUpdatedUserCaches(updatedUser);
+    mutationFn: async ({ userId }: { userId: string }) => {
+      const { data } = await iamApi.resetUserPassword(userId);
+      onTemporaryPassword(data.temporary_password);
+      return data.must_change_password;
     },
+    onSuccess: (_mustChangePassword, { userId }) =>
+      invalidateUserQueries(userId),
+    onError: (_error, { userId }) => invalidateUserQueries(userId),
+  });
+}
+
+export function useRevokeUserSessionsMutation() {
+  return useMutation({
+    mutationFn: async ({ userId }: { userId: string }) =>
+      (await iamApi.revokeUserSessions(userId)).data,
+    onError: (_error, { userId }) => invalidateUserQueries(userId),
   });
 }

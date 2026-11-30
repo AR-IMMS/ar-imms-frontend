@@ -1,4 +1,4 @@
-import type { ListUsersRequest } from '@/types/users';
+import type { IamListUsersParams } from '@/types/iam';
 import type { ListTicketsParams } from '@/types/ticket';
 
 export const queryKeys = {
@@ -9,9 +9,10 @@ export const queryKeys = {
   identity: {
     all: ['identity'] as const,
     roles: () => ['identity', 'roles'] as const,
+    permissions: () => ['identity', 'permissions'] as const,
     users: {
       all: ['identity', 'users'] as const,
-      list: (params: ListUsersRequest) =>
+      list: (params: IamListUsersParams) =>
         ['identity', 'users', 'list', params] as const,
       technicians: () => ['identity', 'users', 'technicians'] as const,
       detailById: (userId: string) =>

@@ -1,101 +1,74 @@
 'use client';
 
-import type { RoleCode } from '@/types/auth';
-
-// Role options with display details
-export const AVAILABLE_ROLES: Array<{
-  code: RoleCode;
-  name: string;
-  description: string;
-}> = [
-  {
-    code: 'SYSTEM_MONITORING_OPERATOR',
-    name: 'System Monitoring Operator',
-    description:
-      'Monitors systems telemetry, view alerts queue, and reads dashboards.',
-  },
-  {
-    code: 'MAINTENANCE_TECHNICIAN',
-    name: 'Maintenance Technician',
-    description:
-      'Conducts AR inspections, identifies assets, and resolves work tickets.',
-  },
-  {
-    code: 'IT_ADMINISTRATOR',
-    name: 'IT Administrator',
-    description:
-      'Full control plane access, manages users, audit trails, and rules.',
-  },
-];
+import type { IamRoleCatalogEntry, IamRoleCode } from '@/types/iam';
 
 interface FormErrors {
-  fullName?: string;
-  username?: string;
-  email?: string;
-  department?: string;
-  roleCodes?: string;
-  apiError?: string;
+  role?: string;
 }
 
 interface RoleSelectorProps {
-  selectedRoles: RoleCode[];
-  onRoleToggle: (role: RoleCode) => void;
+  roles: IamRoleCatalogEntry[];
+  selectedRole: IamRoleCode | '';
+  onRoleChange: (_role: IamRoleCode | '') => void;
   errors: FormErrors;
   isPending: boolean;
+  isLoading: boolean;
 }
 
 export default function RoleSelector({
-  selectedRoles,
-  onRoleToggle,
+  roles,
+  selectedRole,
+  onRoleChange,
   errors,
   isPending,
+  isLoading,
 }: RoleSelectorProps) {
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="title-display text-[10px] tracking-wider text-cyan-ice">
-          Assigned Security Roles <span className="text-[#ff4d6d]">*</span>
-        </h3>
-        {errors.roleCodes && (
-          <span className="text-[10px] text-[#ff4d6d]">{errors.roleCodes}</span>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-2">
-        {AVAILABLE_ROLES.map((role) => {
-          const isChecked = selectedRoles.includes(role.code);
-
-          return (
-            <div
-              key={role.code}
-              onClick={() => !isPending && onRoleToggle(role.code)}
-              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-all duration-150 ${
-                isChecked
-                  ? `border-cyan/60 bg-cyan/10 text-foreground`
-                  : 'border-border bg-background hover:border-cyan/30 hover:bg-surface-3/40'
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={isChecked}
-                disabled={isPending}
-                onChange={() => {}} // Controlled by wrapper div click
-                className="accent-cyan mt-1.5 h-3.5 w-3.5 cursor-pointer rounded border-border bg-background"
-              />
-              <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-foreground">
-                    {role.name}
-                  </span>
-                </div>
-                <p className="mt-1 font-mono text-[10px] text-muted-foreground leading-relaxed">
-                  {role.description}
-                </p>
-              </div>
-            </div>
+      <label
+        htmlFor="new-user-role"
+        className="title-display text-[10px] tracking-wider text-cyan-ice"
+      >
+        Assigned Role <span className="text-[#ff4d6d]">*</span>
+      </label>
+      <select
+        id="new-user-role"
+        value={selectedRole}
+        disabled={isPending || isLoading}
+        onChange={(event) => {
+          const role = roles.find(
+            (roleOption) => roleOption.code === event.target.value
           );
-        })}
-      </div>
+          onRoleChange(role?.code ?? '');
+        }}
+        className={`h-10 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none ${
+          errors.role
+            ? 'border-critical'
+            : 'border-border focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20'
+        }`}
+      >
+        <option value="">
+          {isLoading ? 'Loading roles...' : 'Select a role'}
+        </option>
+        {roles.map((role) => (
+          <option key={role.code} value={role.code}>
+            {role.code.replace(/_/g, ' ')}
+          </option>
+        ))}
+      </select>
+      {selectedRole ? (
+        <p className="font-mono text-[10px] leading-relaxed text-muted-foreground">
+          {roles.find((role) => role.code === selectedRole)?.description}
+        </p>
+      ) : null}
+      {errors.role ? (
+        <span className="text-[10px] text-[#ff4d6d]">{errors.role}</span>
+      ) : null}
+      {!isLoading && roles.length === 0 ? (
+        <span className="text-[10px] text-muted-foreground">
+          No roles are available.
+        </span>
+      ) : null}
     </div>
   );
 }

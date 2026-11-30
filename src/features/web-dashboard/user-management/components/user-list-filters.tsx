@@ -1,33 +1,33 @@
 'use client';
 
 import { Search, X } from 'lucide-react';
-import type { RoleCode, UserStatus } from '@/types/auth';
+import type {
+  IamRoleCatalogEntry,
+  IamRoleCode,
+  IamUserStatus,
+} from '@/types/iam';
 
 type MenuKey = 'role' | 'status' | null;
 
-type RoleOption = {
-  code: RoleCode;
-  name: string;
-};
+type RoleOption = Pick<IamRoleCatalogEntry, 'code' | 'description'>;
 
 type UserListFiltersProps = {
   search: string;
-  onSearchChange: (value: string) => void;
+  onSearchChange: (_value: string) => void;
   roleOptions: RoleOption[];
-  selectedRole: RoleCode | 'ALL';
+  selectedRole: IamRoleCode | 'ALL';
   selectedRoleLabel: string;
-  selectedStatus: UserStatus | 'ALL';
-  onSelectRole: (role: RoleCode | 'ALL') => void;
-  onSelectStatus: (status: UserStatus | 'ALL') => void;
+  selectedStatus: IamUserStatus | 'ALL';
+  onSelectRole: (_role: IamRoleCode | 'ALL') => void;
+  onSelectStatus: (_status: IamUserStatus | 'ALL') => void;
   openMenu: MenuKey;
-  setOpenMenu: (menu: MenuKey) => void;
+  setOpenMenu: (_menu: MenuKey) => void;
 };
 
-const STATUS_OPTIONS: Array<UserStatus | 'ALL'> = [
+const STATUS_OPTIONS: Array<IamUserStatus | 'ALL'> = [
   'ALL',
   'ACTIVE',
   'INACTIVE',
-  'LOCKED',
 ];
 
 export default function UserListFilters({
@@ -55,7 +55,7 @@ export default function UserListFilters({
           <input
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Search by name, email, or UserID..."
+            placeholder="Filter this page by name, email, or User ID..."
             className="flex-1 bg-transparent font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/70"
           />
         </label>
@@ -115,7 +115,9 @@ export default function UserListFilters({
                             : 'text-foreground hover:bg-white/5'
                         }`}
                       >
-                        <span className="label-mono">{role.name}</span>
+                        <span className="label-mono">
+                          {role.code.replace(/_/g, ' ')}
+                        </span>
                       </button>
                     );
                   })
@@ -194,8 +196,8 @@ export default function UserListFilters({
           aria-disabled="true"
           className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-surface-1 px-3 text-xs text-muted-foreground opacity-50"
         >
-          <span className="label-mono text-[10px]">Dept: Disabled</span>
-          <span className="label-mono text-[10px]">▾</span>
+          <span className="label-mono text-[10px]">Dept: Not supported</span>
+          <span className="label-mono text-[10px]">—</span>
         </button>
       </div>
 

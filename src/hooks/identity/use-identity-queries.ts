@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { identityService } from '@/services/identity/identity-service';
+import { iamApi } from '@/services/identity/iam-api';
 import { queryKeys } from '@/lib/react-query/query-keys';
-import { ListUsersRequest } from '@/types/users';
+import type { IamListUsersParams } from '@/types/iam';
 
 const DEFAULT_ROLES_STALE_TIME = 30 * 60_000;
 const DEFAULT_USERS_STALE_TIME = 30_000;
@@ -9,15 +10,25 @@ const DEFAULT_USERS_STALE_TIME = 30_000;
 export function useRolesQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.identity.roles(),
-    queryFn: () => identityService.getRoles(),
+    queryFn: async () => (await iamApi.listRoles()).data,
     enabled,
     staleTime: DEFAULT_ROLES_STALE_TIME,
   });
 }
-export function useUsersQuery(params: ListUsersRequest, enabled = true) {
+
+export function usePermissionsQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.identity.permissions(),
+    queryFn: async () => (await iamApi.listPermissions()).data,
+    enabled,
+    staleTime: DEFAULT_ROLES_STALE_TIME,
+  });
+}
+
+export function useUsersQuery(params: IamListUsersParams, enabled = true) {
   return useQuery({
     queryKey: queryKeys.identity.users.list(params),
-    queryFn: () => identityService.listUsers(params),
+    queryFn: () => iamApi.listUsers(params),
     enabled,
     staleTime: DEFAULT_USERS_STALE_TIME,
     placeholderData: keepPreviousData,
@@ -33,12 +44,12 @@ export function useTechniciansQuery(enabled = true) {
   });
 }
 
-export function useUserByIdQuery(userId: string, enabled = true) {
-  const normalizedUserId = userId?.trim() ?? '';
+export function useIamUserByIdQuery(userId: string, enabled = true) {
+  const normalizedUserId = userId.trim();
 
   return useQuery({
     queryKey: queryKeys.identity.users.detailById(normalizedUserId),
-    queryFn: () => identityService.getUserById(normalizedUserId),
+    queryFn: async () => (await iamApi.getUser(normalizedUserId)).data,
     enabled: enabled && normalizedUserId.length > 0,
     staleTime: DEFAULT_USERS_STALE_TIME,
   });
