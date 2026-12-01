@@ -2,7 +2,7 @@ import { authService } from '@/services/auth/auth-service';
 import { clearAuthState } from '@/lib/auth/browser-session';
 import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';
-import { useAuthStore } from '@/stores/auth-store';
+import { getStoredRefreshToken, useAuthStore } from '@/stores/auth-store';
 import type { ApiError } from '@/types/api';
 
 let refreshPromise: Promise<string> | null = null;
@@ -12,21 +12,22 @@ export async function handleAuthError(error: ApiError): Promise<string> {
     throw error;
   }
 
-  const { accessToken, csrfToken } = useAuthStore.getState();
+  const { accessToken } = useAuthStore.getState();
   if (!accessToken) {
     throw error;
   }
 
-  if (!csrfToken) {
+  const refreshToken = getStoredRefreshToken();
+  if (!refreshToken) {
     clearAuthState();
     throw error;
   }
 
   if (!refreshPromise) {
     refreshPromise = authService
-      .refreshBrowserSession(csrfToken)
+      .refreshNativeSession(refreshToken)
       .then((session) => {
-        useAuthStore.getState().setBrowserSession(session.data);
+        useAuthStore.getState().setNativeSession(session.data);
         if (
           queryClient.getQueryState(queryKeys.auth.currentUser())
             ?.fetchStatus !== 'fetching'

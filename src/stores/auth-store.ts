@@ -1,21 +1,14 @@
 import { create } from 'zustand';
-import type {
-  IamBrowserLoginResult,
-  IamBrowserSessionResult,
-  IamCurrentPrincipal,
-} from '@/types/iam';
+import type { IamCurrentPrincipal, IamNativeTokenSet } from '@/types/iam';
 
 interface AuthState {
   user: IamCurrentPrincipal | null;
   accessToken: string | null;
-  csrfToken: string | null;
   mustChangePassword: boolean;
   hasHydrated: boolean;
   sessionRestoreError: string | null;
 
-  setBrowserSession: (
-    _session: IamBrowserLoginResult | IamBrowserSessionResult
-  ) => void;
+  setNativeSession: (_session: IamNativeTokenSet) => void;
   setUser: (_user: IamCurrentPrincipal | null) => void;
   setMustChangePassword: (_required: boolean) => void;
   clearSession: () => void;
@@ -23,30 +16,38 @@ interface AuthState {
   setSessionRestoreError: (_message: string | null) => void;
 }
 
-export const CSRF_TOKEN_STORAGE_KEY = 'ar-imms:iam:csrf-token';
+export const REFRESH_TOKEN_STORAGE_KEY = 'ar-imms:iam:refresh-token';
+const LEGACY_CSRF_TOKEN_STORAGE_KEY = 'ar-imms:iam:csrf-token';
+
+export function getStoredRefreshToken(): string | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+
+  return window.sessionStorage.getItem(REFRESH_TOKEN_STORAGE_KEY);
+}
 
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   accessToken: null,
-  csrfToken: null,
   mustChangePassword: false,
   hasHydrated: false,
   sessionRestoreError: null,
 
-  setBrowserSession: (session) => {
+  setNativeSession: (session) => {
     if (typeof window !== 'undefined') {
-      window.sessionStorage.setItem(CSRF_TOKEN_STORAGE_KEY, session.csrf_token);
+      window.sessionStorage.setItem(
+        REFRESH_TOKEN_STORAGE_KEY,
+        session.refresh_token
+      );
+      window.sessionStorage.removeItem(LEGACY_CSRF_TOKEN_STORAGE_KEY);
     }
 
-    set((state) => ({
+    set({
       accessToken: session.access_token,
-      csrfToken: session.csrf_token,
-      mustChangePassword:
-        'must_change_password' in session
-          ? session.must_change_password
-          : state.mustChangePassword,
+      mustChangePassword: session.must_change_password,
       sessionRestoreError: null,
-    }));
+    });
   },
   setUser: (user) =>
     set((state) => ({
@@ -59,13 +60,13 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({
       user: null,
       accessToken: null,
-      csrfToken: null,
       mustChangePassword: false,
       sessionRestoreError: null,
     });
 
     if (typeof window !== 'undefined') {
-      window.sessionStorage.removeItem(CSRF_TOKEN_STORAGE_KEY);
+      window.sessionStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+      window.sessionStorage.removeItem(LEGACY_CSRF_TOKEN_STORAGE_KEY);
       window.localStorage.removeItem('auth-store');
     }
   },

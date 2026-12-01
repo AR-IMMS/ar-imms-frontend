@@ -1,7 +1,5 @@
 import type { ApiError, ListResponse } from '@/types/api';
 import type {
-  IamBrowserLoginResult,
-  IamBrowserSessionResult,
   IamChangePasswordRequest,
   IamChangePasswordResult,
   IamCreateUserRequest,
@@ -9,6 +7,8 @@ import type {
   IamCurrentPrincipal,
   IamListResponse,
   IamListUsersParams,
+  IamNativeRefreshRequest,
+  IamNativeTokenSet,
   IamPermissionCatalogEntry,
   IamPresencePreferenceResult,
   IamReplacePermissionsRequest,
@@ -37,29 +37,35 @@ const IDENTITY_SERVICE = 'identity';
 type IamRequestOptions = Omit<ExtendedHttpOptions, 'service'>;
 
 export const iamApi = {
-  loginBrowser: (
+  loginNative: (
     payload: IamLoginRequest
-  ): Promise<IamSingleResponse<IamBrowserLoginResult>> =>
-    postSingle(IAM_API_ENDPOINTS.BROWSER_LOGIN, payload, {
+  ): Promise<IamSingleResponse<IamNativeTokenSet>> =>
+    postSingle(IAM_API_ENDPOINTS.NATIVE_LOGIN, payload, {
       cache: 'no-store',
-      credentials: 'include',
+      credentials: 'omit',
       skipAuthHooks: true,
     }),
 
-  refreshBrowserSession: (
-    csrfToken: string
-  ): Promise<IamSingleResponse<IamBrowserSessionResult>> =>
-    postSingle(
-      IAM_API_ENDPOINTS.BROWSER_REFRESH,
-      undefined,
-      browserSessionOptions(csrfToken)
-    ),
+  refreshNativeSession: (
+    refreshToken: string
+  ): Promise<IamSingleResponse<IamNativeTokenSet>> => {
+    const payload: IamNativeRefreshRequest = {
+      refresh_token: refreshToken,
+    };
 
-  logoutBrowserSession: (csrfToken: string): Promise<void> =>
-    expectNoContent(
-      IAM_API_ENDPOINTS.BROWSER_LOGOUT,
-      browserSessionOptions(csrfToken)
-    ),
+    return postSingle(IAM_API_ENDPOINTS.NATIVE_REFRESH, payload, {
+      cache: 'no-store',
+      credentials: 'omit',
+      skipAuthHooks: true,
+    });
+  },
+
+  logoutNativeSession: (): Promise<void> =>
+    expectNoContent(IAM_API_ENDPOINTS.NATIVE_LOGOUT, {
+      method: 'POST',
+      cache: 'no-store',
+      credentials: 'omit',
+    }),
 
   getCurrentPrincipal: (): Promise<IamSingleResponse<IamCurrentPrincipal>> =>
     getSingle(IAM_API_ENDPOINTS.CURRENT_PRINCIPAL),
@@ -142,15 +148,6 @@ export const iamApi = {
     IamSingleResponse<IamPermissionCatalogEntry[]>
   > => getSingle(IAM_API_ENDPOINTS.PERMISSIONS),
 };
-
-function browserSessionOptions(csrfToken: string): IamRequestOptions {
-  return {
-    cache: 'no-store',
-    credentials: 'include',
-    headers: { 'X-CSRF-Token': csrfToken },
-    skipAuthHooks: true,
-  };
-}
 
 function getSingle<T>(
   url: string,

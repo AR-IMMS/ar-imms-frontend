@@ -1,6 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { ApiError } from '@/types/api';
 import type {
   IamChangePasswordRequest,
   IamCurrentPrincipal,
@@ -19,8 +18,8 @@ export type LoginResult =
 export function useLoginMutation() {
   return useMutation({
     mutationFn: async (payload: IamLoginRequest): Promise<LoginResult> => {
-      const login = await authService.loginBrowser(payload);
-      useAuthStore.getState().setBrowserSession(login.data);
+      const login = await authService.loginNative(payload);
+      useAuthStore.getState().setNativeSession(login.data);
 
       if (login.data.must_change_password) {
         return { user: null, mustChangePassword: true };
@@ -53,13 +52,7 @@ export function useLoginMutation() {
 
 export function useLogoutMutation() {
   return useMutation({
-    mutationFn: async () => {
-      const csrfToken = useAuthStore.getState().csrfToken;
-      if (!csrfToken) {
-        throw missingCsrfTokenError();
-      }
-      return authService.logoutBrowserSession(csrfToken);
-    },
+    mutationFn: async () => authService.logoutNativeSession(),
     onSuccess: () => {
       clearAuthState();
     },
@@ -90,14 +83,6 @@ export function useChangePasswordMutation() {
       useAuthStore.getState().setUser(principal);
     },
   });
-}
-
-function missingCsrfTokenError(): ApiError {
-  return {
-    status: 401,
-    code: 'MISSING_CSRF_TOKEN',
-    message: 'The browser session is missing its CSRF token.',
-  };
 }
 
 function isForbidden(error: unknown): boolean {

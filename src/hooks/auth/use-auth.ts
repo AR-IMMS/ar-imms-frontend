@@ -3,7 +3,6 @@ import { useAuthStore } from '@/stores/auth-store';
 export function useAuth() {
   const user = useAuthStore((state) => state.user);
   const accessToken = useAuthStore((state) => state.accessToken);
-  const csrfToken = useAuthStore((state) => state.csrfToken);
   const mustChangePassword = useAuthStore((state) => state.mustChangePassword);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const sessionRestoreError = useAuthStore(
@@ -17,7 +16,6 @@ export function useAuth() {
   return {
     user,
     accessToken,
-    csrfToken,
     mustChangePassword,
     hasHydrated,
     sessionRestoreError,
@@ -26,12 +24,12 @@ export function useAuth() {
 }
 
 export function useAuthActions() {
-  const setBrowserSession = useAuthStore((state) => state.setBrowserSession);
+  const setNativeSession = useAuthStore((state) => state.setNativeSession);
   const clearSession = useAuthStore((state) => state.clearSession);
   const setUser = useAuthStore((state) => state.setUser);
 
   return {
-    setBrowserSession,
+    setNativeSession,
     clearSession,
     setUser,
   };

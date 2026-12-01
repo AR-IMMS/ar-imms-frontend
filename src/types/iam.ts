@@ -61,23 +61,6 @@ export interface IamNativeTokenSet {
   must_change_password: boolean;
 }
 
-export interface IamBrowserLoginResult {
-  access_token: string;
-  token_type: 'Bearer';
-  expires_in: number;
-  refresh_expires_at: string;
-  must_change_password: boolean;
-  csrf_token: string;
-}
-
-export interface IamBrowserSessionResult {
-  access_token: string;
-  token_type: 'Bearer';
-  expires_in: number;
-  refresh_expires_at: string;
-  csrf_token: string;
-}
-
 export interface IamChangePasswordRequest {
   current_password?: string;
   new_password: string;

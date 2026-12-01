@@ -3,9 +3,9 @@ export const IDENTITY_ENDPOINTS = {
 } as const;
 
 export const IAM_API_ENDPOINTS = {
-  BROWSER_LOGIN: '/api/v1/auth/browser/login',
-  BROWSER_REFRESH: '/api/v1/auth/browser/refresh',
-  BROWSER_LOGOUT: '/api/v1/auth/browser/logout',
+  NATIVE_LOGIN: '/api/v1/auth/login',
+  NATIVE_REFRESH: '/api/v1/auth/refresh',
+  NATIVE_LOGOUT: '/api/v1/auth/logout',
   CURRENT_PRINCIPAL: '/api/v1/auth/me',
   PRESENCE_HEARTBEAT: '/api/v1/auth/me/presence/heartbeat',
   PRESENCE_PREFERENCE: '/api/v1/auth/me/presence-preference',

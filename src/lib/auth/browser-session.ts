@@ -2,11 +2,11 @@ import type { ApiError } from '@/types/api';
 import { authService } from '@/services/auth/auth-service';
 import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';
-import { CSRF_TOKEN_STORAGE_KEY, useAuthStore } from '@/stores/auth-store';
+import { getStoredRefreshToken, useAuthStore } from '@/stores/auth-store';
 
 let restorePromise: Promise<void> | null = null;
 
-export function restoreBrowserSession(): Promise<void> {
+export function restoreAuthSession(): Promise<void> {
   if (typeof window === 'undefined') {
     return Promise.resolve();
   }
@@ -38,15 +38,15 @@ async function restoreSession(): Promise<void> {
 
   try {
     window.localStorage.removeItem('auth-store');
-    const csrfToken = window.sessionStorage.getItem(CSRF_TOKEN_STORAGE_KEY);
+    const refreshToken = getStoredRefreshToken();
 
-    if (!csrfToken) {
+    if (!refreshToken) {
       store.clearSession();
       return;
     }
 
-    const session = await authService.refreshBrowserSession(csrfToken);
-    useAuthStore.getState().setBrowserSession(session.data);
+    const session = await authService.refreshNativeSession(refreshToken);
+    useAuthStore.getState().setNativeSession(session.data);
     sessionRefreshed = true;
 
     const principal = await authService.getCurrentPrincipal();

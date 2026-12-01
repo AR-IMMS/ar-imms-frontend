@@ -2,13 +2,12 @@ import { iamApi } from '@/services/identity/iam-api';
 import type { IamChangePasswordRequest, IamLoginRequest } from '@/types/iam';
 
 export const authService = {
-  loginBrowser: (payload: IamLoginRequest) => iamApi.loginBrowser(payload),
+  loginNative: (payload: IamLoginRequest) => iamApi.loginNative(payload),
 
-  refreshBrowserSession: (csrfToken: string) =>
-    iamApi.refreshBrowserSession(csrfToken),
+  refreshNativeSession: (refreshToken: string) =>
+    iamApi.refreshNativeSession(refreshToken),
 
-  logoutBrowserSession: (csrfToken: string) =>
-    iamApi.logoutBrowserSession(csrfToken),
+  logoutNativeSession: () => iamApi.logoutNativeSession(),
 
   getCurrentPrincipal: () => iamApi.getCurrentPrincipal(),
 

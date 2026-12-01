@@ -10,12 +10,15 @@ import {
 const FRONTEND_ORIGIN = 'http://localhost:3000';
 const ADMIN_IDENTIFIER = process.env.IAM_E2E_ADMIN_IDENTIFIER;
 const ADMIN_PASSWORD = process.env.IAM_E2E_ADMIN_PASSWORD;
-const LOGIN_PATH = '/api/v1/auth/browser/login';
-const REFRESH_PATH = '/api/v1/auth/browser/refresh';
-const LOGOUT_PATH = '/api/v1/auth/browser/logout';
+const LOGIN_PATH = '/api/v1/auth/login';
+const REFRESH_PATH = '/api/v1/auth/refresh';
+const LOGOUT_PATH = '/api/v1/auth/logout';
 const CURRENT_PRINCIPAL_PATH = '/api/v1/auth/me';
+const CHANGE_PASSWORD_PATH = '/api/v1/auth/change-password';
 const USERS_PATH = '/api/v1/users';
 const ROLES_PATH = '/api/v1/iam/roles';
+const REFRESH_TOKEN_STORAGE_KEY = 'ar-imms:iam:refresh-token';
+const LEGACY_CSRF_TOKEN_STORAGE_KEY = 'ar-imms:iam:csrf-token';
 
 test.beforeEach(() => {
   test.skip(
@@ -24,11 +27,11 @@ test.beforeEach(() => {
   );
 });
 
-test('browser IAM flow: refresh, create technician, force password change, and guard routes', async ({
+test('IAM native-token flow: refresh, create technician, force password change, and guard routes', async ({
   page,
 }, testInfo) => {
   const loginRequestPromise = watchRequest(page, LOGIN_PATH, 'POST');
-  const loginResponsePromise = watchResponse(page, LOGIN_PATH, 'POST', 200);
+  const loginResponsePromise = watchAnyResponse(page, LOGIN_PATH, 'POST');
   const principalResponsePromise = watchResponse(
     page,
     CURRENT_PRINCIPAL_PATH,
@@ -41,18 +44,47 @@ test('browser IAM flow: refresh, create technician, force password change, and g
   expect((await loginRequest.allHeaders()).origin).toBe(FRONTEND_ORIGIN);
 
   const adminLogin = await responseData(loginResponsePromise);
+  expect(typeof adminLogin.access_token === 'string').toBe(true);
+  expect(typeof adminLogin.refresh_token === 'string').toBe(true);
+  expect(adminLogin.token_type).toBe('Bearer');
   expect(adminLogin.must_change_password).toBe(false);
   const loginResponse = await loginResponsePromise;
+  expect(loginResponse.status()).toBe(200);
   expect(loginResponse.headers()['cache-control']).toContain('no-store');
   const adminPrincipal = await responseData(principalResponsePromise);
   expect(adminPrincipal.role).toBe('IT_ADMIN');
-  const refreshCookie = (await page.context().cookies()).find(
-    (cookie) => cookie.name === '__Secure-arimms_refresh'
+  const initialRefreshToken = await page.evaluate((storageKey) => {
+    return window.sessionStorage.getItem(storageKey);
+  }, REFRESH_TOKEN_STORAGE_KEY);
+  expect(
+    typeof initialRefreshToken === 'string' && initialRefreshToken.length >= 32
+  ).toBe(true);
+  const tokenStorage = await page.evaluate(
+    ({ refreshStorageKey, legacyCsrfStorageKey }) => ({
+      hasRefreshToken:
+        window.sessionStorage.getItem(refreshStorageKey) !== null,
+      hasRefreshTokenInLocalStorage:
+        window.localStorage.getItem(refreshStorageKey) !== null,
+      hasPersistedAccessToken: [
+        ...Object.keys(window.sessionStorage),
+        ...Object.keys(window.localStorage),
+      ].some((key) => /access[_-]?token/i.test(key)),
+      hasLegacyCsrfToken:
+        window.sessionStorage.getItem(legacyCsrfStorageKey) !== null,
+      hasPersistedAuthStore: window.localStorage.getItem('auth-store') !== null,
+    }),
+    {
+      refreshStorageKey: REFRESH_TOKEN_STORAGE_KEY,
+      legacyCsrfStorageKey: LEGACY_CSRF_TOKEN_STORAGE_KEY,
+    }
   );
-  expect(refreshCookie).toBeDefined();
-  expect(refreshCookie?.httpOnly).toBe(true);
-  expect(refreshCookie?.secure).toBe(true);
-  expect(refreshCookie?.path).toBe('/api/v1/auth/browser');
+  expect(tokenStorage).toEqual({
+    hasRefreshToken: true,
+    hasRefreshTokenInLocalStorage: false,
+    hasPersistedAccessToken: false,
+    hasLegacyCsrfToken: false,
+    hasPersistedAuthStore: false,
+  });
   await expect(page).toHaveURL(/\/tickets$/);
   await expect(page.getByText('Ticket Management')).toBeVisible();
   await saveScreenshot(page, testInfo, '01-admin-authenticated-me.png');
@@ -100,15 +132,34 @@ test('browser IAM flow: refresh, create technician, force password change, and g
 
   const usersResponsePromise = watchResponse(page, USERS_PATH, 'GET', 200);
   const rolesResponsePromise = watchResponse(page, ROLES_PATH, 'GET', 200);
+  const refreshResponsePromise = watchResponse(page, REFRESH_PATH, 'POST', 200);
   await page.getByRole('link', { name: 'Users' }).click();
-  await Promise.all([usersResponsePromise, rolesResponsePromise]);
+  const [usersResponse, rolesResponse, refreshResponse] = await Promise.all([
+    usersResponsePromise,
+    rolesResponsePromise,
+    refreshResponsePromise,
+  ]);
+  expect(usersResponse.ok()).toBe(true);
+  expect(rolesResponse.ok()).toBe(true);
+  expect(refreshResponse.headers()['cache-control']).toContain('no-store');
   await expect(page.getByText('User Management')).toBeVisible();
   expect(injectedUnauthorizedPaths.size).toBe(2);
   expect(protectedRequestHadBearerToken).toBe(true);
   expect(refreshRequests).toHaveLength(1);
-  const refreshHeaders = await refreshRequests[0].allHeaders();
+  const refreshRequest = refreshRequests[0];
+  const refreshHeaders = await refreshRequest.allHeaders();
   expect(refreshHeaders.origin).toBe(FRONTEND_ORIGIN);
-  expect(refreshHeaders['x-csrf-token']).toBeTruthy();
+  expect(refreshHeaders.authorization).toBeUndefined();
+  const refreshPayload = requestData(refreshRequest);
+  const rotatedRefreshToken = await page.evaluate((storageKey) => {
+    return window.sessionStorage.getItem(storageKey);
+  }, REFRESH_TOKEN_STORAGE_KEY);
+  expect(
+    Object.keys(refreshPayload).length === 1 &&
+      refreshPayload.refresh_token === initialRefreshToken &&
+      typeof rotatedRefreshToken === 'string' &&
+      rotatedRefreshToken !== initialRefreshToken
+  ).toBe(true);
   await saveScreenshot(page, testInfo, '02-admin-user-list.png');
 
   const suffix = randomUUID().replace(/-/g, '').slice(0, 12);
@@ -137,7 +188,9 @@ test('browser IAM flow: refresh, create technician, force password change, and g
   }
 
   await expect(page.getByText('User Created')).toBeVisible();
-  const temporaryPasswordInput = page.getByLabel('Temporary password');
+  const temporaryPasswordInput = page.getByRole('textbox', {
+    name: 'Temporary password',
+  });
   const temporaryPassword = await temporaryPasswordInput.inputValue();
   expect(temporaryPassword === responseTemporaryPassword).toBe(true);
   await temporaryPasswordInput.evaluate((element) => {
@@ -158,13 +211,13 @@ test('browser IAM flow: refresh, create technician, force password change, and g
   const newPassword = `E2e-${randomUUID()}-Changed!`;
   const passwordChangeResponsePromise = watchResponse(
     page,
-    '/api/v1/auth/change-password',
+    CHANGE_PASSWORD_PATH,
     'POST',
     200
   );
   const passwordChangeRequestPromise = watchRequest(
     page,
-    '/api/v1/auth/change-password',
+    CHANGE_PASSWORD_PATH,
     'POST'
   );
   const technicianPrincipalPromise = watchResponse(
@@ -173,7 +226,9 @@ test('browser IAM flow: refresh, create technician, force password change, and g
     'GET',
     200
   );
-  await page.getByLabel('New password').fill(newPassword);
+  await page
+    .getByRole('textbox', { name: 'New password', exact: true })
+    .fill(newPassword);
   await page.getByLabel('Confirm new password').fill(newPassword);
   await page.getByRole('button', { name: 'Update password' }).click();
   const [passwordChangeResponse, technicianPrincipal] = await Promise.all([
@@ -181,16 +236,7 @@ test('browser IAM flow: refresh, create technician, force password change, and g
     responseData(technicianPrincipalPromise),
   ]);
   const passwordChangeRequest = await passwordChangeRequestPromise;
-  const passwordChangePayload: unknown = JSON.parse(
-    passwordChangeRequest.postData() ?? 'null'
-  );
-  if (
-    typeof passwordChangePayload !== 'object' ||
-    passwordChangePayload === null ||
-    !('new_password' in passwordChangePayload)
-  ) {
-    throw new Error('Password-change request did not match the IAM contract.');
-  }
+  const passwordChangePayload = requestData(passwordChangeRequest);
   expect(Object.keys(passwordChangePayload)).toEqual(['new_password']);
   expect(passwordChangePayload.new_password === newPassword).toBe(true);
   expect(passwordChangeResponse.ok()).toBe(true);
@@ -213,13 +259,26 @@ test('browser IAM flow: refresh, create technician, force password change, and g
   expect(reloginPrincipal.must_change_password).toBe(false);
   await expect(page).toHaveURL(/\/tickets\/me$/);
 
+  const refreshBeforeReload = await page.evaluate((storageKey) => {
+    return window.sessionStorage.getItem(storageKey);
+  }, REFRESH_TOKEN_STORAGE_KEY);
+  const restoreResponsePromise = watchResponse(page, REFRESH_PATH, 'POST', 200);
   await page.goto('/tickets');
+  await restoreResponsePromise;
+  const refreshAfterReload = await page.evaluate((storageKey) => {
+    return window.sessionStorage.getItem(storageKey);
+  }, REFRESH_TOKEN_STORAGE_KEY);
+  expect(
+    typeof refreshBeforeReload === 'string' &&
+      typeof refreshAfterReload === 'string' &&
+      refreshBeforeReload !== refreshAfterReload
+  ).toBe(true);
   await expect(page).toHaveURL(/\/tickets\/me$/);
   await expect(page.getByText('My Tickets')).toBeVisible();
   await saveScreenshot(page, testInfo, '06-technician-restricted-route.png');
 });
 
-test('refresh failure clears local browser session and returns to sign in', async ({
+test('refresh failure clears local native-token session and returns to sign in', async ({
   page,
 }) => {
   await signIn(page, ADMIN_IDENTIFIER!, ADMIN_PASSWORD!);
@@ -247,11 +306,22 @@ test('refresh failure clears local browser session and returns to sign in', asyn
   await page.getByRole('link', { name: 'Users' }).click();
   await expect(page).toHaveURL(/\/login\?callbackUrl=/);
   await expect(page.getByLabel('Email or username')).toBeVisible();
-  const authStorage = await page.evaluate(() => ({
-    hasCsrfToken: sessionStorage.getItem('ar-imms:iam:csrf-token') !== null,
-    hasLegacyAuth: localStorage.getItem('auth-store') !== null,
-  }));
-  expect(authStorage).toEqual({ hasCsrfToken: false, hasLegacyAuth: false });
+  const authStorage = await page.evaluate(
+    ({ refreshStorageKey, legacyCsrfStorageKey }) => ({
+      hasRefreshToken: sessionStorage.getItem(refreshStorageKey) !== null,
+      hasLegacyCsrfToken: sessionStorage.getItem(legacyCsrfStorageKey) !== null,
+      hasLegacyAuth: localStorage.getItem('auth-store') !== null,
+    }),
+    {
+      refreshStorageKey: REFRESH_TOKEN_STORAGE_KEY,
+      legacyCsrfStorageKey: LEGACY_CSRF_TOKEN_STORAGE_KEY,
+    }
+  );
+  expect(authStorage).toEqual({
+    hasRefreshToken: false,
+    hasLegacyCsrfToken: false,
+    hasLegacyAuth: false,
+  });
 });
 
 test('403 does not trigger refresh', async ({ page }) => {
@@ -309,11 +379,22 @@ test('logout failure still clears local auth state', async ({ page }) => {
   });
 
   await logout(page);
-  const authStorage = await page.evaluate(() => ({
-    hasCsrfToken: sessionStorage.getItem('ar-imms:iam:csrf-token') !== null,
-    hasLegacyAuth: localStorage.getItem('auth-store') !== null,
-  }));
-  expect(authStorage).toEqual({ hasCsrfToken: false, hasLegacyAuth: false });
+  const authStorage = await page.evaluate(
+    ({ refreshStorageKey, legacyCsrfStorageKey }) => ({
+      hasRefreshToken: sessionStorage.getItem(refreshStorageKey) !== null,
+      hasLegacyCsrfToken: sessionStorage.getItem(legacyCsrfStorageKey) !== null,
+      hasLegacyAuth: localStorage.getItem('auth-store') !== null,
+    }),
+    {
+      refreshStorageKey: REFRESH_TOKEN_STORAGE_KEY,
+      legacyCsrfStorageKey: LEGACY_CSRF_TOKEN_STORAGE_KEY,
+    }
+  );
+  expect(authStorage).toEqual({
+    hasRefreshToken: false,
+    hasLegacyCsrfToken: false,
+    hasLegacyAuth: false,
+  });
 });
 
 async function signIn(page: Page, identifier: string, password: string) {
@@ -371,19 +452,39 @@ function requestPath(request: Request): string {
   return new URL(request.url()).pathname;
 }
 
+function watchAnyResponse(page: Page, pathname: string, method: string) {
+  return page.waitForResponse(
+    (response) =>
+      response.request().method() === method &&
+      requestPath(response.request()) === pathname
+  );
+}
+
 async function responseData(
-  responsePromise: Promise<Awaited<ReturnType<typeof watchResponse>>>
+  responsePromise: Promise<Awaited<ReturnType<typeof watchAnyResponse>>>
 ): Promise<Record<string, unknown>> {
   const response = await responsePromise;
   const body: unknown = await response.json();
-  if (
-    typeof body !== 'object' ||
-    body === null ||
-    !('data' in body) ||
-    typeof body.data !== 'object' ||
-    body.data === null
-  ) {
+  if (!isRecord(body) || !('data' in body) || !isRecord(body.data)) {
     throw new Error('IAM response did not contain an object data payload.');
   }
-  return body.data as Record<string, unknown>;
+  return body.data;
+}
+
+function requestData(request: Request): Record<string, unknown> {
+  let body: unknown;
+  try {
+    body = JSON.parse(request.postData() ?? 'null');
+  } catch {
+    throw new Error('IAM request body was not valid JSON.');
+  }
+
+  if (!isRecord(body)) {
+    throw new Error('IAM request body did not contain an object payload.');
+  }
+  return body;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }

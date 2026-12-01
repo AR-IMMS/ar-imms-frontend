@@ -51,7 +51,7 @@ export const kyClient = ky.create({
       async ({ request, response }) => {
         const shouldSkipAuthRefresh =
           request.headers.has(AUTH_HEADERS.SKIP_AUTH_REFRESH) ||
-          isBrowserAuthEndpoint(request.url);
+          isNativeTokenEndpoint(request.url);
 
         const contentType = response.headers.get('content-type');
         let problemResponse: ErrorResponse | null = null;
@@ -99,12 +99,11 @@ export const kyClient = ky.create({
   },
 });
 
-function isBrowserAuthEndpoint(requestUrl: string): boolean {
+function isNativeTokenEndpoint(requestUrl: string): boolean {
   const pathname = new URL(requestUrl).pathname;
   return [
-    IAM_API_ENDPOINTS.BROWSER_LOGIN,
-    IAM_API_ENDPOINTS.BROWSER_REFRESH,
-    IAM_API_ENDPOINTS.BROWSER_LOGOUT,
+    IAM_API_ENDPOINTS.NATIVE_LOGIN,
+    IAM_API_ENDPOINTS.NATIVE_REFRESH,
   ].some((endpoint) => pathname.endsWith(endpoint));
 }
 
