@@ -67,7 +67,11 @@ export function UserDropdown() {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button className="flex items-center gap-2 border-l border-cyan/15 pl-3 select-none focus:outline-none group cursor-pointer text-left">
+        <button
+          type="button"
+          aria-label="Account menu"
+          className="flex items-center gap-2 border-l border-cyan/15 pl-3 select-none focus:outline-none group cursor-pointer text-left"
+        >
           <Avatar
             avatarUrl={null}
             fullName={user?.display_name || user?.username || 'N/A'}

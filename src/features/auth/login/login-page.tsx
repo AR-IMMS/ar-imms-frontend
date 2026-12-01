@@ -54,13 +54,13 @@ export function LoginPage() {
     mode: 'onSubmit',
   });
 
-  async function onSubmit(values: LoginFormValues) {
+  function onSubmit(values: LoginFormValues) {
     const payload: IamLoginRequest = {
       identifier: values.identifier,
       password: values.password,
     };
 
-    await loginMutation.mutateAsync(payload);
+    loginMutation.mutate(payload);
   }
 
   return (

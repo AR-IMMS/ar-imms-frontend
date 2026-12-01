@@ -64,6 +64,7 @@ export function useLogoutMutation() {
       clearAuthState();
     },
     onError: () => {
+      clearAuthState();
       toast.error('Unable to sign out. Please try again.');
     },
   });
