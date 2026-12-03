@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { iamApi } from '@/services/identity/iam-api';
+import { iamApi } from '@/services/identity/iam-service';
 import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';
 import type {

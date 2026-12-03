@@ -20,16 +20,6 @@ export interface TicketAssetReference {
   rackCode?: string;
 }
 
-export interface TechnicianOption {
-  id: string;
-  username?: string;
-  email?: string;
-  fullName: string;
-  jobTitle?: string;
-  avatarUrl?: string;
-  roleCodes?: string[];
-}
-
 export type EvidenceType =
   | 'IMAGE'
   | 'NOTE'

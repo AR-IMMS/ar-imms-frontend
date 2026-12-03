@@ -1,7 +1,3 @@
-export const IDENTITY_ENDPOINTS = {
-  GET_TECHNICIANS: '/technicians',
-} as const;
-
 export const IAM_API_ENDPOINTS = {
   NATIVE_LOGIN: '/api/v1/auth/login',
   NATIVE_REFRESH: '/api/v1/auth/refresh',

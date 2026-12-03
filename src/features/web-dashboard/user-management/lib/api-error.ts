@@ -1,17 +1,5 @@
-import type { ApiError, FieldError } from '@/types/api';
-
-function isApiError(value: unknown): value is ApiError {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'status' in value &&
-    typeof value.status === 'number' &&
-    'code' in value &&
-    typeof value.code === 'string' &&
-    'message' in value &&
-    typeof value.message === 'string'
-  );
-}
+import { isApiError } from '@/lib/utils/parseProblemResponse';
+import type { FieldError } from '@/types/api';
 
 export function getIamErrorMessage(error: unknown, fallback: string): string {
   if (!isApiError(error)) {

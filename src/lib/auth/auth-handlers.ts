@@ -1,4 +1,4 @@
-import { authService } from '@/services/auth/auth-service';
+import { authService } from '@/services/identity/auth-service';
 import { clearAuthState } from '@/lib/auth/browser-session';
 import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';

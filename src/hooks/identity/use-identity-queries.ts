@@ -1,6 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { identityService } from '@/services/identity/identity-service';
-import { iamApi } from '@/services/identity/iam-api';
+import { iamApi } from '@/services/identity/iam-service';
 import { queryKeys } from '@/lib/react-query/query-keys';
 import type { IamListUsersParams } from '@/types/iam';
 
@@ -32,15 +31,6 @@ export function useUsersQuery(params: IamListUsersParams, enabled = true) {
     enabled,
     staleTime: DEFAULT_USERS_STALE_TIME,
     placeholderData: keepPreviousData,
-  });
-}
-
-export function useTechniciansQuery(enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.identity.users.technicians(),
-    queryFn: () => identityService.listTechnicians(),
-    enabled,
-    staleTime: DEFAULT_USERS_STALE_TIME,
   });
 }
 

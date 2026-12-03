@@ -1,4 +1,4 @@
-import { iamApi } from '@/services/identity/iam-api';
+import { iamApi } from '@/services/identity/iam-service';
 import type { IamChangePasswordRequest, IamLoginRequest } from '@/types/iam';
 
 export const authService = {

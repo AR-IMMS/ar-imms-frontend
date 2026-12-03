@@ -1,0 +1,186 @@
+import type {
+  IamChangePasswordRequest,
+  IamChangePasswordResult,
+  IamCreateUserRequest,
+  IamCreatedUser,
+  IamCurrentPrincipal,
+  IamListResponse,
+  IamListUsersParams,
+  IamNativeRefreshRequest,
+  IamNativeTokenSet,
+  IamPermissionCatalogEntry,
+  IamPresencePreferenceResult,
+  IamReplacePermissionsRequest,
+  IamReplaceRoleRequest,
+  IamRevokeSessionsResult,
+  IamRoleCatalogEntry,
+  IamSetUserStatusRequest,
+  IamSingleResponse,
+  IamTemporaryCredentialResult,
+  IamUpdatePresencePreferenceRequest,
+  IamUpdateUserProfileRequest,
+  IamUser,
+  IamLoginRequest,
+} from '@/types/iam';
+import { IAM_API_ENDPOINTS } from '@/lib/react-query/api-endpoint';
+import {
+  httpGetCursorList,
+  httpGetSingle,
+  httpPatchSingle,
+  httpPostNoContent,
+  httpPostSingle,
+  httpPutSingle,
+} from '@/lib/http/http-methods';
+import buildQueryString from '@/lib/utils/buildQueryString';
+
+const IDENTITY_REQUEST_OPTIONS = { service: 'identity' } as const;
+
+export const iamApi = {
+  loginNative: (
+    payload: IamLoginRequest
+  ): Promise<IamSingleResponse<IamNativeTokenSet>> =>
+    httpPostSingle(IAM_API_ENDPOINTS.NATIVE_LOGIN, payload, {
+      ...IDENTITY_REQUEST_OPTIONS,
+      cache: 'no-store',
+      credentials: 'omit',
+      skipAuthHooks: true,
+    }),
+
+  refreshNativeSession: (
+    refreshToken: string
+  ): Promise<IamSingleResponse<IamNativeTokenSet>> => {
+    const payload: IamNativeRefreshRequest = {
+      refresh_token: refreshToken,
+    };
+
+    return httpPostSingle(IAM_API_ENDPOINTS.NATIVE_REFRESH, payload, {
+      ...IDENTITY_REQUEST_OPTIONS,
+      cache: 'no-store',
+      credentials: 'omit',
+      skipAuthHooks: true,
+    });
+  },
+
+  logoutNativeSession: (): Promise<void> =>
+    httpPostNoContent(IAM_API_ENDPOINTS.NATIVE_LOGOUT, {
+      ...IDENTITY_REQUEST_OPTIONS,
+      cache: 'no-store',
+      credentials: 'omit',
+    }),
+
+  getCurrentPrincipal: (): Promise<IamSingleResponse<IamCurrentPrincipal>> =>
+    httpGetSingle(
+      IAM_API_ENDPOINTS.CURRENT_PRINCIPAL,
+      IDENTITY_REQUEST_OPTIONS
+    ),
+
+  renewPresence: (): Promise<void> =>
+    httpPostNoContent(
+      IAM_API_ENDPOINTS.PRESENCE_HEARTBEAT,
+      IDENTITY_REQUEST_OPTIONS
+    ),
+
+  updatePresencePreference: (
+    payload: IamUpdatePresencePreferenceRequest
+  ): Promise<IamSingleResponse<IamPresencePreferenceResult>> =>
+    httpPutSingle(
+      IAM_API_ENDPOINTS.PRESENCE_PREFERENCE,
+      payload,
+      IDENTITY_REQUEST_OPTIONS
+    ),
+
+  changePassword: (
+    payload: IamChangePasswordRequest
+  ): Promise<IamSingleResponse<IamChangePasswordResult>> =>
+    httpPostSingle(IAM_API_ENDPOINTS.CHANGE_PASSWORD, payload, {
+      ...IDENTITY_REQUEST_OPTIONS,
+      cache: 'no-store',
+    }),
+
+  listUsers: async (
+    params: IamListUsersParams = {}
+  ): Promise<IamListResponse<IamUser>> => {
+    return httpGetCursorList<IamUser>(
+      `${IAM_API_ENDPOINTS.USERS}${buildQueryString(params)}`,
+      IDENTITY_REQUEST_OPTIONS
+    );
+  },
+
+  getUser: (userId: string): Promise<IamSingleResponse<IamUser>> =>
+    httpGetSingle(
+      IAM_API_ENDPOINTS.USER_BY_ID(userId),
+      IDENTITY_REQUEST_OPTIONS
+    ),
+
+  createUser: (
+    payload: IamCreateUserRequest
+  ): Promise<IamSingleResponse<IamCreatedUser>> =>
+    httpPostSingle(IAM_API_ENDPOINTS.USERS, payload, {
+      ...IDENTITY_REQUEST_OPTIONS,
+      cache: 'no-store',
+    }),
+
+  updateUserProfile: (
+    userId: string,
+    payload: IamUpdateUserProfileRequest
+  ): Promise<IamSingleResponse<IamUser>> =>
+    httpPatchSingle(
+      IAM_API_ENDPOINTS.USER_BY_ID(userId),
+      payload,
+      IDENTITY_REQUEST_OPTIONS
+    ),
+
+  replaceUserRole: (
+    userId: string,
+    payload: IamReplaceRoleRequest
+  ): Promise<IamSingleResponse<IamUser>> =>
+    httpPutSingle(
+      IAM_API_ENDPOINTS.USER_ROLE(userId),
+      payload,
+      IDENTITY_REQUEST_OPTIONS
+    ),
+
+  replaceUserPermissions: (
+    userId: string,
+    payload: IamReplacePermissionsRequest
+  ): Promise<IamSingleResponse<IamUser>> =>
+    httpPutSingle(
+      IAM_API_ENDPOINTS.USER_ADDITIONAL_PERMISSIONS(userId),
+      payload,
+      IDENTITY_REQUEST_OPTIONS
+    ),
+
+  setUserStatus: (
+    userId: string,
+    payload: IamSetUserStatusRequest
+  ): Promise<IamSingleResponse<IamUser>> =>
+    httpPutSingle(
+      IAM_API_ENDPOINTS.USER_STATUS(userId),
+      payload,
+      IDENTITY_REQUEST_OPTIONS
+    ),
+
+  resetUserPassword: (
+    userId: string
+  ): Promise<IamSingleResponse<IamTemporaryCredentialResult>> =>
+    httpPostSingle(IAM_API_ENDPOINTS.USER_RESET_PASSWORD(userId), undefined, {
+      ...IDENTITY_REQUEST_OPTIONS,
+      cache: 'no-store',
+    }),
+
+  revokeUserSessions: (
+    userId: string
+  ): Promise<IamSingleResponse<IamRevokeSessionsResult>> =>
+    httpPostSingle(
+      IAM_API_ENDPOINTS.USER_REVOKE_SESSIONS(userId),
+      undefined,
+      IDENTITY_REQUEST_OPTIONS
+    ),
+
+  listRoles: (): Promise<IamSingleResponse<IamRoleCatalogEntry[]>> =>
+    httpGetSingle(IAM_API_ENDPOINTS.ROLES, IDENTITY_REQUEST_OPTIONS),
+
+  listPermissions: (): Promise<
+    IamSingleResponse<IamPermissionCatalogEntry[]>
+  > => httpGetSingle(IAM_API_ENDPOINTS.PERMISSIONS, IDENTITY_REQUEST_OPTIONS),
+};

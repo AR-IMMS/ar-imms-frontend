@@ -6,7 +6,7 @@ import { Plus } from 'lucide-react';
 import Header from '@/components/layout/web-dashboard/header';
 import CreateTicketModal from './components/create-ticket-modal';
 import TicketListView from './ticket-list-view';
-import { useTechniciansQuery } from '@/hooks/identity/use-identity-queries';
+import { useUsersQuery } from '@/hooks/identity/use-identity-queries';
 
 type TicketManagementPageProps = {
   mode?: 'all' | 'assigned-to-me';
@@ -29,6 +29,8 @@ const PAGE_COPY = {
 export default function TicketManagementPage({
   mode = 'all',
 }: TicketManagementPageProps) {
+  const [cursor, setCursor] = useState<string | undefined>();
+
   const searchParams = useSearchParams();
   const initialIncidentId = searchParams.get('incidentId') || '';
   const initialCreate = searchParams.get('create') === 'true';
@@ -36,7 +38,10 @@ export default function TicketManagementPage({
   const [createOpen, setCreateOpen] = useState(initialCreate);
   const copy = PAGE_COPY[mode];
   const canCreateTickets = mode === 'all';
-  const techniciansQuery = useTechniciansQuery(canCreateTickets);
+  const techniciansQuery = useUsersQuery({
+    page_size: 20,
+    ...(cursor ? { cursor } : {}),
+  });
   const technicians = canCreateTickets ? (techniciansQuery.data ?? []) : [];
 
   const handleClose = () => {
@@ -66,11 +71,11 @@ export default function TicketManagementPage({
           }
         />
 
-        <TicketListView technicians={technicians} mode={mode} />
+        <TicketListView mode={mode} technicians={[]} />
 
         {canCreateTickets && createOpen ? (
           <CreateTicketModal
-            technicians={technicians}
+            technicians={[]}
             initialIncidentId={initialIncidentId}
             onClose={handleClose}
           />

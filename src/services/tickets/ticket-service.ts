@@ -1,8 +1,9 @@
 import {
-  httpGet,
-  httpPost,
-  httpPatch,
-  httpDelete,
+  httpDeleteSingle,
+  httpGetList,
+  httpGetSingle,
+  httpPatchSingle,
+  httpPostSingle,
 } from '@/lib/http/http-methods';
 import { TICKET_ENDPOINTS } from '@/lib/react-query/api-endpoint';
 import buildQueryString from '@/lib/utils/buildQueryString';
@@ -70,104 +71,104 @@ function normalizeEvidenceList(value: unknown): TicketEvidence[] {
 export const ticketService = {
   listTickets: async (params?: ListTicketsParams): Promise<Ticket[]> => {
     const queryString = params ? buildQueryString(params) : '';
-    const response = await httpGet<unknown>(
+    const response = await httpGetList<unknown>(
       `${TICKET_ENDPOINTS.TICKETS}${queryString}`,
       { service: INCIDENT_SERVICE_NAME }
     );
-    return normalizeTickets(response);
+    return normalizeTickets(response.data);
   },
 
   listAssignedTickets: async (
     params?: ListTicketsParams
   ): Promise<Ticket[]> => {
     const queryString = params ? buildQueryString(params) : '';
-    const response = await httpGet<unknown>(
+    const response = await httpGetList<unknown>(
       `${TICKET_ENDPOINTS.MY_TICKETS}${queryString}`,
       { service: INCIDENT_SERVICE_NAME }
     );
-    return normalizeTickets(response);
+    return normalizeTickets(response.data);
   },
 
   getTicket: async (ticketId: string): Promise<Ticket> => {
-    const response = await httpGet<unknown>(
+    const response = await httpGetSingle<unknown>(
       TICKET_ENDPOINTS.TICKET_BY_ID(ticketId),
       { service: INCIDENT_SERVICE_NAME }
     );
-    return normalizeTicket(response);
+    return normalizeTicket(response.data);
   },
 
   createTicket: async (payload: CreateTicketInput): Promise<Ticket> => {
-    const response = await httpPost<unknown>(
+    const response = await httpPostSingle<unknown>(
       TICKET_ENDPOINTS.TICKETS,
       payload,
       { service: INCIDENT_SERVICE_NAME }
     );
-    return normalizeTicket(response);
+    return normalizeTicket(response.data);
   },
 
   deleteTicket: async (ticketId: string): Promise<Ticket> => {
-    const response = await httpDelete<unknown>(
+    const response = await httpDeleteSingle<unknown>(
       TICKET_ENDPOINTS.TICKET_BY_ID(ticketId),
       { service: INCIDENT_SERVICE_NAME }
     );
-    return normalizeTicket(response);
+    return normalizeTicket(response.data);
   },
 
   assignTicket: (
     ticketId: string,
     payload: AssignTicketInput
   ): Promise<Ticket> =>
-    httpPatch<unknown>(TICKET_ENDPOINTS.ASSIGNMENT(ticketId), payload, {
+    httpPatchSingle<unknown>(TICKET_ENDPOINTS.ASSIGNMENT(ticketId), payload, {
       service: INCIDENT_SERVICE_NAME,
-    }).then((response) => normalizeTicket(response)),
+    }).then(({ data }) => normalizeTicket(data)),
 
   updateStatus: (ticketId: string, status: TicketStatus): Promise<Ticket> =>
-    httpPatch<unknown>(
+    httpPatchSingle<unknown>(
       TICKET_ENDPOINTS.STATUS(ticketId),
       { status },
       { service: INCIDENT_SERVICE_NAME }
-    ).then((response) => normalizeTicket(response)),
+    ).then(({ data }) => normalizeTicket(data)),
 
   closeTicket: async (ticketId: string): Promise<Ticket> => {
-    const response = await httpPost<unknown>(
+    const response = await httpPostSingle<unknown>(
       TICKET_ENDPOINTS.CLOSE(ticketId),
       undefined,
       { service: INCIDENT_SERVICE_NAME }
     );
-    return normalizeTicket(response);
+    return normalizeTicket(response.data);
   },
 
   addComment: (
     ticketId: string,
     payload: AddTicketCommentInput
   ): Promise<Ticket> =>
-    httpPost<unknown>(TICKET_ENDPOINTS.COMMENTS(ticketId), payload, {
+    httpPostSingle<unknown>(TICKET_ENDPOINTS.COMMENTS(ticketId), payload, {
       service: INCIDENT_SERVICE_NAME,
-    }).then((response) => normalizeTicket(response)),
+    }).then(({ data }) => normalizeTicket(data)),
 
   listEvidence: async (ticketId: string): Promise<TicketEvidence[]> => {
-    const response = await httpGet<unknown>(
+    const response = await httpGetList<unknown>(
       TICKET_ENDPOINTS.EVIDENCE(ticketId),
       { service: INCIDENT_SERVICE_NAME }
     );
-    return normalizeEvidenceList(response);
+    return normalizeEvidenceList(response.data);
   },
 
   createEvidenceUploadUrl: (
     ticketId: string,
     payload: CreateEvidenceUploadUrlInput
   ): Promise<UploadTarget> =>
-    httpPost<UploadTarget>(
+    httpPostSingle<UploadTarget>(
       TICKET_ENDPOINTS.EVIDENCE_UPLOAD_URL(ticketId),
       payload,
       { service: INCIDENT_SERVICE_NAME }
-    ),
+    ).then(({ data }) => data),
 
   attachEvidence: (
     ticketId: string,
     payload: AttachTicketEvidenceInput
   ): Promise<TicketEvidence> =>
-    httpPost<unknown>(TICKET_ENDPOINTS.EVIDENCE(ticketId), payload, {
+    httpPostSingle<unknown>(TICKET_ENDPOINTS.EVIDENCE(ticketId), payload, {
       service: INCIDENT_SERVICE_NAME,
-    }).then((response) => normalizeEvidence(response)),
+    }).then(({ data }) => normalizeEvidence(data)),
 };

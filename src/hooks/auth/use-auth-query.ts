@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { authService } from '@/services/auth/auth-service';
+import { authService } from '@/services/identity/auth-service';
 import { queryKeys } from '@/lib/react-query/query-keys';
 import { useAuthStore } from '@/stores/auth-store';
 import type { IamRoleCode } from '@/types/iam';

@@ -29,7 +29,7 @@ import {
   useTicketDetailQuery,
   useTicketEvidenceQuery,
 } from '@/hooks/tickets/use-ticket-queries';
-import type { TechnicianOption, TicketProps } from '@/types/ticket';
+import type { TicketProps } from '@/types/ticket';
 import type { IamCurrentPrincipal } from '@/types/iam';
 import {
   formatDateTime,
@@ -39,19 +39,18 @@ import {
   statusTone,
 } from '../lib/ticket-ui';
 import TicketConfirmDialog from './ticket-confirm-dialog';
-import { useNodeContextQuery } from '@/hooks/asset/use-asset-queries';
 
 type TicketDetailPanelProps = {
   ticket: TicketProps;
   tickets: TicketProps[];
-  technicians: TechnicianOption[];
+  technicians: IamCurrentPrincipal[];
   onClose: () => void;
 };
 
 type PendingDetailAction =
   | {
       type: 'assignment';
-      technician: TechnicianOption;
+      technician: IamCurrentPrincipal;
       activeTicketCount: number;
     }
   | {
@@ -114,7 +113,8 @@ export default function TicketDetailPanel({
   }, [assigneeUserId, detailTicket.id, tickets]);
 
   const selectedTechnician =
-    technicians.find((technician) => technician.id === assigneeUserId) ?? null;
+    technicians.find((technician) => technician.user_id === assigneeUserId) ??
+    null;
   const isTerminal = ['CLOSED', 'CANCELLED'].includes(detailTicket.status);
   const isBusy =
     assignMutation.isPending ||
@@ -128,7 +128,9 @@ export default function TicketDetailPanel({
       return;
     }
 
-    const technician = technicians.find((item) => item.id === assigneeUserId);
+    const technician = technicians.find(
+      (item) => item.user_id === assigneeUserId
+    );
 
     if (!technician) {
       toast.error('Selected technician is not available.');
@@ -351,7 +353,7 @@ export default function TicketDetailPanel({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-semibold text-foreground">
-                  {selectedTechnician?.fullName ??
+                  {selectedTechnician?.display_name ??
                     getTechnicianName(detailTicket.assigneeUserId, technicians)}
                 </div>
                 <div className="truncate font-mono text-[11px] text-muted-foreground">
@@ -366,14 +368,14 @@ export default function TicketDetailPanel({
                 </div>
               ) : (
                 technicians.map((technician) => {
-                  const selected = assigneeUserId === technician.id;
+                  const selected = assigneeUserId === technician.user_id;
 
                   return (
                     <button
-                      key={technician.id}
+                      key={technician.user_id}
                       type="button"
                       disabled={isTerminal || isBusy}
-                      onClick={() => setAssigneeUserId(technician.id)}
+                      onClick={() => setAssigneeUserId(technician.user_id)}
                       className={`w-full border-b border-border/50 px-3 py-3 text-left last:border-b-0 transition disabled:cursor-not-allowed disabled:opacity-50 ${
                         selected
                           ? 'bg-cyan/10 text-cyan-ice'
@@ -381,10 +383,10 @@ export default function TicketDetailPanel({
                       }`}
                     >
                       <div className="label-mono text-[10px]">
-                        {technician.fullName}
+                        {technician.display_name}
                       </div>
                       <div className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
-                        {technician.jobTitle ?? technician.username} -{' '}
+                        {technician.role ?? technician.username} -{' '}
                         {technician.email}
                       </div>
                     </button>
@@ -745,7 +747,7 @@ function ConfirmDetailSummary({
             <div className="flex justify-between gap-4">
               <span className="text-muted-foreground">Next:</span>
               <span className="truncate text-cyan-ice">
-                {action.technician.fullName}
+                {action.technician.display_name}
               </span>
             </div>
             <div className="flex justify-between gap-4">
@@ -897,17 +899,17 @@ function EmptyBox({ label }: { label: string }) {
 
 function resolveActorName(
   actorUserId: string,
-  technicians: TechnicianOption[]
+  technicians: IamCurrentPrincipal[]
 ) {
   return (
-    technicians.find((technician) => technician.id === actorUserId)?.fullName ??
-    actorUserId
+    technicians.find((technician) => technician.user_id === actorUserId)
+      ?.display_name ?? actorUserId
   );
 }
 
 function resolveActorProfile(
   actorUserId: string,
-  technicians: TechnicianOption[],
+  technicians: IamCurrentPrincipal[],
   currentUser: IamCurrentPrincipal | null
 ) {
   if (currentUser?.user_id === actorUserId) {
@@ -919,12 +921,12 @@ function resolveActorProfile(
     };
   }
 
-  const technician = technicians.find((item) => item.id === actorUserId);
+  const technician = technicians.find((item) => item.user_id === actorUserId);
   if (technician) {
     return {
-      name: technician.fullName,
-      initials: getInitials(technician.fullName),
-      role: technician.jobTitle ?? 'Technician',
+      name: technician.display_name,
+      initials: getInitials(technician.display_name || technician.username),
+      role: technician.role ?? 'Technician',
     };
   }
 

@@ -1,4 +1,9 @@
-import { httpGet, httpPost, httpPatch } from '@/lib/http/http-methods';
+import {
+  httpGetList,
+  httpGetSingle,
+  httpPatchSingle,
+  httpPostSingle,
+} from '@/lib/http/http-methods';
 import { ASSET_ENDPOINTS } from '@/lib/react-query/api-endpoint';
 import buildQueryString from '@/lib/utils/buildQueryString';
 import type {
@@ -22,83 +27,69 @@ const ASSET_SERVICE_NAME = 'asset';
 export const assetService = {
   // --- Queries ---
   getTopologyTree: (): Promise<RackTopologyResult[]> =>
-    httpGet<RackTopologyResult[]>(ASSET_ENDPOINTS.TOPOLOGY_TREE, {
+    httpGetList<RackTopologyResult>(ASSET_ENDPOINTS.TOPOLOGY_TREE, {
       service: ASSET_SERVICE_NAME,
-    }),
+    }).then(({ data }) => data),
 
   getRackTopology: (rackId: string): Promise<RackTopologyResult> =>
-    httpGet<RackTopologyResult>(ASSET_ENDPOINTS.RACK_TOPOLOGY(rackId), {
+    httpGetSingle<RackTopologyResult>(ASSET_ENDPOINTS.RACK_TOPOLOGY(rackId), {
       service: ASSET_SERVICE_NAME,
-    }),
+    }).then(({ data }) => data),
 
   getNodeContext: (nodeId: string): Promise<NodeContextResult> =>
-    httpGet<NodeContextResult>(ASSET_ENDPOINTS.NODE_CONTEXT(nodeId), {
+    httpGetSingle<NodeContextResult>(ASSET_ENDPOINTS.NODE_CONTEXT(nodeId), {
       service: ASSET_SERVICE_NAME,
-    }),
+    }).then(({ data }) => data),
 
   getAssetByCode: (code: string): Promise<AssetSummary> =>
-    httpGet<AssetSummary>(ASSET_ENDPOINTS.ASSET_BY_CODE(code), {
+    httpGetSingle<AssetSummary>(ASSET_ENDPOINTS.ASSET_BY_CODE(code), {
       service: ASSET_SERVICE_NAME,
-    }),
+    }).then(({ data }) => data),
 
   getPendingAssignmentNodes: (): Promise<PendingAssignmentNodeView[]> =>
-    httpGet<PendingAssignmentNodeView[]>(
+    httpGetList<PendingAssignmentNodeView>(
       ASSET_ENDPOINTS.PENDING_ASSIGNMENT_NODES,
-      {
-        service: ASSET_SERVICE_NAME,
-      }
-    ),
+      { service: ASSET_SERVICE_NAME }
+    ).then(({ data }) => data),
 
   searchAssets: (params?: {
     q?: string;
     type?: string;
   }): Promise<AssetSummary[]> => {
     const queryString = params ? buildQueryString(params) : '';
-    return httpGet<AssetSummary[]>(
+    return httpGetList<AssetSummary>(
       `${ASSET_ENDPOINTS.SEARCH_ASSETS}${queryString}`,
-      {
-        service: ASSET_SERVICE_NAME,
-      }
-    );
+      { service: ASSET_SERVICE_NAME }
+    ).then(({ data }) => data);
   },
 
   // --- Admin Topology - Racks ---
   createRack: (payload: CreateRackRequestDto): Promise<RackEntity> =>
-    httpPost<RackEntity>(ASSET_ENDPOINTS.ADMIN_RACKS, payload, {
+    httpPostSingle<RackEntity>(ASSET_ENDPOINTS.ADMIN_RACKS, payload, {
       service: ASSET_SERVICE_NAME,
-    }),
+    }).then(({ data }) => data),
 
   updateRack: (
     rackId: string,
     payload: UpdateRackRequestDto
   ): Promise<RackEntity> =>
-    httpPatch<RackEntity>(ASSET_ENDPOINTS.ADMIN_RACK_BY_ID(rackId), payload, {
-      service: ASSET_SERVICE_NAME,
-    }),
+    httpPatchSingle<RackEntity>(
+      ASSET_ENDPOINTS.ADMIN_RACK_BY_ID(rackId),
+      payload,
+      { service: ASSET_SERVICE_NAME }
+    ).then(({ data }) => data),
 
   activateRack: (rackId: string): Promise<RackEntity> =>
-    httpPost<RackEntity>(ASSET_ENDPOINTS.ACTIVATE_RACK(rackId), undefined, {
-      service: ASSET_SERVICE_NAME,
-    }),
+    httpPostSingle<RackEntity>(
+      ASSET_ENDPOINTS.ACTIVATE_RACK(rackId),
+      undefined,
+      { service: ASSET_SERVICE_NAME }
+    ).then(({ data }) => data),
 
   retireRack: (rackId: string): Promise<RackEntity> =>
-    httpPost<RackEntity>(ASSET_ENDPOINTS.RETIRE_RACK(rackId), undefined, {
+    httpPostSingle<RackEntity>(ASSET_ENDPOINTS.RETIRE_RACK(rackId), undefined, {
       service: ASSET_SERVICE_NAME,
-    }),
-
-  // confirmReadyRack: (rackId: string): Promise<RackEntity> =>
-  //   httpPost<RackEntity>(
-  //     ASSET_ENDPOINTS.CONFIRM_READY_RACK(rackId),
-  //     undefined,
-  //     {
-  //       service: ASSET_SERVICE_NAME,
-  //     },
-  //   ),
-
-  // drainRack: (rackId: string): Promise<RackEntity> =>
-  //   httpPost<RackEntity>(ASSET_ENDPOINTS.DRAIN_RACK(rackId), undefined, {
-  //     service: ASSET_SERVICE_NAME,
-  //   }),
+    }).then(({ data }) => data),
 
   // --- Admin Topology - Nodes ---
 
@@ -106,107 +97,41 @@ export const assetService = {
     nodeId: string,
     payload: UpdateNodeRequestDto
   ): Promise<NodeEntity> =>
-    httpPatch<NodeEntity>(ASSET_ENDPOINTS.ADMIN_NODE_BY_ID(nodeId), payload, {
-      service: ASSET_SERVICE_NAME,
-    }),
+    httpPatchSingle<NodeEntity>(
+      ASSET_ENDPOINTS.ADMIN_NODE_BY_ID(nodeId),
+      payload,
+      { service: ASSET_SERVICE_NAME }
+    ).then(({ data }) => data),
 
   assignNode: (
     nodeId: string,
     payload: AssignNodeToRackRequestDto
   ): Promise<NodeEntity> =>
-    httpPost<NodeEntity>(ASSET_ENDPOINTS.ASSIGN_RACK(nodeId), payload, {
+    httpPostSingle<NodeEntity>(ASSET_ENDPOINTS.ASSIGN_RACK(nodeId), payload, {
       service: ASSET_SERVICE_NAME,
-    }),
+    }).then(({ data }) => data),
 
   activateNode: (nodeId: string): Promise<NodeEntity> =>
-    httpPost<NodeEntity>(ASSET_ENDPOINTS.ACTIVATE_NODE(nodeId), undefined, {
-      service: ASSET_SERVICE_NAME,
-    }),
+    httpPostSingle<NodeEntity>(
+      ASSET_ENDPOINTS.ACTIVATE_NODE(nodeId),
+      undefined,
+      { service: ASSET_SERVICE_NAME }
+    ).then(({ data }) => data),
 
   retireNode: (nodeId: string): Promise<NodeEntity> =>
-    httpPost<NodeEntity>(ASSET_ENDPOINTS.RETIRE_NODE(nodeId), undefined, {
+    httpPostSingle<NodeEntity>(ASSET_ENDPOINTS.RETIRE_NODE(nodeId), undefined, {
       service: ASSET_SERVICE_NAME,
-    }),
-
-  // drainNode: (nodeId: string): Promise<NodeEntity> =>
-  //   httpPost<NodeEntity>(ASSET_ENDPOINTS.DRAIN_NODE(nodeId), undefined, {
-  //     service: ASSET_SERVICE_NAME,
-  //   }),
+    }).then(({ data }) => data),
 
   // --- Admin Markers ---
-
   resolveMarker: (markerCode: string): Promise<MarkerResolutionResult> =>
-    httpGet<MarkerResolutionResult>(
+    httpGetSingle<MarkerResolutionResult>(
       ASSET_ENDPOINTS.RESOLVE_MARKER(markerCode),
-      {
-        service: ASSET_SERVICE_NAME,
-      }
-    ),
+      { service: ASSET_SERVICE_NAME }
+    ).then(({ data }) => data),
 
   createMarker: (payload: CreateMarkerRequestDto): Promise<MarkerEntity> =>
-    httpPost<MarkerEntity>(ASSET_ENDPOINTS.ADMIN_MARKERS, payload, {
+    httpPostSingle<MarkerEntity>(ASSET_ENDPOINTS.ADMIN_MARKERS, payload, {
       service: ASSET_SERVICE_NAME,
-    }),
-
-  // updateMarker: (
-  //   markerId: string,
-  //   payload: UpdateMarkerRequestDto,
-  // ): Promise<MarkerEntity> =>
-  //   httpPatch<MarkerEntity>(
-  //     ASSET_ENDPOINTS.ADMIN_MARKER_BY_ID(markerId),
-  //     payload,
-  //     {
-  //       service: ASSET_SERVICE_NAME,
-  //     },
-  //   ),
-
-  // generateMarker: (markerId: string): Promise<MarkerEntity> =>
-  //   httpPost<MarkerEntity>(
-  //     ASSET_ENDPOINTS.GENERATE_MARKER(markerId),
-  //     undefined,
-  //     {
-  //       service: ASSET_SERVICE_NAME,
-  //     },
-  //   ),
-
-  // printMarker: (markerId: string): Promise<MarkerEntity> =>
-  //   httpPost<MarkerEntity>(ASSET_ENDPOINTS.PRINT_MARKER(markerId), undefined, {
-  //     service: ASSET_SERVICE_NAME,
-  //   }),
-
-  // mountMarker: (markerId: string): Promise<MarkerEntity> =>
-  //   httpPost<MarkerEntity>(ASSET_ENDPOINTS.MOUNT_MARKER(markerId), undefined, {
-  //     service: ASSET_SERVICE_NAME,
-  //   }),
-
-  // validateMarker: (markerId: string): Promise<MarkerEntity> =>
-  //   httpPost<MarkerEntity>(
-  //     ASSET_ENDPOINTS.VALIDATE_MARKER(markerId),
-  //     undefined,
-  //     {
-  //       service: ASSET_SERVICE_NAME,
-  //     },
-  //   ),
-
-  // activateMarker: (markerId: string): Promise<MarkerEntity> =>
-  //   httpPost<MarkerEntity>(
-  //     ASSET_ENDPOINTS.ACTIVATE_MARKER(markerId),
-  //     undefined,
-  //     {
-  //       service: ASSET_SERVICE_NAME,
-  //     },
-  //   ),
-
-  // remapMarker: (
-  //   markerId: string,
-  //   payload: RemapMarkerTargetRequestDto,
-  // ): Promise<MarkerEntity> =>
-  //   httpPost<MarkerEntity>(ASSET_ENDPOINTS.REMAP_MARKER(markerId), payload, {
-  //     service: ASSET_SERVICE_NAME,
-  //   }),
-
-  // retireMarker: (markerId: string): Promise<MarkerEntity> =>
-  //   httpPost<MarkerEntity>(ASSET_ENDPOINTS.RETIRE_MARKER(markerId), undefined, {
-  //     service: ASSET_SERVICE_NAME,
-  //   }),
+    }).then(({ data }) => data),
 };

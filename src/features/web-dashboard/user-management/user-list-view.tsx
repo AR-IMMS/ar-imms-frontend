@@ -5,7 +5,7 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import type { IamRoleCode, IamUser, IamUserStatus } from '@/types/iam';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import UserDetailPanel from './user-detail-panel';
-import { formatIamCode, ROLE_COLORS } from './lib/constant';
+import { ROLE_COLORS } from './lib/constant';
 import type { IamListUsersParams } from '@/types/iam';
 import { getIamErrorMessage } from './lib/api-error';
 import {
@@ -14,6 +14,7 @@ import {
 } from '@/hooks/identity/use-identity-queries';
 import UserListFilters from './components/user-list-filters';
 import { Avatar } from '@/components/common/avatar';
+import { formatIamCode } from './lib/utils';
 
 type RoleFilter = IamRoleCode | 'ALL';
 type StatusFilter = IamUserStatus | 'ALL';

@@ -1,3 +1,8 @@
+export const AUTH_HEADERS = {
+  SKIP_AUTH_INJECTION: 'X-Skip-Auth-Injection',
+  SKIP_AUTH_REFRESH: 'X-Skip-Auth-Refresh',
+} as const;
+
 export interface MetaResponse {
   request_id: string;
   trace_id?: string;

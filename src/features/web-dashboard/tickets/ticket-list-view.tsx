@@ -25,12 +25,7 @@ import {
   useMyTicketsQuery,
   useTicketsQuery,
 } from '@/hooks/tickets/use-ticket-queries';
-import type {
-  TechnicianOption,
-  TicketPriority,
-  TicketProps,
-  TicketStatus,
-} from '@/types/ticket';
+import type { TicketPriority, TicketProps, TicketStatus } from '@/types/ticket';
 import TicketConfirmDialog from './components/ticket-confirm-dialog';
 import TicketDetailPanel from './components/ticket-detail-panel';
 import TicketListFilters from './components/ticket-list-filters';
@@ -41,9 +36,10 @@ import {
   priorityTone,
   statusTone,
 } from './lib/ticket-ui';
+import { IamUser } from '@/types/iam';
 
 type TicketListViewProps = {
-  technicians: TechnicianOption[];
+  technicians: IamUser[];
   mode?: 'all' | 'assigned-to-me';
 };
 
@@ -100,7 +96,7 @@ export default function TicketListView({
     () =>
       technicians.map((technician) => ({
         id: technician.id,
-        label: technician.fullName,
+        label: technician.display_name ?? technician.username,
       })),
     [technicians]
   );
@@ -108,7 +104,10 @@ export default function TicketListView({
   const technicianNameById = useMemo(
     () =>
       new Map(
-        technicians.map((technician) => [technician.id, technician.fullName])
+        technicians.map((technician) => [
+          technician.id,
+          technician.display_name,
+        ])
       ),
     [technicians]
   );
