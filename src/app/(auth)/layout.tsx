@@ -15,7 +15,9 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         ? '/change-password'
         : user?.role === 'TECHNICIAN'
           ? '/tickets/me'
-          : '/tickets';
+          : user?.role === 'IT_ADMIN'
+            ? 'users'
+            : '/assets';
       if (pathname !== target) {
         router.replace(target);
       }

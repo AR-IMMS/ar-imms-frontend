@@ -7,34 +7,43 @@ interface FormErrors {
 }
 
 interface RoleSelectorProps {
+  idPrefix: string;
   roles: IamRoleCatalogEntry[];
   selectedRole: IamRoleCode | '';
   onRoleChange: (_role: IamRoleCode | '') => void;
   errors: FormErrors;
   isPending: boolean;
   isLoading: boolean;
+  isDisabled?: boolean;
+  onBlur: () => void;
 }
 
 export default function RoleSelector({
+  idPrefix,
   roles,
   selectedRole,
   onRoleChange,
   errors,
   isPending,
   isLoading,
+  isDisabled = false,
+  onBlur,
 }: RoleSelectorProps) {
+  const roleId = `${idPrefix}-role`;
+
   return (
     <div className="space-y-3">
       <label
-        htmlFor="new-user-role"
+        htmlFor={roleId}
         className="title-display text-[10px] tracking-wider text-cyan-ice"
       >
         Assigned Role <span className="text-[#ff4d6d]">*</span>
       </label>
       <select
-        id="new-user-role"
+        id={roleId}
         value={selectedRole}
-        disabled={isPending || isLoading}
+        disabled={isPending || isLoading || isDisabled}
+        onBlur={onBlur}
         onChange={(event) => {
           const role = roles.find(
             (roleOption) => roleOption.code === event.target.value
@@ -56,11 +65,11 @@ export default function RoleSelector({
           </option>
         ))}
       </select>
-      {selectedRole ? (
+      {/* {selectedRole ? (
         <p className="font-mono text-[10px] leading-relaxed text-muted-foreground">
           {roles.find((role) => role.code === selectedRole)?.description}
         </p>
-      ) : null}
+      ) : null} */}
       {errors.role ? (
         <span className="text-[10px] text-[#ff4d6d]">{errors.role}</span>
       ) : null}

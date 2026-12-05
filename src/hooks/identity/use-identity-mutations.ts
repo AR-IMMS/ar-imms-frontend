@@ -4,13 +4,39 @@ import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';
 import type {
   IamCreateUserRequest,
-  IamReplacePermissionsRequest,
+  IamPermissionCode,
   IamReplaceRoleRequest,
   IamSetUserStatusRequest,
+  IamUpdateUserProfileRequest,
   IamUser,
 } from '@/types/iam';
 
 type TemporaryPasswordHandler = (_password: string) => void;
+
+type EditUserMutationInput = {
+  userId: string;
+  profile?: IamUpdateUserProfileRequest;
+  role?: IamReplaceRoleRequest['role'];
+  additionalPermissions?: IamPermissionCode[];
+};
+
+type UserUpdateStep = 'profile' | 'role' | 'permissions';
+
+export class PartialUserUpdateError extends Error {
+  readonly completedSteps: UserUpdateStep[];
+  readonly originalError: unknown;
+
+  constructor(completedSteps: UserUpdateStep[], originalError: unknown) {
+    super(
+      `Some user changes (${completedSteps.join(
+        ', '
+      )}) were saved, but another update failed. The latest user state has been reloaded.`
+    );
+    this.name = 'PartialUserUpdateError';
+    this.completedSteps = completedSteps;
+    this.originalError = originalError;
+  }
+}
 
 function invalidateUserQueries(userId?: string) {
   const invalidations = [
@@ -50,31 +76,55 @@ export function useCreateUserMutation(
   });
 }
 
-export function useUpdateUserRoleMutation() {
+export function useEditUserMutation() {
   return useMutation({
     mutationFn: async ({
       userId,
-      payload,
-    }: {
-      userId: string;
-      payload: IamReplaceRoleRequest;
-    }): Promise<IamUser> =>
-      (await iamApi.replaceUserRole(userId, payload)).data,
-    onSuccess: cacheUpdatedUser,
-    onError: (_error, { userId }) => invalidateUserQueries(userId),
-  });
-}
+      profile,
+      role,
+      additionalPermissions,
+    }: EditUserMutationInput): Promise<IamUser> => {
+      const completedSteps: UserUpdateStep[] = [];
+      let updatedUser: IamUser | null = null;
+      const hasRequestedUpdate =
+        profile !== undefined ||
+        role !== undefined ||
+        additionalPermissions !== undefined;
 
-export function useReplaceUserPermissionsMutation() {
-  return useMutation({
-    mutationFn: async ({
-      userId,
-      payload,
-    }: {
-      userId: string;
-      payload: IamReplacePermissionsRequest;
-    }): Promise<IamUser> =>
-      (await iamApi.replaceUserPermissions(userId, payload)).data,
+      if (!hasRequestedUpdate) {
+        throw new Error('No user changes were provided.');
+      }
+
+      try {
+        if (profile) {
+          updatedUser = (await iamApi.updateUserProfile(userId, profile)).data;
+          completedSteps.push('profile');
+        }
+        if (role) {
+          updatedUser = (await iamApi.replaceUserRole(userId, { role })).data;
+          completedSteps.push('role');
+        }
+        if (additionalPermissions) {
+          updatedUser = (
+            await iamApi.replaceUserPermissions(userId, {
+              permissions: additionalPermissions,
+            })
+          ).data;
+          completedSteps.push('permissions');
+        }
+
+        if (!updatedUser) {
+          throw new Error('The IAM API did not return an updated user.');
+        }
+
+        return updatedUser;
+      } catch (error: unknown) {
+        if (completedSteps.length > 0) {
+          throw new PartialUserUpdateError(completedSteps, error);
+        }
+        throw error;
+      }
+    },
     onSuccess: cacheUpdatedUser,
     onError: (_error, { userId }) => invalidateUserQueries(userId),
   });

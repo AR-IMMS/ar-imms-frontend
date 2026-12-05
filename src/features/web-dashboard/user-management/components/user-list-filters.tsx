@@ -55,7 +55,7 @@ export default function UserListFilters({
           <input
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Filter this page by name, email, or User ID..."
+            placeholder="Search by Name, Email, or ID"
             className="flex-1 bg-transparent font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/70"
           />
         </label>
@@ -87,7 +87,7 @@ export default function UserListFilters({
           </button>
 
           {openMenu === 'role' ? (
-            <div className="absolute left-0 top-full z-20 mt-2 w-60 overflow-hidden rounded-lg border border-cyan/30 bg-surface-2 light:bg-muted shadow-[0_18px_40px_rgba(0,0,0,0.35)]">
+            <div className="absolute left-0 top-full z-20 mt-2 w-30 overflow-hidden rounded-lg border border-cyan/30 bg-surface-2 light:bg-muted shadow-[0_18px_40px_rgba(0,0,0,0.35)]">
               <button
                 type="button"
                 onClick={() => onSelectRole('ALL')}
@@ -189,16 +189,6 @@ export default function UserListFilters({
             </div>
           ) : null}
         </div>
-
-        <button
-          type="button"
-          disabled
-          aria-disabled="true"
-          className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-surface-1 px-3 text-xs text-muted-foreground opacity-50"
-        >
-          <span className="label-mono text-[10px]">Dept: Not supported</span>
-          <span className="label-mono text-[10px]">—</span>
-        </button>
       </div>
 
       {/* filter selection */}

@@ -111,20 +111,23 @@ export default function UserListView() {
       />
       {rolesQuery.isError ? (
         <p role="alert" className="text-xs text-critical">
-          {getIamErrorMessage(rolesQuery.error, 'Unable to load IAM roles.')}
+          {getIamErrorMessage(rolesQuery.error, 'Unable to load roles.')}
         </p>
       ) : null}
 
       <div className="panel flex flex-col overflow-hidden">
         <div className="grid grid-cols-12 border-b border-border bg-surface-1/50 light:bg-accent px-4 py-3 shrink-0">
-          <div className="col-span-3 label-mono text-[10px]">Display Name</div>
           <div className="col-span-2 label-mono text-[10px]">Username</div>
+          <div className="col-span-2 label-mono text-[10px]">Display Name</div>
           <div className="col-span-1 label-mono text-[10px]">User ID</div>
-          <div className="col-span-3 label-mono text-[10px] text-center">
+          <div className="col-span-2 label-mono text-[10px] text-center">
             Role
           </div>
           <div className="col-span-2 label-mono text-[10px] text-center">
             Status
+          </div>
+          <div className="col-span-2 label-mono text-[10px] text-center">
+            Must Change Password
           </div>
           <div className="col-span-1 text-right label-mono text-[10px]">
             Actions
@@ -154,65 +157,91 @@ export default function UserListView() {
             </div>
           ) : (
             users.map((user: IamUser) => (
-              <button
+              <div
                 key={user.id}
-                type="button"
-                onClick={() => setSelectedUserId(user.id)}
                 className="group grid w-full grid-cols-12 items-center border-b border-border/60 px-4 py-3 text-left transition light:bg-muted hover:bg-cyan/4 light:hover:bg-white"
               >
-                <div className="col-span-3 flex min-w-0 items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSelectedUserId(user.id)}
+                  className="col-span-2 flex min-w-0 items-center gap-3 text-left"
+                >
                   <Avatar
                     fullName={user.display_name || user.username}
                     variant="square"
                     size="sm"
                   />
                   <div className="min-w-0">
-                    <div className="truncate text-sm text-foreground">
-                      {user.display_name || 'N/A'}
+                    <div className="truncate font-mono text-sm text-foreground">
+                      {user.username}
                     </div>
                     <div className="truncate font-mono text-[11px] text-muted-foreground">
                       {user.email}
                     </div>
                   </div>
-                </div>
+                </button>
 
-                <div className="col-span-2 truncate text-sm text-foreground">
-                  {user.username}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedUserId(user.id)}
+                  className="col-span-2 truncate text-left text-sm text-foreground"
+                >
+                  {user.display_name || 'N/A'}
+                </button>
 
                 <div className="col-span-1 min-w-0">
                   <CopyableUserId value={user.id} />
                 </div>
 
-                <div className="col-span-3 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setSelectedUserId(user.id)}
+                  className="col-span-2 flex justify-center"
+                >
                   <span
                     className={`label-mono rounded border px-2 py-1 text-[10px] ${ROLE_COLORS[user.role]}`}
                   >
                     {formatIamCode(user.role)}
                   </span>
-                </div>
+                </button>
 
-                <div
+                <button
+                  type="button"
+                  onClick={() => setSelectedUserId(user.id)}
                   className={`col-span-2 font-mono text-xs text-center light:font-bold ${
                     user.status === 'ACTIVE' ? 'text-neon-green' : 'text-amber'
                   }`}
                 >
                   {user.status}
-                </div>
+                </button>
 
-                <div className="col-span-1 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setSelectedUserId(user.id)}
+                  className={`col-span-2 font-mono text-xs text-center light:font-bold ${
+                    user.must_change_password
+                      ? 'text-amber'
+                      : 'text-muted-foreground'
+                  }`}
+                >
+                  {user.must_change_password ? 'YES' : 'NO'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedUserId(user.id)}
+                  aria-label={`View details for ${user.display_name || user.username}`}
+                  className="col-span-1 flex justify-end"
+                >
                   <ChevronRight className="size-4 text-muted-foreground group-hover:text-cyan-ice" />
-                </div>
-              </button>
+                </button>
+              </div>
             ))
           )}
         </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-[11px] font-mono uppercase tracking-[0.16em] text-muted-foreground">
-        <span>
-          Showing {users.length} of {pageUsers.length} users on this page
-        </span>
         <div className="flex items-center gap-2">
           <button
             type="button"

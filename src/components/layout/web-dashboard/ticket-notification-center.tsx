@@ -28,7 +28,7 @@ const MAX_VISIBLE_NOTIFICATIONS = 40;
 
 export function TicketNotificationCenter() {
   const router = useRouter();
-  const { accessToken, isAuthenticated, user } = useAuth();
+  const { user } = useAuth();
   const shouldUseAssignedTickets =
     hasRole(user, 'TECHNICIAN') && !hasAnyRole(user, ['IT_ADMIN', 'OPERATOR']);
   const allTicketsQuery = useTicketsQuery(undefined, !shouldUseAssignedTickets);
@@ -40,9 +40,9 @@ export function TicketNotificationCenter() {
     ? assignedTicketsQuery
     : allTicketsQuery;
   const ticketRoute = shouldUseAssignedTickets ? '/tickets/me' : '/tickets';
+  // Temporarily pause the SSE connection while its reconnect behavior is fixed.
   const realtime = useTicketEventNotifications({
-    accessToken,
-    enabled: isAuthenticated,
+    enabled: false,
     userId: user?.user_id,
   });
   const snapshotNotifications = useMemo(
