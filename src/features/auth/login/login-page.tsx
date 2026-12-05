@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { useLoginMutation } from '@/hooks/auth/use-auth-mutation';
 import { useAuth } from '@/hooks/auth/use-auth';
 import type { IamLoginRequest } from '@/types/iam';
+import { PasswordField } from '@/components/common/password-field';
 
 const loginSchema = z.object({
   identifier: z.string().trim().min(1, 'Please enter your email or username'),
@@ -170,18 +171,13 @@ export function LoginPage() {
 
                 {/* Password Field */}
                 <div className="space-y-2">
-                  <label
-                    htmlFor="password"
-                    className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground flex items-center justify-between"
-                  >
-                    <span>Password</span>
-                  </label>
-                  <input
+                  <PasswordField
                     id="password"
-                    type="password"
+                    label="Password"
                     autoComplete="current-password"
-                    className="h-11 w-full rounded-lg border border-border bg-background/60 px-3.5 text-xs text-foreground font-mono placeholder:text-muted-foreground/60 outline-none transition-all duration-300 focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20 focus:bg-background"
                     placeholder="••••••••••••"
+                    className="h-11 w-full rounded-lg border border-border bg-background/60 px-3.5 pr-11 text-xs text-foreground font-mono placeholder:text-muted-foreground/60 outline-none transition-all duration-300 focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20 focus:bg-background"
+                    labelClassName="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground flex items-center justify-between"
                     {...form.register('password')}
                   />
                   {form.formState.errors.password ? (

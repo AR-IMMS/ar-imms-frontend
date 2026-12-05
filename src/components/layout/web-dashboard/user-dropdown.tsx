@@ -3,15 +3,34 @@
 import { useSyncExternalStore } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useTheme } from 'next-themes';
+import { toast } from 'sonner';
 import { useUiConfigStore } from '@/stores/ui-config-store';
 import { useAuth } from '@/hooks/auth/use-auth';
-import { useLogoutMutation } from '@/hooks/auth/use-auth-mutation';
+import {
+  useLogoutMutation,
+  useUpdatePresencePreferenceMutation,
+} from '@/hooks/auth/use-auth-mutation';
 import { getRoleName } from '@/lib/utils/roleConverter';
 import { Avatar } from '@/components/common/avatar';
-import { ChevronDown, LogOut, Moon, Sun } from 'lucide-react';
+import { Check, ChevronDown, LogOut, Moon, Sun } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
+import type { IamPresencePreference, IamPresenceStatus } from '@/types/iam';
 
 const emptySubscribe = () => () => {};
+const PRESENCE_PREFERENCE_OPTIONS = [
+  { value: 'AUTOMATIC', label: 'Automatic' },
+  { value: 'BUSY', label: 'Busy' },
+  { value: 'AWAY', label: 'Away' },
+] as const satisfies readonly {
+  value: IamPresencePreference;
+  label: string;
+}[];
+const PRESENCE_STATUS_STYLES: Record<IamPresenceStatus, string> = {
+  ONLINE: 'bg-neon-green',
+  BUSY: 'bg-amber',
+  AWAY: 'bg-cyan-ice',
+  OFFLINE: 'bg-muted-foreground',
+};
 
 export function UserDropdown() {
   const { theme, setTheme } = useTheme();
@@ -19,6 +38,7 @@ export function UserDropdown() {
   const setUiTheme = useUiConfigStore((state) => state.setTheme);
   const { user } = useAuth();
   const logoutMutation = useLogoutMutation();
+  const presencePreferenceMutation = useUpdatePresencePreferenceMutation();
 
   // Hydration safeguard via useSyncExternalStore to prevent layout shifts and lint errors
   const mounted = useSyncExternalStore(
@@ -36,6 +56,21 @@ export function UserDropdown() {
   const handleLogout = (e: Event) => {
     e.preventDefault();
     logoutMutation.mutate();
+  };
+
+  const handlePresencePreferenceChange = (value: string) => {
+    if (!isPresencePreference(value)) return;
+
+    presencePreferenceMutation.mutate(
+      { preference: value },
+      {
+        onSuccess: () => toast.success('Presence preference updated.'),
+        onError: (error: unknown) =>
+          toast.error(
+            getErrorMessage(error, 'Unable to update your presence preference.')
+          ),
+      }
+    );
   };
 
   if (!mounted) {
@@ -108,6 +143,49 @@ export function UserDropdown() {
             </div>
           </div>
 
+          {user ? (
+            <>
+              <div className="px-3 py-2">
+                <div className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest label-mono">
+                  Presence Status
+                </div>
+                <div className="mt-3 flex items-center gap-2 text-xs text-foreground">
+                  <span
+                    className={`size-2 rounded-full ${PRESENCE_STATUS_STYLES[user.presence_status]}`}
+                  />
+                  <span className="capitalize">
+                    {user.presence_status.toLowerCase()}
+                  </span>
+                </div>
+              </div>
+
+              <div className="px-3 pt-1 pb-1 text-[9px] font-bold text-muted-foreground uppercase tracking-widest label-mono">
+                Presence Preference
+              </div>
+              <DropdownMenu.RadioGroup
+                value={user.presence_preference}
+                onValueChange={handlePresencePreferenceChange}
+                aria-label="Presence preference"
+              >
+                {PRESENCE_PREFERENCE_OPTIONS.map((option) => (
+                  <DropdownMenu.RadioItem
+                    key={option.value}
+                    value={option.value}
+                    disabled={presencePreferenceMutation.isPending}
+                    className="flex items-center justify-between px-6 py-2 text-xs rounded-md cursor-pointer outline-none transition text-foreground/75 data-[highlighted]:bg-cyan/10 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+                  >
+                    <span>{option.label}</span>
+                    <DropdownMenu.ItemIndicator>
+                      <Check className="size-3.5 text-cyan" />
+                    </DropdownMenu.ItemIndicator>
+                  </DropdownMenu.RadioItem>
+                ))}
+              </DropdownMenu.RadioGroup>
+
+              <DropdownMenu.Separator className="h-px bg-foreground/10 my-1" />
+            </>
+          ) : null}
+
           {/* Theme Title */}
           <div className="px-3 pt-2 pb-1 text-[9px] font-bold text-muted-foreground uppercase tracking-widest label-mono">
             System Appearance
@@ -159,4 +237,21 @@ export function UserDropdown() {
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );
+}
+
+function isPresencePreference(value: string): value is IamPresencePreference {
+  return PRESENCE_PREFERENCE_OPTIONS.some((option) => option.value === value);
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof error.message === 'string'
+  ) {
+    return error.message;
+  }
+
+  return fallback;
 }

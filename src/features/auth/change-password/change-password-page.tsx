@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect } from 'react';
-import { useForm, type UseFormRegisterReturn } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 import {
@@ -11,40 +11,29 @@ import {
 } from '@/hooks/auth/use-auth-mutation';
 import { useAuth } from '@/hooks/auth/use-auth';
 import type { IamChangePasswordRequest } from '@/types/iam';
+import { PasswordField } from '@/components/common/password-field';
 
 interface ChangePasswordFormValues {
-  currentPassword: string;
   newPassword: string;
   confirmPassword: string;
 }
 
-function createPasswordSchema(mustChangePassword: boolean) {
-  return z
-    .object({
-      currentPassword: z.string(),
-      newPassword: z
-        .string()
-        .min(12, 'Use at least 12 characters for your new password'),
-      confirmPassword: z.string().min(1, 'Confirm your new password'),
-    })
-    .superRefine((values, context) => {
-      if (!mustChangePassword && values.currentPassword.length === 0) {
-        context.addIssue({
-          code: 'custom',
-          path: ['currentPassword'],
-          message: 'Enter your current password',
-        });
-      }
-
-      if (values.newPassword !== values.confirmPassword) {
-        context.addIssue({
-          code: 'custom',
-          path: ['confirmPassword'],
-          message: 'Passwords do not match',
-        });
-      }
-    });
-}
+const changePasswordSchema = z
+  .object({
+    newPassword: z
+      .string()
+      .min(12, 'Use at least 12 characters for your new password'),
+    confirmPassword: z.string().min(1, 'Confirm your new password'),
+  })
+  .superRefine((values, context) => {
+    if (values.newPassword !== values.confirmPassword) {
+      context.addIssue({
+        code: 'custom',
+        path: ['confirmPassword'],
+        message: 'Passwords do not match',
+      });
+    }
+  });
 
 export function ChangePasswordPage() {
   const router = useRouter();
@@ -52,9 +41,8 @@ export function ChangePasswordPage() {
   const changePasswordMutation = useChangePasswordMutation();
   const logoutMutation = useLogoutMutation();
   const form = useForm<ChangePasswordFormValues>({
-    resolver: zodResolver(createPasswordSchema(mustChangePassword)),
+    resolver: zodResolver(changePasswordSchema),
     defaultValues: {
-      currentPassword: '',
       newPassword: '',
       confirmPassword: '',
     },
@@ -70,9 +58,6 @@ export function ChangePasswordPage() {
   function onSubmit(values: ChangePasswordFormValues) {
     const payload: IamChangePasswordRequest = {
       new_password: values.newPassword,
-      ...(mustChangePassword
-        ? {}
-        : { current_password: values.currentPassword }),
     };
 
     changePasswordMutation.mutate(payload, {
@@ -102,29 +87,36 @@ export function ChangePasswordPage() {
           onSubmit={form.handleSubmit(onSubmit)}
           noValidate
         >
-          {!mustChangePassword ? (
+          <div className="space-y-2">
             <PasswordField
-              id="current-password"
-              label="Current password"
-              autoComplete="current-password"
-              register={form.register('currentPassword')}
-              error={form.formState.errors.currentPassword?.message}
+              id="new-password"
+              label="New password"
+              autoComplete="new-password"
+              className="h-11 w-full rounded-lg border border-border bg-background/60 px-3.5 pr-11 text-sm outline-none transition focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20"
+              labelClassName="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground"
+              {...form.register('newPassword')}
             />
-          ) : null}
-          <PasswordField
-            id="new-password"
-            label="New password"
-            autoComplete="new-password"
-            register={form.register('newPassword')}
-            error={form.formState.errors.newPassword?.message}
-          />
-          <PasswordField
-            id="confirm-password"
-            label="Confirm new password"
-            autoComplete="new-password"
-            register={form.register('confirmPassword')}
-            error={form.formState.errors.confirmPassword?.message}
-          />
+            {form.formState.errors.newPassword?.message ? (
+              <p role="alert" className="text-xs text-rose-400">
+                {form.formState.errors.newPassword.message}
+              </p>
+            ) : null}
+          </div>
+          <div className="space-y-2">
+            <PasswordField
+              id="confirm-password"
+              label="Confirm new password"
+              autoComplete="new-password"
+              className="h-11 w-full rounded-lg border border-border bg-background/60 px-3.5 pr-11 text-sm outline-none transition focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20"
+              labelClassName="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground"
+              {...form.register('confirmPassword')}
+            />
+            {form.formState.errors.confirmPassword?.message ? (
+              <p role="alert" className="text-xs text-rose-400">
+                {form.formState.errors.confirmPassword.message}
+              </p>
+            ) : null}
+          </div>
 
           {changePasswordMutation.error ? (
             <p role="alert" className="text-sm text-rose-400">
@@ -153,42 +145,5 @@ export function ChangePasswordPage() {
         </button>
       </section>
     </main>
-  );
-}
-
-function PasswordField({
-  id,
-  label,
-  autoComplete,
-  register,
-  error,
-}: {
-  id: string;
-  label: string;
-  autoComplete: 'current-password' | 'new-password';
-  register: UseFormRegisterReturn;
-  error?: string;
-}) {
-  return (
-    <div className="space-y-2">
-      <label
-        htmlFor={id}
-        className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground"
-      >
-        {label}
-      </label>
-      <input
-        id={id}
-        type="password"
-        autoComplete={autoComplete}
-        className="h-11 w-full rounded-lg border border-border bg-background/60 px-3.5 text-sm outline-none transition focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20"
-        {...register}
-      />
-      {error ? (
-        <p role="alert" className="text-xs text-rose-400">
-          {error}
-        </p>
-      ) : null}
-    </div>
   );
 }

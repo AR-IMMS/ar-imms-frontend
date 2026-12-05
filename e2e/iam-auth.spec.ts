@@ -27,6 +27,151 @@ test.beforeEach(() => {
   );
 });
 
+test('user directory filters are sent before cursor pagination', async ({
+  page,
+}) => {
+  const listRequestUrls: URL[] = [];
+  await page.route(`**${USERS_PATH}**`, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+      return;
+    }
+
+    const requestUrl = new URL(route.request().url());
+    listRequestUrls.push(requestUrl);
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        data: [
+          {
+            id: 'user-directory-test',
+            username: 'alex-operator',
+            email: 'alex@example.test',
+            display_name: 'Alex Operator',
+            role: 'OPERATOR',
+            additional_permissions: [],
+            effective_permissions: ['user:read'],
+            status: 'ACTIVE',
+            must_change_password: false,
+            created_at: '2026-01-01T00:00:00Z',
+            updated_at: '2026-01-01T00:00:00Z',
+            presence_status: 'ONLINE',
+          },
+        ],
+        pagination: {
+          type: 'cursor',
+          next_cursor: requestUrl.searchParams.has('cursor')
+            ? null
+            : 'next-cursor',
+        },
+        meta: { request_id: 'playwright-user-directory' },
+      }),
+    });
+  });
+  await page.route(`**${ROLES_PATH}`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        data: [
+          { code: 'IT_ADMIN', description: 'Administrator', permissions: [] },
+          { code: 'OPERATOR', description: 'Operator', permissions: [] },
+          { code: 'TECHNICIAN', description: 'Technician', permissions: [] },
+        ],
+        meta: { request_id: 'playwright-user-roles' },
+      }),
+    });
+  });
+
+  await signIn(page, ADMIN_IDENTIFIER!, ADMIN_PASSWORD!);
+
+  await page.getByRole('link', { name: 'Users' }).click();
+  await expect(page.getByText('alex@example.test')).toBeVisible();
+  expect(listRequestUrls).toHaveLength(1);
+
+  const nextPageRequestPromise = page.waitForRequest(
+    (request) =>
+      request.method() === 'GET' &&
+      requestPath(request) === USERS_PATH &&
+      new URL(request.url()).searchParams.get('cursor') === 'next-cursor'
+  );
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  const nextPageRequest = await nextPageRequestPromise;
+  expect(new URL(nextPageRequest.url()).searchParams.get('cursor')).toBe(
+    'next-cursor'
+  );
+
+  const searchInput = page.getByRole('textbox', {
+    name: 'Search users by username or email',
+  });
+  await searchInput.fill('a');
+  await expect(
+    page.getByText('Enter at least 2 characters to search.')
+  ).toBeVisible();
+  await page.waitForTimeout(350);
+  expect(listRequestUrls).toHaveLength(2);
+
+  const searchRequestPromise = page.waitForRequest(
+    (request) =>
+      request.method() === 'GET' &&
+      requestPath(request) === USERS_PATH &&
+      new URL(request.url()).searchParams.get('search') === 'alex'
+  );
+  await searchInput.fill('alex');
+  const searchRequest = await searchRequestPromise;
+  const searchParams = new URL(searchRequest.url()).searchParams;
+  expect(searchParams.get('search')).toBe('alex');
+  expect(searchParams.has('cursor')).toBe(false);
+
+  const roleRequestPromise = page.waitForRequest(
+    (request) =>
+      request.method() === 'GET' &&
+      requestPath(request) === USERS_PATH &&
+      new URL(request.url()).searchParams.get('role') === 'OPERATOR'
+  );
+  await page.getByRole('button', { name: /Role\s+All/ }).click();
+  await page.getByRole('button', { name: 'OPERATOR', exact: true }).click();
+  const roleRequest = await roleRequestPromise;
+  expect(new URL(roleRequest.url()).searchParams.has('cursor')).toBe(false);
+
+  const statusRequestPromise = page.waitForRequest(
+    (request) =>
+      request.method() === 'GET' &&
+      requestPath(request) === USERS_PATH &&
+      new URL(request.url()).searchParams.get('status') === 'ACTIVE'
+  );
+  await page.getByRole('button', { name: /Status\s+All/ }).click();
+  await page
+    .getByRole('button', { name: 'ACTIVE', exact: true })
+    .first()
+    .click();
+  const statusRequest = await statusRequestPromise;
+  expect(new URL(statusRequest.url()).searchParams.get('role')).toBe(
+    'OPERATOR'
+  );
+  expect(new URL(statusRequest.url()).searchParams.has('cursor')).toBe(false);
+
+  const presenceRequestPromise = page.waitForRequest(
+    (request) =>
+      request.method() === 'GET' &&
+      requestPath(request) === USERS_PATH &&
+      new URL(request.url()).searchParams.get('presence_status') === 'ONLINE'
+  );
+  await page.getByRole('button', { name: /Presence\s+All/ }).click();
+  await page
+    .getByRole('button', { name: 'Online', exact: true })
+    .first()
+    .click();
+  const presenceRequest = await presenceRequestPromise;
+  const combinedFilters = new URL(presenceRequest.url()).searchParams;
+  expect(combinedFilters.get('search')).toBe('alex');
+  expect(combinedFilters.get('role')).toBe('OPERATOR');
+  expect(combinedFilters.get('status')).toBe('ACTIVE');
+  expect(combinedFilters.get('presence_status')).toBe('ONLINE');
+  expect(combinedFilters.has('cursor')).toBe(false);
+});
+
 test('IAM native-token flow: refresh, create technician, force password change, and guard routes', async ({
   page,
 }, testInfo) => {

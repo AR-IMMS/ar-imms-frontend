@@ -6,6 +6,10 @@ import type { IamListUsersParams } from '@/types/iam';
 const DEFAULT_ROLES_STALE_TIME = 30 * 60_000;
 const DEFAULT_USERS_STALE_TIME = 30_000;
 
+type UseUsersQueryOptions = {
+  refetchInterval?: number | false;
+};
+
 export function useRolesQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.identity.roles(),
@@ -24,13 +28,19 @@ export function usePermissionsQuery(enabled = true) {
   });
 }
 
-export function useUsersQuery(params: IamListUsersParams, enabled = true) {
+export function useUsersQuery(
+  params: IamListUsersParams,
+  enabled = true,
+  options: UseUsersQueryOptions = {}
+) {
   return useQuery({
     queryKey: queryKeys.identity.users.list(params),
     queryFn: () => iamApi.listUsers(params),
     enabled,
     staleTime: DEFAULT_USERS_STALE_TIME,
     placeholderData: keepPreviousData,
+    refetchInterval: options.refetchInterval,
+    refetchOnWindowFocus: true,
   });
 }
 

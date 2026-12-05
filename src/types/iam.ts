@@ -93,6 +93,10 @@ export interface IamUser {
   updated_at: string;
 }
 
+export interface IamUserDirectoryEntry extends IamUser {
+  presence_status: IamPresenceStatus;
+}
+
 export interface IamCreateUserRequest {
   username: string;
   email: string;
@@ -170,4 +174,8 @@ export interface IamRevokeSessionsResult {
 export interface IamListUsersParams {
   page_size?: number;
   cursor?: string;
+  search?: string;
+  role?: IamRoleCode;
+  status?: IamUserStatus;
+  presence_status?: IamPresenceStatus;
 }

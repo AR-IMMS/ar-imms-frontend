@@ -10,6 +10,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import type { IamUser } from '@/types/iam';
 import {
   useResetUserPasswordMutation,
@@ -28,7 +29,10 @@ import CopyableUserId from '@/components/common/copyable-user-id';
 import { useAuth } from '@/hooks/auth/use-auth';
 import { hasPermission } from '@/lib/auth/auth-permissions';
 import PermissionSelector from './components/permission-selector';
+import ConfirmActionDialog from './components/confirm-action-dialog';
 import AddUserModal from './add-user-modal';
+
+type ConfirmedUserAction = 'status' | 'reset-password' | 'revoke-sessions';
 
 type UserDetailPanelProps = {
   user: IamUser;
@@ -43,6 +47,9 @@ export default function UserDetailPanel({
   const canManageUsers = hasPermission(currentUser, 'user:manage');
   const canEditAccess = hasPermission(currentUser, 'user:grant');
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [confirmation, setConfirmation] = useState<ConfirmedUserAction | null>(
+    null
+  );
   const [temporaryPassword, setTemporaryPassword] = useState<string | null>(
     null
   );
@@ -65,14 +72,111 @@ export default function UserDetailPanel({
     resetPasswordMutation.isPending ||
     revokeSessionsMutation.isPending;
 
-  function handleStatusToggle() {
-    updateStatusMutation.mutate({
-      userId: detailUser.id,
-      payload: {
-        status: detailUser.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
-      },
-    });
+  function openConfirmation(action: ConfirmedUserAction) {
+    if (action === 'status') updateStatusMutation.reset();
+    if (action === 'reset-password') resetPasswordMutation.reset();
+    if (action === 'revoke-sessions') revokeSessionsMutation.reset();
+    setConfirmation(action);
   }
+
+  function handleConfirmAction() {
+    if (confirmation === 'status') {
+      const nextStatus = detailUser.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+      updateStatusMutation.mutate(
+        {
+          userId: detailUser.id,
+          payload: { status: nextStatus },
+        },
+        {
+          onSuccess: () => {
+            toast.success(
+              `User ${nextStatus === 'ACTIVE' ? 'activated' : 'deactivated'} successfully.`
+            );
+            setConfirmation(null);
+          },
+        }
+      );
+      return;
+    }
+
+    if (confirmation === 'reset-password') {
+      setTemporaryPassword(null);
+      resetPasswordMutation.mutate(
+        { userId: detailUser.id },
+        {
+          onSuccess: () => {
+            toast.success(
+              'Password reset successfully. The temporary password is shown below.'
+            );
+            setConfirmation(null);
+          },
+        }
+      );
+      return;
+    }
+
+    if (confirmation === 'revoke-sessions') {
+      revokeSessionsMutation.mutate(
+        { userId: detailUser.id },
+        {
+          onSuccess: (result) => {
+            toast.success(`Revoked ${result.revoked_count} active session(s).`);
+            setConfirmation(null);
+          },
+        }
+      );
+    }
+  }
+
+  const statusConfirmationVariant: 'danger' | 'positive' =
+    detailUser.status === 'ACTIVE' ? 'danger' : 'positive';
+  const confirmationDetails =
+    confirmation === 'status'
+      ? {
+          title: `${detailUser.status === 'ACTIVE' ? 'Deactivate' : 'Activate'} user?`,
+          description:
+            detailUser.status === 'ACTIVE'
+              ? 'The user will no longer be able to sign in until their account is activated again.'
+              : 'The user will be able to sign in to their account again.',
+          confirmLabel:
+            detailUser.status === 'ACTIVE'
+              ? 'Deactivate user'
+              : 'Activate user',
+          variant: statusConfirmationVariant,
+          errorMessage: updateStatusMutation.isError
+            ? getIamErrorMessage(
+                updateStatusMutation.error,
+                'Unable to update this user status.'
+              )
+            : undefined,
+        }
+      : confirmation === 'reset-password'
+        ? {
+            title: 'Reset user password?',
+            description:
+              'A new temporary password will be generated and all active sessions will be revoked.',
+            confirmLabel: 'Reset password',
+            errorMessage: resetPasswordMutation.isError
+              ? getIamErrorMessage(
+                  resetPasswordMutation.error,
+                  'Unable to reset this user password.'
+                )
+              : undefined,
+          }
+        : confirmation === 'revoke-sessions'
+          ? {
+              title: 'Revoke all active sessions?',
+              description:
+                'This will sign the user out of all active sessions. They will need to sign in again.',
+              confirmLabel: 'Revoke sessions',
+              errorMessage: revokeSessionsMutation.isError
+                ? getIamErrorMessage(
+                    revokeSessionsMutation.error,
+                    'Unable to revoke this user sessions.'
+                  )
+                : undefined,
+            }
+          : null;
 
   return (
     <>
@@ -236,11 +340,11 @@ export default function UserDetailPanel({
               aria-label="Quick actions"
             >
               <div className="label-mono text-[10px] text-cyan-ice">
-                Account Actions
+                Danger Zone
               </div>
               <button
                 type="button"
-                onClick={handleStatusToggle}
+                onClick={() => openConfirmation('status')}
                 disabled={isMutating}
                 className="inline-flex w-full items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-left text-xs disabled:opacity-50"
               >
@@ -253,69 +357,24 @@ export default function UserDetailPanel({
                   ? 'Deactivate user'
                   : 'Activate user'}
               </button>
-              {updateStatusMutation.isError ? (
-                <p role="alert" className="text-xs text-critical">
-                  {getIamErrorMessage(
-                    updateStatusMutation.error,
-                    'Unable to update this user status.'
-                  )}
-                </p>
-              ) : null}
               <button
                 type="button"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      'Reset this user password? Active sessions will be revoked.'
-                    )
-                  ) {
-                    setTemporaryPassword(null);
-                    resetPasswordMutation.mutate({ userId: detailUser.id });
-                  }
-                }}
+                onClick={() => openConfirmation('reset-password')}
                 disabled={isMutating}
                 className="inline-flex w-full items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-left text-xs disabled:opacity-50"
               >
                 <KeyRound className="size-3.5 text-amber" />
                 Reset password
               </button>
-              {resetPasswordMutation.isError ? (
-                <p role="alert" className="text-xs text-critical">
-                  {getIamErrorMessage(
-                    resetPasswordMutation.error,
-                    'Unable to reset this user password.'
-                  )}
-                </p>
-              ) : null}
               <button
                 type="button"
-                onClick={() => {
-                  if (
-                    window.confirm('Revoke all active sessions for this user?')
-                  ) {
-                    revokeSessionsMutation.mutate({ userId: detailUser.id });
-                  }
-                }}
+                onClick={() => openConfirmation('revoke-sessions')}
                 disabled={isMutating}
                 className="inline-flex w-full items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-left text-xs disabled:opacity-50"
               >
                 <CircleOff className="size-3.5 text-amber" />
                 Revoke all sessions
               </button>
-              {revokeSessionsMutation.isError ? (
-                <p role="alert" className="text-xs text-critical">
-                  {getIamErrorMessage(
-                    revokeSessionsMutation.error,
-                    'Unable to revoke this user sessions.'
-                  )}
-                </p>
-              ) : null}
-              {revokeSessionsMutation.isSuccess ? (
-                <p role="status" className="text-xs text-neon-green">
-                  Revoked {revokeSessionsMutation.data.revoked_count}{' '}
-                  session(s).
-                </p>
-              ) : null}
             </section>
           ) : null}
 
@@ -354,6 +413,14 @@ export default function UserDetailPanel({
           mode="edit"
           user={detailUser}
           onClose={() => setIsEditOpen(false)}
+        />
+      ) : null}
+      {confirmationDetails ? (
+        <ConfirmActionDialog
+          {...confirmationDetails}
+          isPending={isMutating}
+          onCancel={() => setConfirmation(null)}
+          onConfirm={handleConfirmAction}
         />
       ) : null}
     </>

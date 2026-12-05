@@ -20,6 +20,7 @@ import type {
   IamUpdatePresencePreferenceRequest,
   IamUpdateUserProfileRequest,
   IamUser,
+  IamUserDirectoryEntry,
   IamLoginRequest,
 } from '@/types/iam';
 import { IAM_API_ENDPOINTS } from '@/lib/react-query/api-endpoint';
@@ -31,6 +32,8 @@ import {
   httpPostSingle,
   httpPutSingle,
 } from '@/lib/http/http-methods';
+import { useAuthStore } from '@/stores/auth-store';
+import type { ApiError } from '@/types/api';
 import buildQueryString from '@/lib/utils/buildQueryString';
 
 const IDENTITY_REQUEST_OPTIONS = { service: 'identity' } as const;
@@ -74,10 +77,10 @@ export const iamApi = {
       IDENTITY_REQUEST_OPTIONS
     ),
 
-  renewPresence: (): Promise<void> =>
+  renewPresenceHeartbeat: (): Promise<void> =>
     httpPostNoContent(
       IAM_API_ENDPOINTS.PRESENCE_HEARTBEAT,
-      IDENTITY_REQUEST_OPTIONS
+      getPresenceRequestOptions()
     ),
 
   updatePresencePreference: (
@@ -86,7 +89,7 @@ export const iamApi = {
     httpPutSingle(
       IAM_API_ENDPOINTS.PRESENCE_PREFERENCE,
       payload,
-      IDENTITY_REQUEST_OPTIONS
+      getPresenceRequestOptions()
     ),
 
   changePassword: (
@@ -99,8 +102,8 @@ export const iamApi = {
 
   listUsers: async (
     params: IamListUsersParams = {}
-  ): Promise<IamListResponse<IamUser>> => {
-    return httpGetCursorList<IamUser>(
+  ): Promise<IamListResponse<IamUserDirectoryEntry>> => {
+    return httpGetCursorList<IamUserDirectoryEntry>(
       `${IAM_API_ENDPOINTS.USERS}${buildQueryString(params)}`,
       IDENTITY_REQUEST_OPTIONS
     );
@@ -184,3 +187,22 @@ export const iamApi = {
     IamSingleResponse<IamPermissionCatalogEntry[]>
   > => httpGetSingle(IAM_API_ENDPOINTS.PERMISSIONS, IDENTITY_REQUEST_OPTIONS),
 };
+
+function getPresenceRequestOptions() {
+  const accessToken = useAuthStore.getState().accessToken;
+  if (!accessToken) {
+    throw {
+      status: 401,
+      code: 'UNAUTHENTICATED',
+      message: 'An access token is required for presence operations.',
+    } satisfies ApiError;
+  }
+
+  return {
+    ...IDENTITY_REQUEST_OPTIONS,
+    credentials: 'omit' as const,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  };
+}

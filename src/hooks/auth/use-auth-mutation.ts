@@ -4,6 +4,7 @@ import type {
   IamChangePasswordRequest,
   IamCurrentPrincipal,
   IamLoginRequest,
+  IamUpdatePresencePreferenceRequest,
 } from '@/types/iam';
 import { authService } from '@/services/identity/auth-service';
 import { clearAuthState } from '@/lib/auth/browser-session';
@@ -81,6 +82,21 @@ export function useChangePasswordMutation() {
     onSuccess: (principal) => {
       queryClient.setQueryData(queryKeys.auth.currentUser(), principal);
       useAuthStore.getState().setUser(principal);
+    },
+  });
+}
+
+export function useUpdatePresencePreferenceMutation() {
+  return useMutation({
+    mutationFn: (payload: IamUpdatePresencePreferenceRequest) =>
+      authService.updatePresencePreference(payload),
+    onSuccess: (response) => {
+      const currentUser = useAuthStore.getState().user;
+      if (!currentUser) return;
+
+      const updatedUser = { ...currentUser, ...response.data };
+      queryClient.setQueryData(queryKeys.auth.currentUser(), updatedUser);
+      useAuthStore.getState().setUser(updatedUser);
     },
   });
 }

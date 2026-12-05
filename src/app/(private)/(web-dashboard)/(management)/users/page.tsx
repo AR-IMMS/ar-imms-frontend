@@ -1,7 +1,7 @@
 'use client';
 
 import Header from '@/components/layout/web-dashboard/header';
-import UserListView from '@/features/web-dashboard/user-management/user-list-view';
+import UserListContainer from '@/features/web-dashboard/user-management/user-list-container';
 import AddUserModal from '@/features/web-dashboard/user-management/add-user-modal';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -33,7 +33,7 @@ export default function UserManagementPage() {
       />
 
       {canReadUsers ? (
-        <UserListView />
+        <UserListContainer />
       ) : (
         <p role="alert" className="panel p-6 text-sm text-muted-foreground">
           You do not have permission to view user management.
