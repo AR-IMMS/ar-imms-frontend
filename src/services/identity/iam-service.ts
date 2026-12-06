@@ -31,6 +31,7 @@ import {
   httpGetCursorList,
   httpGetSingle,
   httpPatchSingle,
+  httpDeleteNoContent,
   httpPostNoContent,
   httpPostSingle,
   httpPutSingle,
@@ -127,6 +128,12 @@ export const iamApi = {
       IAM_API_ENDPOINTS.USER_BY_ID(userId),
       IDENTITY_REQUEST_OPTIONS
     ),
+
+  deleteUser: (userId: string): Promise<void> =>
+    httpDeleteNoContent(IAM_API_ENDPOINTS.USER_BY_ID(userId), {
+      ...IDENTITY_REQUEST_OPTIONS,
+      cache: 'no-store',
+    }),
 
   createUser: (
     payload: IamCreateUserRequest

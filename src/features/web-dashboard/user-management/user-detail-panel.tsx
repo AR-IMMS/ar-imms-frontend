@@ -7,6 +7,7 @@ import {
   Mail,
   Pencil,
   ShieldCheck,
+  Trash2,
   UserMinus,
   UserPlus,
   X,
@@ -14,9 +15,11 @@ import {
 import { toast } from 'sonner';
 import type { IamUser } from '@/types/iam';
 import {
+  PasswordResetEmailError,
   useResetUserPasswordMutation,
   useResendUserSetupEmailMutation,
   useRevokeUserSessionsMutation,
+  useDeleteUserMutation,
   useUpdateUserStatusMutation,
 } from '@/hooks/identity/use-identity-mutations';
 import {
@@ -25,7 +28,11 @@ import {
   useRolesQuery,
 } from '@/hooks/identity/use-identity-queries';
 import { ROLE_COLORS, USER_STATUS_TONE_CLASSES } from './lib/constant';
-import { getIamErrorMessage } from './lib/api-error';
+import {
+  getDeleteUserErrorMessage,
+  getIamErrorMessage,
+  getResendSetupEmailErrorMessage,
+} from './lib/api-error';
 import Stat from '@/components/common/stat';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { useAuth } from '@/hooks/auth/use-auth';
@@ -35,7 +42,11 @@ import ConfirmActionDialog from './components/confirm-action-dialog';
 import AddUserModal from './add-user-modal';
 
 type ConfirmedUserAction =
-  'status' | 'reset-password' | 'revoke-sessions' | 'resend-setup-email';
+  | 'status'
+  | 'reset-password'
+  | 'revoke-sessions'
+  | 'resend-setup-email'
+  | 'delete-user';
 
 type UserDetailPanelProps = {
   user: IamUser;
@@ -53,20 +64,17 @@ export default function UserDetailPanel({
   const [confirmation, setConfirmation] = useState<ConfirmedUserAction | null>(
     null
   );
-  const [temporaryPassword, setTemporaryPassword] = useState<string | null>(
-    null
-  );
   const detailQuery = useIamUserByIdQuery(user.id);
   const rolesQuery = useRolesQuery();
   const permissionsQuery = usePermissionsQuery();
   const updateStatusMutation = useUpdateUserStatusMutation();
-  const resetPasswordMutation = useResetUserPasswordMutation((password) => {
-    setTemporaryPassword(password);
-  });
+  const resetPasswordMutation = useResetUserPasswordMutation();
   const revokeSessionsMutation = useRevokeUserSessionsMutation();
   const resendSetupEmailMutation = useResendUserSetupEmailMutation();
+  const deleteUserMutation = useDeleteUserMutation();
 
   const detailUser = detailQuery.data ?? user;
+  const isCurrentUser = currentUser?.user_id === detailUser.id;
   const roles = rolesQuery.data ?? [];
   const permissionCatalog = permissionsQuery.data ?? [];
   const roleDefinition = roles.find((role) => role.code === detailUser.role);
@@ -75,13 +83,15 @@ export default function UserDetailPanel({
     updateStatusMutation.isPending ||
     resetPasswordMutation.isPending ||
     revokeSessionsMutation.isPending ||
-    resendSetupEmailMutation.isPending;
+    resendSetupEmailMutation.isPending ||
+    deleteUserMutation.isPending;
 
   function openConfirmation(action: ConfirmedUserAction) {
     if (action === 'status') updateStatusMutation.reset();
     if (action === 'reset-password') resetPasswordMutation.reset();
     if (action === 'revoke-sessions') revokeSessionsMutation.reset();
     if (action === 'resend-setup-email') resendSetupEmailMutation.reset();
+    if (action === 'delete-user') deleteUserMutation.reset();
     setConfirmation(action);
   }
 
@@ -106,13 +116,12 @@ export default function UserDetailPanel({
     }
 
     if (confirmation === 'reset-password') {
-      setTemporaryPassword(null);
       resetPasswordMutation.mutate(
         { userId: detailUser.id },
         {
           onSuccess: () => {
             toast.success(
-              'Password reset successfully. The temporary password is shown below.'
+              'Password reset and account setup email queued. Delivery is not guaranteed.'
             );
             setConfirmation(null);
           },
@@ -146,6 +155,20 @@ export default function UserDetailPanel({
           },
         }
       );
+      return;
+    }
+
+    if (confirmation === 'delete-user') {
+      deleteUserMutation.mutate(
+        { userId: detailUser.id },
+        {
+          onSuccess: () => {
+            toast.success('User permanently deleted.');
+            setConfirmation(null);
+            onClose();
+          },
+        }
+      );
     }
   }
 
@@ -175,13 +198,18 @@ export default function UserDetailPanel({
         ? {
             title: 'Reset user password?',
             description:
-              'A new temporary password will be generated and all active sessions will be revoked.',
+              "This resets the user's password, revokes active sessions, then queues an account setup email. Delivery is not guaranteed.",
             confirmLabel: 'Reset password',
             errorMessage: resetPasswordMutation.isError
-              ? getIamErrorMessage(
-                  resetPasswordMutation.error,
-                  'Unable to reset this user password.'
-                )
+              ? resetPasswordMutation.error instanceof PasswordResetEmailError
+                ? `The password was reset, but the account setup email could not be queued. ${getResendSetupEmailErrorMessage(
+                    resetPasswordMutation.error.resendError,
+                    'Retry the reset action or contact the user through another secure channel.'
+                  )}`
+                : getIamErrorMessage(
+                    resetPasswordMutation.error,
+                    'Unable to reset this user password.'
+                  )
               : undefined,
           }
         : confirmation === 'revoke-sessions'
@@ -204,13 +232,26 @@ export default function UserDetailPanel({
                   'A new setup link will be queued for this user. Resending invalidates any previous setup link.',
                 confirmLabel: 'Resend setup email',
                 errorMessage: resendSetupEmailMutation.isError
-                  ? getIamErrorMessage(
+                  ? getResendSetupEmailErrorMessage(
                       resendSetupEmailMutation.error,
                       'Unable to queue the account setup email.'
                     )
                   : undefined,
               }
-            : null;
+            : confirmation === 'delete-user'
+              ? {
+                  title: 'Permanently delete user?',
+                  description:
+                    'This permanently removes the IAM account, active sessions, and setup tokens. Audit records and historical business records are retained. You cannot delete your own account or the last active IT Admin.',
+                  confirmLabel: 'Delete user permanently',
+                  errorMessage: deleteUserMutation.isError
+                    ? getDeleteUserErrorMessage(
+                        deleteUserMutation.error,
+                        'Unable to permanently delete this user.'
+                      )
+                    : undefined,
+                }
+              : null;
 
   return (
     <>
@@ -421,35 +462,20 @@ export default function UserDetailPanel({
                 <KeyRound className="size-3.5 text-amber" />
                 Reset password
               </button>
-            </section>
-          ) : null}
-
-          {temporaryPassword !== null ? (
-            <section
-              className="mt-4 rounded-md border border-amber/40 bg-amber/5 p-4"
-              aria-label="One-time temporary password"
-            >
-              <div className="label-mono text-[10px] text-amber">
-                Temporary password — show once
-              </div>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Share this securely with the user. It will not be available
-                after this panel closes.
-              </p>
-              <input
-                aria-label="Temporary password"
-                readOnly
-                value={temporaryPassword}
-                onFocus={(event) => event.currentTarget.select()}
-                className="mt-3 w-full select-all rounded border border-border bg-background px-3 py-2 font-mono text-sm text-foreground"
-              />
               <button
                 type="button"
-                onClick={() => setTemporaryPassword(null)}
-                className="mt-3 rounded border border-border px-3 py-1.5 text-[10px]"
+                onClick={() => openConfirmation('delete-user')}
+                disabled={isMutating || isCurrentUser}
+                className="inline-flex w-full items-center gap-2 rounded-md border border-critical/40 bg-critical/5 px-3 py-2 text-left text-xs text-critical disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Clear credential
+                <Trash2 className="size-3.5" />
+                Delete user permanently
               </button>
+              {isCurrentUser ? (
+                <p className="text-[11px] text-muted-foreground">
+                  You cannot delete your own account.
+                </p>
+              ) : null}
             </section>
           ) : null}
         </section>

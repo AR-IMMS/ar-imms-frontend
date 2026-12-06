@@ -23,7 +23,8 @@ const LEGACY_CSRF_TOKEN_STORAGE_KEY = 'ar-imms:iam:csrf-token';
 test.beforeEach(({}, testInfo) => {
   if (
     (!ADMIN_IDENTIFIER || !ADMIN_PASSWORD) &&
-    !testInfo.title.startsWith('public account setup')
+    !testInfo.title.startsWith('public account setup') &&
+    !testInfo.title.startsWith('mocked user detail')
   ) {
     test.skip(
       'Set IAM_E2E_ADMIN_IDENTIFIER and IAM_E2E_ADMIN_PASSWORD to run live IAM E2E tests.'
@@ -241,6 +242,7 @@ test('IAM native-token flow: refresh and create account setup email', async ({
   const injectedUnauthorizedPaths = new Set<string>();
   const refreshRequests: Request[] = [];
   let protectedRequestHadBearerToken = false;
+  let nextResendErrorStatus: 404 | 409 | 503 | null = null;
 
   page.on('request', (request) => {
     if (requestPath(request) === REFRESH_PATH) {
@@ -251,6 +253,29 @@ test('IAM native-token flow: refresh and create account setup email', async ({
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const pathname = requestPath(request);
+    if (
+      request.method() === 'POST' &&
+      pathname.endsWith('/setup-email/resend') &&
+      nextResendErrorStatus !== null
+    ) {
+      const status = nextResendErrorStatus;
+      nextResendErrorStatus = null;
+      await route.fulfill({
+        status,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          type: 'about:blank',
+          title: 'Account setup email error',
+          status,
+          detail: 'The setup email could not be queued.',
+          instance: pathname,
+          code: 'SETUP_EMAIL_ERROR',
+          request_id: `playwright-resend-${status}`,
+        }),
+      });
+      return;
+    }
+
     if (
       request.method() === 'GET' &&
       [USERS_PATH, ROLES_PATH].includes(pathname) &&
@@ -328,11 +353,9 @@ test('IAM native-token flow: refresh and create account setup email', async ({
   expect(createdUser.must_change_password).toBe(true);
   expect(createdUser.email).toBe(email);
   expect('temporary_password' in createdUser).toBe(false);
-  await expect(page.getByText('Account Setup Email Queued')).toBeVisible();
-  await expect(page.getByText(email)).toBeVisible();
-  await expect(page.getByText(/queued, not delivered/i)).toBeVisible();
-  await saveScreenshot(page, testInfo, '03-account-setup-email-queued.png');
-  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('User created successfully.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Add User' })).toHaveCount(0);
+  await saveScreenshot(page, testInfo, '03-technician-created.png');
 
   await page
     .getByRole('textbox', { name: 'Search users by username or email' })
@@ -355,6 +378,404 @@ test('IAM native-token flow: refresh and create account setup email', async ({
   await expect(
     page.getByText('Account setup email queued. Delivery is not guaranteed.')
   ).toBeVisible();
+
+  const resendErrorCases = [
+    {
+      status: 404 as const,
+      message:
+        'This account is no longer eligible for an account setup email. The latest user state has been reloaded.',
+    },
+    {
+      status: 409 as const,
+      message:
+        'This change conflicts with the latest IAM state. Review the refreshed user before trying again.',
+    },
+    {
+      status: 503 as const,
+      message:
+        'Email service is temporarily unavailable. Please try again later.',
+    },
+  ];
+
+  for (const { status, message } of resendErrorCases) {
+    nextResendErrorStatus = status;
+    await page
+      .getByRole('button', { name: 'Resend account setup email' })
+      .click();
+    const errorResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        requestPath(response.request()).endsWith('/setup-email/resend')
+    );
+    await page.getByRole('button', { name: 'Resend setup email' }).click();
+    const errorResponse = await errorResponsePromise;
+    expect(errorResponse.status()).toBe(status);
+    await expect(page.locator('dialog p[role="alert"]')).toHaveText(message);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+  }
+});
+
+test('mocked user detail handles resend errors and permanent deletion', async ({
+  page,
+}) => {
+  const user = {
+    id: 'mocked-setup-user',
+    username: 'setup-user',
+    email: 'setup-user@example.test',
+    display_name: 'Setup User',
+    role: 'TECHNICIAN',
+    additional_permissions: [],
+    effective_permissions: [],
+    status: 'ACTIVE',
+    must_change_password: true,
+    presence_status: 'ONLINE',
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  };
+  let nextStatus: 202 | 404 | 409 | 503 = 404;
+  let userExists = true;
+  let deleteRequestCount = 0;
+  let nextDeleteStatus: 204 | 409 = 409;
+
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request();
+    const pathname = requestPath(request);
+
+    if (request.method() === 'POST' && pathname === LOGIN_PATH) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: {
+            access_token: 'mock-access-token',
+            refresh_token: 'mock-refresh-token',
+            token_type: 'Bearer',
+            expires_in: 900,
+            refresh_expires_at: '2027-01-01T00:00:00Z',
+            must_change_password: false,
+          },
+          meta: { request_id: 'mock-admin-login' },
+        }),
+      });
+      return;
+    }
+
+    if (request.method() === 'GET' && pathname === CURRENT_PRINCIPAL_PATH) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: {
+            user_id: 'mock-admin',
+            username: 'mock-admin',
+            email: 'admin@example.test',
+            display_name: 'Mock Admin',
+            role: 'IT_ADMIN',
+            status: 'ACTIVE',
+            effective_permissions: ['user:read', 'user:manage', 'user:grant'],
+            must_change_password: false,
+            presence_status: 'ONLINE',
+            presence_preference: 'AUTOMATIC',
+          },
+          meta: { request_id: 'mock-admin-principal' },
+        }),
+      });
+      return;
+    }
+
+    if (
+      request.method() === 'POST' &&
+      pathname === '/api/v1/auth/me/presence/heartbeat'
+    ) {
+      await route.fulfill({ status: 204 });
+      return;
+    }
+
+    if (request.method() === 'GET' && pathname === USERS_PATH) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: userExists ? [user] : [],
+          pagination: { type: 'cursor', next_cursor: null },
+          meta: { request_id: 'mock-user-list' },
+        }),
+      });
+      return;
+    }
+
+    if (
+      request.method() === 'DELETE' &&
+      pathname === `${USERS_PATH}/${user.id}`
+    ) {
+      deleteRequestCount += 1;
+      const status = nextDeleteStatus;
+      if (status === 204) {
+        userExists = false;
+        await route.fulfill({ status });
+      } else {
+        await route.fulfill({
+          status,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({
+            type: 'about:blank',
+            title: 'User cannot be deleted',
+            status,
+            detail: 'The last active IT Admin cannot be deleted.',
+            instance: pathname,
+            code: 'USER_DELETE_CONFLICT',
+            request_id: 'mock-delete-conflict',
+          }),
+        });
+      }
+      return;
+    }
+
+    if (request.method() === 'GET' && pathname === `${USERS_PATH}/${user.id}`) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: user,
+          meta: { request_id: 'mock-user-detail' },
+        }),
+      });
+      return;
+    }
+
+    if (request.method() === 'GET' && pathname === ROLES_PATH) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            { code: 'TECHNICIAN', description: 'Technician', permissions: [] },
+          ],
+          meta: { request_id: 'mock-user-roles' },
+        }),
+      });
+      return;
+    }
+
+    if (request.method() === 'GET' && pathname === '/api/v1/iam/permissions') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [],
+          meta: { request_id: 'mock-user-permissions' },
+        }),
+      });
+      return;
+    }
+
+    if (
+      request.method() === 'POST' &&
+      pathname.endsWith('/setup-email/resend')
+    ) {
+      const status = nextStatus;
+      if (status === 202) {
+        nextStatus = 404;
+        await route.fulfill({
+          status,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: { expires_at: '2027-01-02T00:00:00Z' },
+            meta: { request_id: 'mock-setup-email-queued' },
+          }),
+        });
+        return;
+      }
+      nextStatus = status === 404 ? 409 : status === 409 ? 503 : 404;
+      await route.fulfill({
+        status,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          type: 'about:blank',
+          title: 'Account setup email error',
+          status,
+          detail: 'The setup email could not be queued.',
+          instance: pathname,
+          code: 'SETUP_EMAIL_ERROR',
+          request_id: `mock-resend-${status}`,
+        }),
+      });
+      return;
+    }
+
+    if (
+      request.method() === 'POST' &&
+      pathname === `${USERS_PATH}/${user.id}/reset-password`
+    ) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: {
+            temporary_password: 'must-not-be-rendered',
+            must_change_password: true,
+          },
+          meta: { request_id: 'mock-password-reset' },
+        }),
+      });
+      return;
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        data: [],
+        pagination: { type: 'cursor', next_cursor: null },
+        meta: { request_id: 'mock-empty-response' },
+      }),
+    });
+  });
+
+  await page.goto('/login');
+  await page.getByLabel('Email or username').fill('admin@example.test');
+  await page
+    .getByRole('textbox', { name: 'Password', exact: true })
+    .fill('mock-password');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL((url) => url.pathname !== '/login');
+  await expect(page.getByText('User Management')).toBeVisible();
+  await page
+    .getByRole('button', { name: 'View details for Setup User' })
+    .click();
+
+  const errorCases = [
+    {
+      status: 404,
+      message:
+        'This account is no longer eligible for an account setup email. The latest user state has been reloaded.',
+    },
+    {
+      status: 409,
+      message:
+        'This change conflicts with the latest IAM state. Review the refreshed user before trying again.',
+    },
+    {
+      status: 503,
+      message:
+        'Email service is temporarily unavailable. Please try again later.',
+    },
+  ];
+
+  for (const { status, message } of errorCases) {
+    await page
+      .getByRole('button', { name: 'Resend account setup email' })
+      .click();
+    const responsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        requestPath(response.request()).endsWith('/setup-email/resend')
+    );
+    await page.getByRole('button', { name: 'Resend setup email' }).click();
+    const response = await responsePromise;
+    expect(response.status()).toBe(status);
+    await expect(page.locator('dialog p[role="alert"]')).toHaveText(message);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+  }
+
+  const resetFlowPaths: string[] = [];
+  page.on('request', (request) => {
+    const path = requestPath(request);
+    if (
+      request.method() === 'POST' &&
+      (path === `${USERS_PATH}/${user.id}/reset-password` ||
+        path.endsWith('/setup-email/resend'))
+    ) {
+      resetFlowPaths.push(path);
+    }
+  });
+
+  const confirmResetAndWaitForResponses = async () => {
+    await page.getByRole('button', { name: 'Reset password' }).click();
+    const resetResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        requestPath(response.request()) ===
+          `${USERS_PATH}/${user.id}/reset-password`
+    );
+    const setupEmailResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        requestPath(response.request()).endsWith('/setup-email/resend')
+    );
+    await page
+      .locator('dialog')
+      .getByRole('button', { name: 'Reset password', exact: true })
+      .click();
+    return Promise.all([resetResponsePromise, setupEmailResponsePromise]);
+  };
+
+  nextStatus = 404;
+  const [resetResponse, failedSetupEmailResponse] =
+    await confirmResetAndWaitForResponses();
+  expect(resetResponse.status()).toBe(200);
+  expect(failedSetupEmailResponse.status()).toBe(404);
+  await expect(page.locator('dialog p[role="alert"]')).toContainText(
+    'The password was reset, but the account setup email could not be queued.'
+  );
+  await page.locator('dialog').getByRole('button', { name: 'Cancel' }).click();
+
+  nextStatus = 202;
+  const [successfulResetResponse, successfulSetupEmailResponse] =
+    await confirmResetAndWaitForResponses();
+  expect(successfulResetResponse.status()).toBe(200);
+  expect(successfulSetupEmailResponse.status()).toBe(202);
+  expect(resetFlowPaths).toEqual([
+    `${USERS_PATH}/${user.id}/reset-password`,
+    `${USERS_PATH}/${user.id}/setup-email/resend`,
+    `${USERS_PATH}/${user.id}/reset-password`,
+    `${USERS_PATH}/${user.id}/setup-email/resend`,
+  ]);
+  await expect(
+    page.getByText(
+      'Password reset and account setup email queued. Delivery is not guaranteed.'
+    )
+  ).toBeVisible();
+  await expect(page.getByText('Temporary password — show once')).toHaveCount(0);
+  await expect(page.getByLabel('Temporary password')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Delete user permanently' }).click();
+  await page.locator('dialog').getByRole('button', { name: 'Cancel' }).click();
+  expect(deleteRequestCount).toBe(0);
+
+  await page.getByRole('button', { name: 'Delete user permanently' }).click();
+  const conflictResponsePromise = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'DELETE' &&
+      requestPath(response.request()) === `${USERS_PATH}/${user.id}`
+  );
+  await page
+    .locator('dialog')
+    .getByRole('button', { name: 'Delete user permanently' })
+    .click();
+  const conflictResponse = await conflictResponsePromise;
+  expect(conflictResponse.status()).toBe(409);
+  await expect(page.locator('dialog p[role="alert"]')).toHaveText(
+    'This user cannot be deleted because the request would remove your own account or the last active IT Admin. Ensure another IT Admin is active and try again.'
+  );
+
+  nextDeleteStatus = 204;
+  await page.locator('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Delete user permanently' }).click();
+  const deletedResponsePromise = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'DELETE' &&
+      requestPath(response.request()) === `${USERS_PATH}/${user.id}`
+  );
+  await page
+    .locator('dialog')
+    .getByRole('button', { name: 'Delete user permanently' })
+    .click();
+  expect((await deletedResponsePromise).status()).toBe(204);
+  await expect(page.getByText('User permanently deleted.')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'View details for Setup User' })
+  ).toHaveCount(0);
 });
 
 test('public account setup removes its token from the URL and does not sign in', async ({
@@ -377,8 +798,8 @@ test('public account setup removes its token from the URL and does not sign in',
     });
   });
 
-  await page.goto(`/account-setup?token=${token}&keep=1`);
-  await expect(page).toHaveURL(/\/account-setup\?keep=1$/);
+  await page.goto(`/account/setup?token=${token}&keep=1`);
+  await expect(page).toHaveURL(/\/account\/setup\?keep=1$/);
   await page
     .getByRole('textbox', { name: 'New password', exact: true })
     .fill('E2e-Initial-Password-123!');
@@ -407,6 +828,78 @@ test('public account setup removes its token from the URL and does not sign in',
       REFRESH_TOKEN_STORAGE_KEY
     )
   ).toBeNull();
+});
+
+test('public account setup reports contract errors and honors Retry-After', async ({
+  page,
+}) => {
+  let nextStatus: 400 | 409 | 429 = 400;
+  await page.route(`**${ACCOUNT_SETUP_PATH}`, async (route) => {
+    const status = nextStatus;
+    await route.fulfill({
+      status,
+      contentType: 'application/problem+json',
+      headers:
+        status === 429
+          ? {
+              'Retry-After': '3',
+              'Access-Control-Expose-Headers': 'Retry-After',
+            }
+          : {},
+      body: JSON.stringify({
+        type: 'about:blank',
+        title: 'Account setup error',
+        status,
+        detail: 'The setup request was rejected.',
+        instance: ACCOUNT_SETUP_PATH,
+        code: 'ACCOUNT_SETUP_ERROR',
+        request_id: `playwright-account-setup-${status}`,
+      }),
+    });
+  });
+
+  const submitWithStatus = async (status: 400 | 409 | 429) => {
+    nextStatus = status;
+    await page.goto(`/account/setup?token=${randomUUID().replace(/-/g, '')}`);
+    await page
+      .getByRole('textbox', { name: 'New password', exact: true })
+      .fill('E2e-Initial-Password-123!');
+    await page
+      .getByRole('textbox', { name: 'Confirm new password' })
+      .fill('E2e-Initial-Password-123!');
+
+    const responsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        requestPath(response.request()) === ACCOUNT_SETUP_PATH
+    );
+    await page.getByRole('button', { name: 'Set password' }).click();
+    const response = await responsePromise;
+    expect(response.status()).toBe(status);
+    return response;
+  };
+
+  await submitWithStatus(400);
+  await expect(page.locator('form p[role="alert"]')).toHaveText(
+    'This setup link is invalid or has expired. Ask your administrator to resend it.'
+  );
+
+  await submitWithStatus(409);
+  await expect(page.locator('form p[role="alert"]')).toHaveText(
+    'The account changed before setup could finish. Ask your administrator to resend the setup email.'
+  );
+
+  const rateLimitedResponse = await submitWithStatus(429);
+  expect(rateLimitedResponse.headers()['retry-after']).toBe('3');
+  await expect(page.locator('form p[role="alert"]')).toContainText(
+    /Too many setup attempts\. Please wait \d+ seconds/
+  );
+  await expect(
+    page.getByRole('button', { name: /Try again in \d+s/ })
+  ).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Set password' })).toBeEnabled({
+    timeout: 5000,
+  });
 });
 
 test('refresh failure clears local native-token session and returns to sign in', async ({

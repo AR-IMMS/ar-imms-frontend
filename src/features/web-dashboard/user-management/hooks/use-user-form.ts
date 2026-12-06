@@ -4,7 +4,6 @@ import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import type {
   IamCreateUserRequest,
-  IamCreatedUser,
   IamPermissionCode,
   IamRoleCode,
   IamUpdateUserProfileRequest,
@@ -54,7 +53,6 @@ export default function useUserForm({ user, onClose }: UseUserFormOptions) {
     Partial<Record<keyof UserFormErrors, boolean>>
   >({});
   const [hasSubmitted, setHasSubmitted] = useState(false);
-  const [createdUser, setCreatedUser] = useState<IamCreatedUser | null>(null);
   const rolesQuery = useRolesQuery();
   const permissionsQuery = usePermissionsQuery(isEdit);
   const roles = rolesQuery.data ?? [];
@@ -179,9 +177,9 @@ export default function useUserForm({ user, onClose }: UseUserFormOptions) {
       };
 
       try {
-        const created = await createUserMutation.mutateAsync(payload);
-        setCreatedUser(created);
-        toast.success('User created. The account setup email has been queued.');
+        await createUserMutation.mutateAsync(payload);
+        toast.success('User created successfully.');
+        onClose();
       } catch (error: unknown) {
         setErrors({
           username: getIamFieldError(error, 'username'),
@@ -296,7 +294,6 @@ export default function useUserForm({ user, onClose }: UseUserFormOptions) {
     rolesIsLoading: rolesQuery.isLoading,
     selectedRole,
     setAdditionalPermissions,
-    createdUser,
     username,
   };
 }

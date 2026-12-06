@@ -28,6 +28,28 @@ export function getIamErrorMessage(error: unknown, fallback: string): string {
   return error.message || fallback;
 }
 
+export function getResendSetupEmailErrorMessage(
+  error: unknown,
+  fallback: string
+): string {
+  if (isApiError(error) && error.status === 404) {
+    return 'This account is no longer eligible for an account setup email. The latest user state has been reloaded.';
+  }
+
+  return getIamErrorMessage(error, fallback);
+}
+
+export function getDeleteUserErrorMessage(
+  error: unknown,
+  fallback: string
+): string {
+  if (isApiError(error) && error.status === 409) {
+    return 'This user cannot be deleted because the request would remove your own account or the last active IT Admin. Ensure another IT Admin is active and try again.';
+  }
+
+  return getIamErrorMessage(error, fallback);
+}
+
 export function getIamFieldError(
   error: unknown,
   fieldName: string

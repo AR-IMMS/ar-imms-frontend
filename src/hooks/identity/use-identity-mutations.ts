@@ -21,7 +21,18 @@ type EditUserMutationInput = {
 };
 
 type UserUpdateStep = 'profile' | 'role' | 'permissions';
-type TemporaryPasswordHandler = (_password: string) => void;
+
+export class PasswordResetEmailError extends Error {
+  readonly resendError: unknown;
+
+  constructor(resendError: unknown) {
+    super(
+      'The password was reset, but the account setup email could not be queued.'
+    );
+    this.name = 'PasswordResetEmailError';
+    this.resendError = resendError;
+  }
+}
 
 export class PartialUserUpdateError extends Error {
   readonly completedSteps: UserUpdateStep[];
@@ -81,6 +92,23 @@ export function useResendUserSetupEmailMutation() {
     }): Promise<IamResendSetupEmailResult> =>
       (await iamApi.resendUserSetupEmail(userId)).data,
     onSuccess: (_result, { userId }) => invalidateUserQueries(userId),
+    onError: (_error, { userId }) => invalidateUserQueries(userId),
+  });
+}
+
+export function useDeleteUserMutation() {
+  return useMutation({
+    mutationFn: async ({ userId }: { userId: string }): Promise<void> =>
+      iamApi.deleteUser(userId),
+    onSuccess: async (_result, { userId }) => {
+      queryClient.removeQueries({
+        queryKey: queryKeys.identity.users.detailById(userId),
+        exact: true,
+      });
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.identity.users.all,
+      });
+    },
     onError: (_error, { userId }) => invalidateUserQueries(userId),
   });
 }
@@ -153,17 +181,22 @@ export function useUpdateUserStatusMutation() {
   });
 }
 
-export function useResetUserPasswordMutation(
-  onTemporaryPassword: TemporaryPasswordHandler
-) {
+export function useResetUserPasswordMutation() {
   return useMutation({
-    mutationFn: async ({ userId }: { userId: string }) => {
-      const { data } = await iamApi.resetUserPassword(userId);
-      onTemporaryPassword(data.temporary_password);
-      return data.must_change_password;
+    mutationFn: async ({
+      userId,
+    }: {
+      userId: string;
+    }): Promise<IamResendSetupEmailResult> => {
+      await iamApi.resetUserPassword(userId);
+
+      try {
+        return (await iamApi.resendUserSetupEmail(userId)).data;
+      } catch (error: unknown) {
+        throw new PasswordResetEmailError(error);
+      }
     },
-    onSuccess: (_mustChangePassword, { userId }) =>
-      invalidateUserQueries(userId),
+    onSuccess: (_result, { userId }) => invalidateUserQueries(userId),
     onError: (_error, { userId }) => invalidateUserQueries(userId),
   });
 }
