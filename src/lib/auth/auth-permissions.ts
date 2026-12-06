@@ -4,6 +4,16 @@ import type {
   IamRoleCode,
 } from '@/types/iam';
 
+const ROUTE_PERMISSION_REQUIREMENTS: readonly {
+  path: string;
+  permission: IamPermissionCode;
+}[] = [
+  { path: '/monitoring', permission: 'monitoring:read' },
+  { path: '/tickets', permission: 'ticket:read' },
+  { path: '/users', permission: 'user:read' },
+  { path: '/assets', permission: 'asset:read' },
+];
+
 export function hasPermission(
   user: IamCurrentPrincipal | null,
   permission: IamPermissionCode
@@ -37,6 +47,16 @@ export function hasAnyRole(
   roles: readonly IamRoleCode[]
 ): boolean {
   return roles.some((role) => hasRole(user, role));
+}
+
+export function getRequiredRoutePermission(
+  pathname: string
+): IamPermissionCode | null {
+  const requirement = ROUTE_PERMISSION_REQUIREMENTS.find(
+    ({ path }) => pathname === path || pathname.startsWith(`${path}/`)
+  );
+
+  return requirement?.permission ?? null;
 }
 
 export function isAdminUser(user: IamCurrentPrincipal | null): boolean {

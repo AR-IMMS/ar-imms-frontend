@@ -6,6 +6,7 @@ export const IAM_API_ENDPOINTS = {
   PRESENCE_HEARTBEAT: '/api/v1/auth/me/presence/heartbeat',
   PRESENCE_PREFERENCE: '/api/v1/auth/me/presence-preference',
   CHANGE_PASSWORD: '/api/v1/auth/change-password',
+  ACCOUNT_SETUP: '/api/v1/auth/account-setup',
   USERS: '/api/v1/users',
   USER_BY_ID: (userId: string) => `/api/v1/users/${encodeURIComponent(userId)}`,
   USER_ROLE: (userId: string) =>
@@ -16,6 +17,8 @@ export const IAM_API_ENDPOINTS = {
     `/api/v1/users/${encodeURIComponent(userId)}/status`,
   USER_RESET_PASSWORD: (userId: string) =>
     `/api/v1/users/${encodeURIComponent(userId)}/reset-password`,
+  USER_SETUP_EMAIL_RESEND: (userId: string) =>
+    `/api/v1/users/${encodeURIComponent(userId)}/setup-email/resend`,
   USER_REVOKE_SESSIONS: (userId: string) =>
     `/api/v1/users/${encodeURIComponent(userId)}/revoke-sessions`,
   ROLES: '/api/v1/iam/roles',

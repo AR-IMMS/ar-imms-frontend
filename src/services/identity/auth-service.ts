@@ -1,6 +1,7 @@
 import { iamApi } from '@/services/identity/iam-service';
 import type {
   IamChangePasswordRequest,
+  IamCompleteAccountSetupRequest,
   IamLoginRequest,
   IamUpdatePresencePreferenceRequest,
 } from '@/types/iam';
@@ -22,4 +23,7 @@ export const authService = {
 
   changePassword: (payload: IamChangePasswordRequest) =>
     iamApi.changePassword(payload),
+
+  completeAccountSetup: (payload: IamCompleteAccountSetupRequest) =>
+    iamApi.completeAccountSetup(payload),
 };

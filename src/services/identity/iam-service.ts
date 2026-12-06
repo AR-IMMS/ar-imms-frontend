@@ -1,6 +1,8 @@
 import type {
   IamChangePasswordRequest,
   IamChangePasswordResult,
+  IamCompleteAccountSetupRequest,
+  IamCompleteAccountSetupResult,
   IamCreateUserRequest,
   IamCreatedUser,
   IamCurrentPrincipal,
@@ -13,6 +15,7 @@ import type {
   IamReplacePermissionsRequest,
   IamReplaceRoleRequest,
   IamRevokeSessionsResult,
+  IamResendSetupEmailResult,
   IamRoleCatalogEntry,
   IamSetUserStatusRequest,
   IamSingleResponse,
@@ -100,6 +103,16 @@ export const iamApi = {
       cache: 'no-store',
     }),
 
+  completeAccountSetup: (
+    payload: IamCompleteAccountSetupRequest
+  ): Promise<IamSingleResponse<IamCompleteAccountSetupResult>> =>
+    httpPostSingle(IAM_API_ENDPOINTS.ACCOUNT_SETUP, payload, {
+      ...IDENTITY_REQUEST_OPTIONS,
+      cache: 'no-store',
+      credentials: 'omit',
+      skipAuthHooks: true,
+    }),
+
   listUsers: async (
     params: IamListUsersParams = {}
   ): Promise<IamListResponse<IamUserDirectoryEntry>> => {
@@ -170,6 +183,18 @@ export const iamApi = {
       ...IDENTITY_REQUEST_OPTIONS,
       cache: 'no-store',
     }),
+
+  resendUserSetupEmail: (
+    userId: string
+  ): Promise<IamSingleResponse<IamResendSetupEmailResult>> =>
+    httpPostSingle(
+      IAM_API_ENDPOINTS.USER_SETUP_EMAIL_RESEND(userId),
+      undefined,
+      {
+        ...IDENTITY_REQUEST_OPTIONS,
+        cache: 'no-store',
+      }
+    ),
 
   revokeUserSessions: (
     userId: string

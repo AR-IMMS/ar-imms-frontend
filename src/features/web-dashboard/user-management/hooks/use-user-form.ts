@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import type {
   IamCreateUserRequest,
+  IamCreatedUser,
   IamPermissionCode,
   IamRoleCode,
   IamUpdateUserProfileRequest,
@@ -53,14 +54,12 @@ export default function useUserForm({ user, onClose }: UseUserFormOptions) {
     Partial<Record<keyof UserFormErrors, boolean>>
   >({});
   const [hasSubmitted, setHasSubmitted] = useState(false);
-  const [temporaryPassword, setTemporaryPassword] = useState<string | null>(
-    null
-  );
+  const [createdUser, setCreatedUser] = useState<IamCreatedUser | null>(null);
   const rolesQuery = useRolesQuery();
   const permissionsQuery = usePermissionsQuery(isEdit);
   const roles = rolesQuery.data ?? [];
   const permissionCatalog = permissionsQuery.data ?? [];
-  const createUserMutation = useCreateUserMutation(setTemporaryPassword);
+  const createUserMutation = useCreateUserMutation();
   const editUserMutation = useEditUserMutation();
   const isPending = createUserMutation.isPending || editUserMutation.isPending;
   const roleCatalogRequired = !isEdit || canGrantPermissions;
@@ -180,8 +179,9 @@ export default function useUserForm({ user, onClose }: UseUserFormOptions) {
       };
 
       try {
-        await createUserMutation.mutateAsync(payload);
-        toast.success('User created. Share the temporary password securely.');
+        const created = await createUserMutation.mutateAsync(payload);
+        setCreatedUser(created);
+        toast.success('User created. The account setup email has been queued.');
       } catch (error: unknown) {
         setErrors({
           username: getIamFieldError(error, 'username'),
@@ -296,7 +296,7 @@ export default function useUserForm({ user, onClose }: UseUserFormOptions) {
     rolesIsLoading: rolesQuery.isLoading,
     selectedRole,
     setAdditionalPermissions,
-    temporaryPassword,
+    createdUser,
     username,
   };
 }

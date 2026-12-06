@@ -20,18 +20,18 @@ import { useSidebar } from '@/hooks/common/use-ui-config';
 import { Tooltip } from '@/components/common/tooltip';
 import { useAuth } from '@/hooks/auth/use-auth';
 import {
+  getRequiredRoutePermission,
   hasAnyRole,
   hasPermission,
   hasRole,
 } from '@/lib/auth/auth-permissions';
-import type { IamCurrentPrincipal, IamPermissionCode } from '@/types/iam';
+import type { IamCurrentPrincipal } from '@/types/iam';
 
 type NavItem = {
   icon: LucideIcon;
   label: string;
   to: string;
   badge?: string;
-  requiredPermission?: IamPermissionCode;
 };
 
 type NavSection = {
@@ -49,13 +49,11 @@ const sections: NavSection[] = [
         icon: Activity,
         label: 'Monitoring',
         to: '/monitoring',
-        requiredPermission: 'monitoring:read',
       },
       {
         icon: AlertTriangle,
         label: 'Alerts & Tickets',
         to: '/tickets',
-        requiredPermission: 'ticket:read',
       },
       // { icon: FileText, label: "Audit Logs", to: "/audit" },
     ],
@@ -67,13 +65,11 @@ const sections: NavSection[] = [
         icon: Users,
         label: 'Users',
         to: '/users',
-        requiredPermission: 'user:read',
       },
       {
         icon: Server,
         label: 'Assets',
         to: '/assets',
-        requiredPermission: 'asset:read',
       },
     ],
   },
@@ -102,11 +98,10 @@ function buildSections(user: IamCurrentPrincipal | null): NavSection[] {
     .map((section) => ({
       ...section,
       items: section.items
-        .filter(
-          (item) =>
-            !item.requiredPermission ||
-            hasPermission(user, item.requiredPermission)
-        )
+        .filter((item) => {
+          const permission = getRequiredRoutePermission(item.to);
+          return !permission || hasPermission(user, permission);
+        })
         .map((item) =>
           item.to === '/tickets' ? { ...item, to: ticketTarget } : item
         ),

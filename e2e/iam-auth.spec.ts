@@ -14,17 +14,21 @@ const LOGIN_PATH = '/api/v1/auth/login';
 const REFRESH_PATH = '/api/v1/auth/refresh';
 const LOGOUT_PATH = '/api/v1/auth/logout';
 const CURRENT_PRINCIPAL_PATH = '/api/v1/auth/me';
-const CHANGE_PASSWORD_PATH = '/api/v1/auth/change-password';
+const ACCOUNT_SETUP_PATH = '/api/v1/auth/account-setup';
 const USERS_PATH = '/api/v1/users';
 const ROLES_PATH = '/api/v1/iam/roles';
 const REFRESH_TOKEN_STORAGE_KEY = 'ar-imms:iam:refresh-token';
 const LEGACY_CSRF_TOKEN_STORAGE_KEY = 'ar-imms:iam:csrf-token';
 
-test.beforeEach(() => {
-  test.skip(
-    !ADMIN_IDENTIFIER || !ADMIN_PASSWORD,
-    'Set IAM_E2E_ADMIN_IDENTIFIER and IAM_E2E_ADMIN_PASSWORD to run live IAM E2E tests.'
-  );
+test.beforeEach(({}, testInfo) => {
+  if (
+    (!ADMIN_IDENTIFIER || !ADMIN_PASSWORD) &&
+    !testInfo.title.startsWith('public account setup')
+  ) {
+    test.skip(
+      'Set IAM_E2E_ADMIN_IDENTIFIER and IAM_E2E_ADMIN_PASSWORD to run live IAM E2E tests.'
+    );
+  }
 });
 
 test('user directory filters are sent before cursor pagination', async ({
@@ -172,7 +176,7 @@ test('user directory filters are sent before cursor pagination', async ({
   expect(combinedFilters.has('cursor')).toBe(false);
 });
 
-test('IAM native-token flow: refresh, create technician, force password change, and guard routes', async ({
+test('IAM native-token flow: refresh and create account setup email', async ({
   page,
 }, testInfo) => {
   const loginRequestPromise = watchRequest(page, LOGIN_PATH, 'POST');
@@ -322,105 +326,87 @@ test('IAM native-token flow: refresh, create technician, force password change, 
   const createdUser = await responseData(createResponsePromise);
   expect(createdUser.role).toBe('TECHNICIAN');
   expect(createdUser.must_change_password).toBe(true);
-  const responseTemporaryPassword = createdUser.temporary_password;
-  if (
-    typeof responseTemporaryPassword !== 'string' ||
-    responseTemporaryPassword.length === 0
-  ) {
-    throw new Error(
-      'Create-user response did not contain a temporary password.'
-    );
-  }
-
-  await expect(page.getByText('User Created')).toBeVisible();
-  const temporaryPasswordInput = page.getByRole('textbox', {
-    name: 'Temporary password',
-  });
-  const temporaryPassword = await temporaryPasswordInput.inputValue();
-  expect(temporaryPassword === responseTemporaryPassword).toBe(true);
-  await temporaryPasswordInput.evaluate((element) => {
-    if (element instanceof HTMLInputElement) {
-      element.type = 'password';
-    }
-  });
-  await saveScreenshot(page, testInfo, '03-technician-created-masked.png');
+  expect(createdUser.email).toBe(email);
+  expect('temporary_password' in createdUser).toBe(false);
+  await expect(page.getByText('Account Setup Email Queued')).toBeVisible();
+  await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByText(/queued, not delivered/i)).toBeVisible();
+  await saveScreenshot(page, testInfo, '03-account-setup-email-queued.png');
   await page.getByRole('button', { name: 'Done' }).click();
 
-  await logout(page);
-  await signIn(page, email, temporaryPassword);
+  await page
+    .getByRole('textbox', { name: 'Search users by username or email' })
+    .fill(username);
+  await expect(page.getByText(email)).toBeVisible();
+  await page
+    .getByRole('button', { name: 'View details for Playwright Technician' })
+    .click();
+  await page
+    .getByRole('button', { name: 'Resend account setup email' })
+    .click();
+  const resendResponsePromise = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      requestPath(response.request()).endsWith('/setup-email/resend')
+  );
+  await page.getByRole('button', { name: 'Resend setup email' }).click();
+  const resendResponse = await resendResponsePromise;
+  expect(resendResponse.status()).toBe(202);
   await expect(
-    page.getByRole('heading', { name: 'Change your password' })
+    page.getByText('Account setup email queued. Delivery is not guaranteed.')
   ).toBeVisible();
-  await saveScreenshot(page, testInfo, '04-technician-password-gate.png');
+});
 
-  const newPassword = `E2e-${randomUUID()}-Changed!`;
-  const passwordChangeResponsePromise = watchResponse(
-    page,
-    CHANGE_PASSWORD_PATH,
-    'POST',
-    200
+test('public account setup removes its token from the URL and does not sign in', async ({
+  page,
+}) => {
+  const token = randomUUID().replace(/-/g, '').repeat(2);
+  const setupRequestPromise = page.waitForRequest(
+    (request) =>
+      request.method() === 'POST' && requestPath(request) === ACCOUNT_SETUP_PATH
   );
-  const passwordChangeRequestPromise = watchRequest(
-    page,
-    CHANGE_PASSWORD_PATH,
-    'POST'
-  );
-  const technicianPrincipalPromise = watchResponse(
-    page,
-    CURRENT_PRINCIPAL_PATH,
-    'GET',
-    200
-  );
+  await page.route(`**${ACCOUNT_SETUP_PATH}`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'cache-control': 'no-store' },
+      body: JSON.stringify({
+        data: { changed: true },
+        meta: { request_id: 'playwright-account-setup' },
+      }),
+    });
+  });
+
+  await page.goto(`/account-setup?token=${token}&keep=1`);
+  await expect(page).toHaveURL(/\/account-setup\?keep=1$/);
   await page
     .getByRole('textbox', { name: 'New password', exact: true })
-    .fill(newPassword);
-  await page.getByLabel('Confirm new password').fill(newPassword);
-  await page.getByRole('button', { name: 'Update password' }).click();
-  const [passwordChangeResponse, technicianPrincipal] = await Promise.all([
-    passwordChangeResponsePromise,
-    responseData(technicianPrincipalPromise),
-  ]);
-  const passwordChangeRequest = await passwordChangeRequestPromise;
-  const passwordChangePayload = requestData(passwordChangeRequest);
-  expect(Object.keys(passwordChangePayload)).toEqual(['new_password']);
-  expect(passwordChangePayload.new_password === newPassword).toBe(true);
-  expect(passwordChangeResponse.ok()).toBe(true);
-  expect(technicianPrincipal.role).toBe('TECHNICIAN');
-  expect(technicianPrincipal.must_change_password).toBe(false);
-  await expect(page).toHaveURL(/\/tickets\/me$/);
-  await expect(page.getByText('My Tickets')).toBeVisible();
-  await saveScreenshot(page, testInfo, '05-technician-me.png');
+    .fill('E2e-Initial-Password-123!');
+  await page
+    .getByRole('textbox', { name: 'Confirm new password' })
+    .fill('E2e-Initial-Password-123!');
+  await page.getByRole('button', { name: 'Set password' }).click();
 
-  await logout(page);
-  const reloginPrincipalPromise = watchResponse(
-    page,
-    CURRENT_PRINCIPAL_PATH,
-    'GET',
-    200
-  );
-  await signIn(page, email, newPassword);
-  const reloginPrincipal = await responseData(reloginPrincipalPromise);
-  expect(reloginPrincipal.role).toBe('TECHNICIAN');
-  expect(reloginPrincipal.must_change_password).toBe(false);
-  await expect(page).toHaveURL(/\/tickets\/me$/);
-
-  const refreshBeforeReload = await page.evaluate((storageKey) => {
-    return window.sessionStorage.getItem(storageKey);
-  }, REFRESH_TOKEN_STORAGE_KEY);
-  const restoreResponsePromise = watchResponse(page, REFRESH_PATH, 'POST', 200);
-  await page.goto('/tickets');
-  await restoreResponsePromise;
-  const refreshAfterReload = await page.evaluate((storageKey) => {
-    return window.sessionStorage.getItem(storageKey);
-  }, REFRESH_TOKEN_STORAGE_KEY);
+  const setupRequest = await setupRequestPromise;
+  expect(setupRequest.postDataJSON()).toEqual({
+    token,
+    new_password: 'E2e-Initial-Password-123!',
+  });
+  const requestHeaders = await setupRequest.allHeaders();
+  expect(requestHeaders.authorization).toBeUndefined();
+  expect(requestHeaders.cookie).toBeUndefined();
+  await expect(
+    page.getByRole('heading', { name: 'Account setup complete' })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Continue to sign in' })
+  ).toHaveAttribute('href', '/login');
   expect(
-    typeof refreshBeforeReload === 'string' &&
-      typeof refreshAfterReload === 'string' &&
-      refreshBeforeReload !== refreshAfterReload
-  ).toBe(true);
-  await expect(page).toHaveURL(/\/tickets\/me$/);
-  await expect(page.getByText('My Tickets')).toBeVisible();
-  await saveScreenshot(page, testInfo, '06-technician-restricted-route.png');
+    await page.evaluate(
+      (key) => sessionStorage.getItem(key),
+      REFRESH_TOKEN_STORAGE_KEY
+    )
+  ).toBeNull();
 });
 
 test('refresh failure clears local native-token session and returns to sign in', async ({

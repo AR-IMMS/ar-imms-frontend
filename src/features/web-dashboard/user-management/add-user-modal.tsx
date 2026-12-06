@@ -3,9 +3,9 @@
 import type { IamUser } from '@/types/iam';
 import ModalLayout from '@/components/layout/modal-layout';
 import EditPermissionsPanel from './components/edit-permissions-panel';
+import AccountSetupQueuedView from './components/account-setup-queued-view';
 import IdentityFields from './components/identity-fields';
 import RoleSelector from './components/role-selector';
-import TemporaryPasswordView from './components/temporary-password-view';
 import useUserForm from './hooks/use-user-form';
 
 type AddUserModalProps =
@@ -30,8 +30,8 @@ export default function AddUserModal(props: AddUserModalProps) {
       onClose={onClose}
       eyebrow={form.isEdit ? '// EDIT IAM USER' : '// CREATE IAM USER'}
       title={
-        !form.isEdit && form.temporaryPassword !== null
-          ? 'User Created'
+        !form.isEdit && form.createdUser !== null
+          ? 'Account Setup Email Queued'
           : form.isEdit
             ? 'Edit User'
             : 'Add User'
@@ -39,11 +39,8 @@ export default function AddUserModal(props: AddUserModalProps) {
       isPending={form.isPending}
       maxWidth={form.isEdit ? 'max-w-5xl' : 'max-w-4xl'}
     >
-      {!form.isEdit && form.temporaryPassword !== null ? (
-        <TemporaryPasswordView
-          password={form.temporaryPassword}
-          onDone={onClose}
-        />
+      {!form.isEdit && form.createdUser !== null ? (
+        <AccountSetupQueuedView user={form.createdUser} onDone={onClose} />
       ) : (
         <form onSubmit={form.handleSubmit} className="flex flex-col gap-5 p-6">
           <div

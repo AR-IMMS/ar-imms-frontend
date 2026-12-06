@@ -70,6 +70,7 @@ export interface ApiError {
   instance?: string;
   requestId?: string;
   traceId?: string;
+  retryAfter?: string;
   errors?: FieldError[];
 }
 

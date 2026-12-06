@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/auth/use-auth';
 import {
+  getRequiredRoutePermission,
   hasAllPermissions,
   hasAnyPermission,
   hasAnyRole,
+  hasPermission,
 } from '@/lib/auth/auth-permissions';
 import type { IamPermissionCode, IamRoleCode } from '@/types/iam';
 
@@ -26,7 +28,20 @@ export function ProtectedRoute({
   requireAllPermissions = false,
 }: ProtectedRouteProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const { hasHydrated, isAuthenticated, mustChangePassword, user } = useAuth();
+  const routePermission = getRequiredRoutePermission(pathname);
+  const hasRequiredRole =
+    !requiredRoles?.length || hasAnyRole(user, requiredRoles);
+  const hasRequiredPermissions =
+    !requiredPermissions?.length ||
+    (requireAllPermissions
+      ? hasAllPermissions(user, requiredPermissions)
+      : hasAnyPermission(user, requiredPermissions));
+  const canAccessRoute =
+    (!routePermission || hasPermission(user, routePermission)) &&
+    hasRequiredRole &&
+    hasRequiredPermissions;
 
   useEffect(() => {
     if (!hasHydrated) {
@@ -43,56 +58,24 @@ export function ProtectedRoute({
       return;
     }
 
-    if (
-      requiredRoles &&
-      requiredRoles.length > 0 &&
-      !hasAnyRole(user, requiredRoles)
-    ) {
+    if (!canAccessRoute) {
       router.replace('/403');
-      return;
-    }
-
-    if (requiredPermissions && requiredPermissions.length > 0) {
-      const allowed = requireAllPermissions
-        ? hasAllPermissions(user, requiredPermissions)
-        : hasAnyPermission(user, requiredPermissions);
-
-      if (!allowed) {
-        router.replace('/403');
-      }
     }
   }, [
+    canAccessRoute,
     hasHydrated,
     isAuthenticated,
     mustChangePassword,
-    redirectTo,
-    requiredPermissions,
-    requiredRoles,
-    requireAllPermissions,
     router,
-    user,
+    redirectTo,
   ]);
 
   if (!hasHydrated || !isAuthenticated || mustChangePassword) {
     return null;
   }
 
-  if (
-    requiredRoles &&
-    requiredRoles.length > 0 &&
-    !hasAnyRole(user, requiredRoles)
-  ) {
+  if (!canAccessRoute) {
     return null;
-  }
-
-  if (requiredPermissions && requiredPermissions.length > 0) {
-    const allowed = requireAllPermissions
-      ? hasAllPermissions(user, requiredPermissions)
-      : hasAnyPermission(user, requiredPermissions);
-
-    if (!allowed) {
-      return null;
-    }
   }
 
   return children;

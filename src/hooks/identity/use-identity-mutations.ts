@@ -4,14 +4,14 @@ import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';
 import type {
   IamCreateUserRequest,
+  IamCreatedUser,
   IamPermissionCode,
   IamReplaceRoleRequest,
   IamSetUserStatusRequest,
+  IamResendSetupEmailResult,
   IamUpdateUserProfileRequest,
   IamUser,
 } from '@/types/iam';
-
-type TemporaryPasswordHandler = (_password: string) => void;
 
 type EditUserMutationInput = {
   userId: string;
@@ -21,6 +21,7 @@ type EditUserMutationInput = {
 };
 
 type UserUpdateStep = 'profile' | 'role' | 'permissions';
+type TemporaryPasswordHandler = (_password: string) => void;
 
 export class PartialUserUpdateError extends Error {
   readonly completedSteps: UserUpdateStep[];
@@ -61,18 +62,26 @@ function cacheUpdatedUser(user: IamUser) {
   return invalidateUserQueries(user.id);
 }
 
-export function useCreateUserMutation(
-  onTemporaryPassword: TemporaryPasswordHandler
-) {
+export function useCreateUserMutation() {
   return useMutation({
-    mutationFn: async (payload: IamCreateUserRequest): Promise<IamUser> => {
-      const { data } = await iamApi.createUser(payload);
-      const { temporary_password: temporaryPassword, ...createdUser } = data;
-      onTemporaryPassword(temporaryPassword);
-      return createdUser;
-    },
+    mutationFn: async (
+      payload: IamCreateUserRequest
+    ): Promise<IamCreatedUser> => (await iamApi.createUser(payload)).data,
     onSuccess: () => invalidateUserQueries(),
     onError: () => invalidateUserQueries(),
+  });
+}
+
+export function useResendUserSetupEmailMutation() {
+  return useMutation({
+    mutationFn: async ({
+      userId,
+    }: {
+      userId: string;
+    }): Promise<IamResendSetupEmailResult> =>
+      (await iamApi.resendUserSetupEmail(userId)).data,
+    onSuccess: (_result, { userId }) => invalidateUserQueries(userId),
+    onError: (_error, { userId }) => invalidateUserQueries(userId),
   });
 }
 

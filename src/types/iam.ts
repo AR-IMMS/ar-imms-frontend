@@ -70,6 +70,19 @@ export interface IamChangePasswordResult {
   changed: true;
 }
 
+export interface IamCompleteAccountSetupRequest {
+  token: string;
+  new_password: string;
+}
+
+export interface IamCompleteAccountSetupResult {
+  changed: true;
+}
+
+export interface IamResendSetupEmailResult {
+  expires_at: string;
+}
+
 export interface IamUpdatePresencePreferenceRequest {
   preference: IamPresencePreference;
 }
@@ -106,7 +119,6 @@ export interface IamCreateUserRequest {
 
 export type IamCreatedUser = Omit<IamUser, 'must_change_password'> & {
   must_change_password: true;
-  temporary_password: string;
 };
 
 export interface IamTemporaryCredentialResult {

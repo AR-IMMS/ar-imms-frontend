@@ -4,6 +4,7 @@ import { useState } from 'react';
 import {
   CircleOff,
   KeyRound,
+  Mail,
   Pencil,
   ShieldCheck,
   UserMinus,
@@ -14,6 +15,7 @@ import { toast } from 'sonner';
 import type { IamUser } from '@/types/iam';
 import {
   useResetUserPasswordMutation,
+  useResendUserSetupEmailMutation,
   useRevokeUserSessionsMutation,
   useUpdateUserStatusMutation,
 } from '@/hooks/identity/use-identity-mutations';
@@ -32,7 +34,8 @@ import PermissionSelector from './components/permission-selector';
 import ConfirmActionDialog from './components/confirm-action-dialog';
 import AddUserModal from './add-user-modal';
 
-type ConfirmedUserAction = 'status' | 'reset-password' | 'revoke-sessions';
+type ConfirmedUserAction =
+  'status' | 'reset-password' | 'revoke-sessions' | 'resend-setup-email';
 
 type UserDetailPanelProps = {
   user: IamUser;
@@ -61,6 +64,7 @@ export default function UserDetailPanel({
     setTemporaryPassword(password);
   });
   const revokeSessionsMutation = useRevokeUserSessionsMutation();
+  const resendSetupEmailMutation = useResendUserSetupEmailMutation();
 
   const detailUser = detailQuery.data ?? user;
   const roles = rolesQuery.data ?? [];
@@ -70,12 +74,14 @@ export default function UserDetailPanel({
   const isMutating =
     updateStatusMutation.isPending ||
     resetPasswordMutation.isPending ||
-    revokeSessionsMutation.isPending;
+    revokeSessionsMutation.isPending ||
+    resendSetupEmailMutation.isPending;
 
   function openConfirmation(action: ConfirmedUserAction) {
     if (action === 'status') updateStatusMutation.reset();
     if (action === 'reset-password') resetPasswordMutation.reset();
     if (action === 'revoke-sessions') revokeSessionsMutation.reset();
+    if (action === 'resend-setup-email') resendSetupEmailMutation.reset();
     setConfirmation(action);
   }
 
@@ -121,6 +127,21 @@ export default function UserDetailPanel({
         {
           onSuccess: (result) => {
             toast.success(`Revoked ${result.revoked_count} active session(s).`);
+            setConfirmation(null);
+          },
+        }
+      );
+      return;
+    }
+
+    if (confirmation === 'resend-setup-email') {
+      resendSetupEmailMutation.mutate(
+        { userId: detailUser.id },
+        {
+          onSuccess: () => {
+            toast.success(
+              'Account setup email queued. Delivery is not guaranteed.'
+            );
             setConfirmation(null);
           },
         }
@@ -176,7 +197,20 @@ export default function UserDetailPanel({
                   )
                 : undefined,
             }
-          : null;
+          : confirmation === 'resend-setup-email'
+            ? {
+                title: 'Resend account setup email?',
+                description:
+                  'A new setup link will be queued for this user. Resending invalidates any previous setup link.',
+                confirmLabel: 'Resend setup email',
+                errorMessage: resendSetupEmailMutation.isError
+                  ? getIamErrorMessage(
+                      resendSetupEmailMutation.error,
+                      'Unable to queue the account setup email.'
+                    )
+                  : undefined,
+              }
+            : null;
 
   return (
     <>
@@ -342,6 +376,18 @@ export default function UserDetailPanel({
               <div className="label-mono text-[10px] text-cyan-ice">
                 Danger Zone
               </div>
+              {detailUser.status === 'ACTIVE' &&
+              detailUser.must_change_password ? (
+                <button
+                  type="button"
+                  onClick={() => openConfirmation('resend-setup-email')}
+                  disabled={isMutating}
+                  className="inline-flex w-full items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-left text-xs disabled:opacity-50"
+                >
+                  <Mail className="size-3.5 text-cyan-ice" />
+                  Resend account setup email
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => openConfirmation('status')}
@@ -359,21 +405,21 @@ export default function UserDetailPanel({
               </button>
               <button
                 type="button"
-                onClick={() => openConfirmation('reset-password')}
-                disabled={isMutating}
-                className="inline-flex w-full items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-left text-xs disabled:opacity-50"
-              >
-                <KeyRound className="size-3.5 text-amber" />
-                Reset password
-              </button>
-              <button
-                type="button"
                 onClick={() => openConfirmation('revoke-sessions')}
                 disabled={isMutating}
                 className="inline-flex w-full items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-left text-xs disabled:opacity-50"
               >
                 <CircleOff className="size-3.5 text-amber" />
                 Revoke all sessions
+              </button>
+              <button
+                type="button"
+                onClick={() => openConfirmation('reset-password')}
+                disabled={isMutating}
+                className="inline-flex w-full items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-left text-xs disabled:opacity-50"
+              >
+                <KeyRound className="size-3.5 text-amber" />
+                Reset password
               </button>
             </section>
           ) : null}

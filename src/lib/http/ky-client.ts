@@ -142,6 +142,7 @@ export function toApiError(
       instance: problem.instance,
       requestId: problem.request_id,
       traceId: problem.trace_id,
+      retryAfter: response.headers.get('Retry-After') ?? undefined,
       errors: problem.errors,
     };
   }
@@ -150,5 +151,6 @@ export function toApiError(
     status: response.status,
     code: 'HTTP_ERROR',
     message: response.statusText || 'The API request failed.',
+    retryAfter: response.headers.get('Retry-After') ?? undefined,
   };
 }

@@ -21,6 +21,9 @@ export function getIamErrorMessage(error: unknown, fallback: string): string {
   if (error.status === 429) {
     return 'Too many requests. Wait a moment and try again.';
   }
+  if (error.status === 503) {
+    return 'Email service is temporarily unavailable. Please try again later.';
+  }
 
   return error.message || fallback;
 }
