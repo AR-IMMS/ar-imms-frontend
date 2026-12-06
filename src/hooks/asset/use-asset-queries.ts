@@ -1,93 +1,169 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
 import { assetService } from '@/services/asset/asset-service';
 import { queryKeys } from '@/lib/react-query/query-keys';
-import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
-import { RackTopologyResult } from '@/types/assets';
+import type {
+  AssetApiListParams,
+  AssetApiRackListParams,
+  AssetSummary,
+  NodeContextResult,
+  PendingAssignmentNodeView,
+  RackTopologyResult,
+} from '@/types/assets';
 
-const DEFAULT_STALE_TIME = 30_000; // 30 seconds
+const DEFAULT_STALE_TIME = 30_000;
 
-export function useTopologyTreeQuery(enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.asset.topologyTree(),
-    queryFn: async () => {
-      const data = await assetService.getTopologyTree();
-      useAssetStore.getState().setTopologyData(data);
-      return data;
-    },
-    enabled,
-    staleTime: DEFAULT_STALE_TIME,
-  });
-}
-
-export function useRackTopologyQuery<TData = RackTopologyResult>(
-  rackId: string,
-  enabled = true,
-  options?: {
-    select?: (data: RackTopologyResult) => TData;
-  }
-) {
-  const normalizedRackId = rackId?.trim() ?? '';
-
-  return useQuery({
-    queryKey: queryKeys.asset.rackTopology(normalizedRackId),
-    queryFn: () => assetService.getRackTopology(normalizedRackId),
-    enabled: enabled && normalizedRackId.length > 0,
-    staleTime: DEFAULT_STALE_TIME,
-    ...options,
-  });
-}
-
-export function useAssetSummaryQuery(code: string, enabled = true) {
-  const normalizedCode = code?.trim() ?? '';
-
-  return useQuery({
-    queryKey: queryKeys.asset.assetByCode(normalizedCode),
-    queryFn: () => assetService.getAssetByCode(normalizedCode),
-    enabled: enabled && normalizedCode.length > 0,
-    staleTime: DEFAULT_STALE_TIME,
-  });
-}
-
-export function useNodeContextQuery(nodeId: string, enabled = true) {
-  const normalizedNodeId = nodeId?.trim() ?? '';
-
-  return useQuery({
-    queryKey: queryKeys.asset.nodeContext(normalizedNodeId),
-    queryFn: () => assetService.getNodeContext(normalizedNodeId),
-    enabled: enabled && normalizedNodeId.length > 0,
-    staleTime: DEFAULT_STALE_TIME,
-  });
-}
-
-export function useAssetSearchQuery(
-  params?: { q?: string; type?: string },
+export function useAssetListQuery(
+  params: AssetApiListParams = {},
   enabled = true
 ) {
   return useQuery({
-    queryKey: queryKeys.asset.search(params),
-    queryFn: () => assetService.searchAssets(params),
-    enabled,
+    queryKey: queryKeys.asset.assets.list(params),
+    queryFn: enabled ? () => assetService.listAssets(params) : skipToken,
     staleTime: DEFAULT_STALE_TIME,
     placeholderData: keepPreviousData,
   });
 }
 
-export function usePendingAssignmentNodesQuery(enabled = true) {
+export function useAssetQuery(assetId: string, enabled = true) {
+  const normalizedAssetId = assetId.trim();
+
   return useQuery({
-    queryKey: queryKeys.asset.pendingAssignmentNodes(),
-    queryFn: () => assetService.getPendingAssignmentNodes(),
-    enabled,
+    queryKey: queryKeys.asset.assets.detail(normalizedAssetId),
+    queryFn:
+      enabled && normalizedAssetId
+        ? () => assetService.getAsset(normalizedAssetId)
+        : skipToken,
     staleTime: DEFAULT_STALE_TIME,
   });
 }
 
-// export function useMarkerResolutionQuery(markerCode: string, enabled = true) {
-//   const normalizedMarkerCode = markerCode?.trim() ?? "";
+export function useAssetPlacementHistoryQuery(assetId: string, enabled = true) {
+  const normalizedAssetId = assetId.trim();
 
-//   return useQuery({
-//     queryKey: queryKeys.asset.resolveMarker(normalizedMarkerCode),
-//     queryFn: () => assetService.resolveMarker(normalizedMarkerCode),
-//     enabled: enabled && normalizedMarkerCode.length > 0,
-//     staleTime: DEFAULT_STALE_TIME,
-//   });
-// }
+  return useQuery({
+    queryKey: queryKeys.asset.assets.placementHistory(normalizedAssetId),
+    queryFn:
+      enabled && normalizedAssetId
+        ? () => assetService.getAssetPlacementHistory(normalizedAssetId)
+        : skipToken,
+    staleTime: DEFAULT_STALE_TIME,
+  });
+}
+
+export function useNodeLifecycleOperationsQuery(
+  limit?: number,
+  enabled = true
+) {
+  return useQuery({
+    queryKey: queryKeys.asset.nodeLifecycleOperations(limit),
+    queryFn: enabled
+      ? () => assetService.listNodeLifecycleOperations(limit)
+      : skipToken,
+    staleTime: DEFAULT_STALE_TIME,
+  });
+}
+
+export function useRackListQuery(
+  params: AssetApiRackListParams = {},
+  enabled = true
+) {
+  return useQuery({
+    queryKey: queryKeys.asset.racks.list(params),
+    queryFn: enabled ? () => assetService.listRacks(params) : skipToken,
+    staleTime: DEFAULT_STALE_TIME,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useRackQuery(rackId: string, enabled = true) {
+  const normalizedRackId = rackId.trim();
+
+  return useQuery({
+    queryKey: queryKeys.asset.racks.detail(normalizedRackId),
+    queryFn:
+      enabled && normalizedRackId
+        ? () => assetService.getRack(normalizedRackId)
+        : skipToken,
+    staleTime: DEFAULT_STALE_TIME,
+  });
+}
+
+export function useRackLocationHistoryQuery(rackId: string, enabled = true) {
+  const normalizedRackId = rackId.trim();
+
+  return useQuery({
+    queryKey: queryKeys.asset.racks.locationHistory(normalizedRackId),
+    queryFn:
+      enabled && normalizedRackId
+        ? () => assetService.getRackLocationHistory(normalizedRackId)
+        : skipToken,
+    staleTime: DEFAULT_STALE_TIME,
+  });
+}
+
+export function useQrResolutionQuery(value: string, enabled = true) {
+  const normalizedValue = value.trim();
+
+  return useQuery({
+    queryKey: queryKeys.asset.qrResolution(normalizedValue),
+    queryFn:
+      enabled && normalizedValue
+        ? () => assetService.resolveQr(normalizedValue)
+        : skipToken,
+    staleTime: DEFAULT_STALE_TIME,
+  });
+}
+
+// These UI hooks stay exported, but their former endpoints are not in the new contract.
+export function useTopologyTreeQuery(_enabled = true) {
+  return useQuery<RackTopologyResult[]>({
+    queryKey: queryKeys.asset.topologyTree(),
+    queryFn: skipToken,
+  });
+}
+
+export function useRackTopologyQuery<TData = RackTopologyResult>(
+  rackId: string,
+  _enabled = true,
+  options?: {
+    select?: (_data: RackTopologyResult) => TData;
+  }
+) {
+  return useQuery<RackTopologyResult, Error, TData>({
+    queryKey: queryKeys.asset.rackTopology(rackId.trim()),
+    queryFn: skipToken,
+    select: options?.select,
+  });
+}
+
+export function useAssetSummaryQuery(code: string, _enabled = true) {
+  return useQuery<AssetSummary>({
+    queryKey: queryKeys.asset.assetByCode(code.trim()),
+    queryFn: skipToken,
+  });
+}
+
+export function useNodeContextQuery(nodeId: string, _enabled = true) {
+  return useQuery<NodeContextResult>({
+    queryKey: queryKeys.asset.nodeContext(nodeId.trim()),
+    queryFn: skipToken,
+  });
+}
+
+export function useAssetSearchQuery(
+  params?: { q?: string; type?: string },
+  _enabled = true
+) {
+  return useQuery<AssetSummary[]>({
+    queryKey: queryKeys.asset.search(params),
+    queryFn: skipToken,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function usePendingAssignmentNodesQuery(_enabled = true) {
+  return useQuery<PendingAssignmentNodeView[]>({
+    queryKey: queryKeys.asset.pendingAssignmentNodes(),
+    queryFn: skipToken,
+  });
+}

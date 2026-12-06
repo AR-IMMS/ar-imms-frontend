@@ -1,5 +1,9 @@
 import type { IamListUsersParams } from '@/types/iam';
 import type { ListTicketsParams } from '@/types/ticket';
+import type {
+  AssetApiListParams,
+  AssetApiRackListParams,
+} from '@/types/assets';
 
 export const queryKeys = {
   auth: {
@@ -21,6 +25,29 @@ export const queryKeys = {
   },
   asset: {
     all: ['asset'] as const,
+    assets: {
+      all: ['asset', 'assets'] as const,
+      list: (params: AssetApiListParams = {}) =>
+        ['asset', 'assets', 'list', params] as const,
+      detail: (assetId: string) =>
+        ['asset', 'assets', 'detail', assetId] as const,
+      placementHistory: (assetId: string) =>
+        ['asset', 'assets', 'placement-history', assetId] as const,
+    },
+    racks: {
+      all: ['asset', 'racks'] as const,
+      list: (params: AssetApiRackListParams = {}) =>
+        ['asset', 'racks', 'list', params] as const,
+      detail: (rackId: string) => ['asset', 'racks', 'detail', rackId] as const,
+      locationHistory: (rackId: string) =>
+        ['asset', 'racks', 'location-history', rackId] as const,
+    },
+    nodeLifecycleOperationsAll: ['asset', 'node-lifecycle-operations'] as const,
+    nodeLifecycleOperations: (limit?: number) =>
+      ['asset', 'node-lifecycle-operations', limit] as const,
+    qrResolutions: ['asset', 'qr', 'resolution'] as const,
+    qrResolution: (value: string) =>
+      ['asset', 'qr', 'resolution', value] as const,
     topologyTree: () => ['asset', 'topology'] as const,
     rackTopology: (rackId: string) =>
       ['asset', 'topology', 'rack', rackId] as const,
@@ -33,6 +60,22 @@ export const queryKeys = {
       ['asset', 'search', params ?? {}] as const,
     pendingAssignmentNodes: () =>
       ['asset', 'pending-assignment-nodes'] as const,
+  },
+  assetTopology: {
+    all: ['asset-topology'] as const,
+    defaultDataCenter: () =>
+      ['asset-topology', 'data-center', 'default'] as const,
+    siteLists: (dataCenterId: string) =>
+      ['asset-topology', 'sites', dataCenterId] as const,
+    sites: (dataCenterId: string, search?: string) =>
+      ['asset-topology', 'sites', dataCenterId, search ?? ''] as const,
+    site: (siteId: string) => ['asset-topology', 'site', siteId] as const,
+    roomLists: (siteId: string) => ['asset-topology', 'rooms', siteId] as const,
+    rooms: (siteId: string, search?: string) =>
+      ['asset-topology', 'rooms', siteId, search ?? ''] as const,
+    room: (roomId: string) => ['asset-topology', 'room', roomId] as const,
+    roomMap: (roomId: string) =>
+      ['asset-topology', 'room', roomId, 'map'] as const,
   },
   monitoring: {
     all: ['monitoring'] as const,

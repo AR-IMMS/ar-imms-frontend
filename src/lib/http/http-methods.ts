@@ -1,6 +1,8 @@
 import {
+  httpBlob,
   httpList,
   httpResponse,
+  httpResponseWithHeaders,
   type ExtendedHttpOptions,
   type HttpResponse,
 } from './http-wrapper';
@@ -29,6 +31,37 @@ export const httpGetList = <T>(
   options?: ExtendedHttpOptions
 ): Promise<ListResponse<T>> => httpList<T>(url, { ...options, method: 'GET' });
 
+export async function httpRequestSingleWithHeaders<T>(
+  url: string,
+  options: ExtendedHttpOptions
+): Promise<SingleResponse<T> & { headers: Headers }> {
+  const { response, headers } = await httpResponseWithHeaders<T>(url, options);
+  if (!response || isListResponse(response)) {
+    throw invalidResponse();
+  }
+
+  return {
+    data: response.data,
+    ...(response.meta ? { meta: response.meta } : {}),
+    headers,
+  };
+}
+
+export async function httpRequestSingle<T>(
+  url: string,
+  options: ExtendedHttpOptions
+): Promise<SingleResponse<T>> {
+  const response = await httpResponse<T>(url, options);
+  if (!response || isListResponse(response)) {
+    throw invalidResponse();
+  }
+
+  return {
+    data: response.data,
+    ...(response.meta ? { meta: response.meta } : {}),
+  };
+}
+
 export async function httpGetCursorList<T>(
   url: string,
   options?: ExtendedHttpOptions
@@ -50,6 +83,22 @@ export async function httpGetCursorList<T>(
   };
 }
 
+export async function httpGetCursorListOptionalMeta<T>(
+  url: string,
+  options?: ExtendedHttpOptions
+): Promise<ListResponse<T> & { pagination: CursorPagination }> {
+  const response = await httpGetList<T>(url, options);
+  if (!isCursorPagination(response.pagination)) {
+    throw invalidResponse();
+  }
+
+  return {
+    data: response.data,
+    ...(response.meta ? { meta: response.meta } : {}),
+    pagination: response.pagination,
+  };
+}
+
 export const httpPostSingle = <T>(
   url: string,
   body?: unknown,
@@ -65,6 +114,22 @@ export const httpPostNoContent = (
   url: string,
   options?: ExtendedHttpOptions
 ): Promise<void> => requestNoContent(url, { ...options, method: 'POST' });
+
+export const httpDeleteNoContent = (
+  url: string,
+  options?: ExtendedHttpOptions
+): Promise<void> => requestNoContent(url, { ...options, method: 'DELETE' });
+
+export const httpPostBlob = (
+  url: string,
+  body: unknown,
+  options?: ExtendedHttpOptions
+): Promise<Blob> =>
+  httpBlob(url, {
+    ...options,
+    method: 'POST',
+    ...getBodyOptions(body),
+  });
 
 export const httpPutSingle = <T>(
   url: string,

@@ -26,63 +26,48 @@ export const IAM_API_ENDPOINTS = {
 } as const;
 
 export const ASSET_ENDPOINTS = {
-  TOPOLOGY_TREE: '/topology/tree',
-  RACK_TOPOLOGY: (rackId: string) =>
-    `/racks/${encodeURIComponent(rackId)}/topology`,
-  ASSET_BY_CODE: (code: string) =>
-    `/assets/by-code/${encodeURIComponent(code)}`,
-  SEARCH_ASSETS: '/assets/search',
-  NODE_CONTEXT: (nodeId: string) =>
-    `/nodes/${encodeURIComponent(nodeId)}/context`,
-  RESOLVE_MARKER: (markerCode: string) =>
-    `/markers/resolve/${encodeURIComponent(markerCode)}`,
+  ASSETS: '/api/v1/asset-topology/assets',
+  ASSET_BY_ID: (assetId: string) =>
+    `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}`,
+  RETIRE_ASSET: (assetId: string) =>
+    `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/retire`,
+  ASSET_PLACEMENT: (assetId: string) =>
+    `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/placement`,
+  ASSET_PLACEMENT_HISTORY: (assetId: string) =>
+    `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/placement-history`,
+  NODE_LIFECYCLE_OPERATIONS: '/api/v1/asset-topology/node-lifecycle-operations',
+  RETRY_NODE_LIFECYCLE_OPERATION: (operationId: string) =>
+    `/api/v1/asset-topology/node-lifecycle-operations/${encodeURIComponent(operationId)}/retry`,
+  RACKS: '/api/v1/asset-topology/racks',
+  RACK_BY_ID: (rackId: string) =>
+    `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}`,
+  RACK_LOCATION: (rackId: string) =>
+    `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}/location`,
+  RACK_LOCATIONS: (rackId: string) =>
+    `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}/locations`,
+  ASSET_QR: (assetId: string) =>
+    `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/qr`,
+  RACK_QR: (rackId: string) =>
+    `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}/qr`,
+  QR_BY_VALUE: (value: string) =>
+    `/api/v1/asset-topology/qr/${encodeURIComponent(value)}`,
+  LABELS: (format: 'pdf' | 'svg') => `/api/v1/asset-topology/labels/${format}`,
+} as const;
 
-  // Admin Topology
-  ADMIN_RACKS: '/admin/topology/racks',
-  ADMIN_RACK_BY_ID: (rackId: string) =>
-    `/admin/topology/racks/${encodeURIComponent(rackId)}`,
-  ACTIVATE_RACK: (rackId: string) =>
-    `/admin/topology/racks/${encodeURIComponent(rackId)}/activate`,
-  RETIRE_RACK: (rackId: string) =>
-    `/admin/topology/racks/${encodeURIComponent(rackId)}/retire`,
-  // DRAIN_RACK: (rackId: string) =>
-  //   `/admin/topology/racks/${encodeURIComponent(rackId)}/drain`,
-  // CONFIRM_READY_RACK: (rackId: string) =>
-  //   `/admin/topology/racks/${encodeURIComponent(rackId)}/confirm-ready`,
-
-  // NORMALIZE_NODE: "/admin/topology/nodes/normalize",
-  // DISCOVERED_NODES: "/admin/topology/discovered-nodes",
-  // UNASSIGNED_NODES: "/admin/topology/nodes/unassigned",
-  PENDING_ASSIGNMENT_NODES: '/admin/topology/nodes/pending-assignment',
-  ADMIN_NODE_BY_ID: (nodeId: string) =>
-    `/admin/topology/nodes/${encodeURIComponent(nodeId)}`,
-  ASSIGN_RACK: (nodeId: string) =>
-    `/admin/topology/nodes/${encodeURIComponent(nodeId)}/assign`,
-  ACTIVATE_NODE: (nodeId: string) =>
-    `/admin/topology/nodes/${encodeURIComponent(nodeId)}/activate`,
-  RETIRE_NODE: (nodeId: string) =>
-    `/admin/topology/nodes/${encodeURIComponent(nodeId)}/retire`,
-  // DRAIN_NODE: (nodeId: string) =>
-  //   `/admin/topology/nodes/${encodeURIComponent(nodeId)}/drain`,
-
-  // Admin Markers
-  ADMIN_MARKERS: '/admin/markers',
-  // ADMIN_MARKER_BY_ID: (markerId: string) =>
-  //   `/admin/markers/${encodeURIComponent(markerId)}`,
-  // GENERATE_MARKER: (markerId: string) =>
-  //   `/admin/markers/${encodeURIComponent(markerId)}/generate`,
-  // PRINT_MARKER: (markerId: string) =>
-  //   `/admin/markers/${encodeURIComponent(markerId)}/print`,
-  // MOUNT_MARKER: (markerId: string) =>
-  //   `/admin/markers/${encodeURIComponent(markerId)}/mount`,
-  // VALIDATE_MARKER: (markerId: string) =>
-  //   `/admin/markers/${encodeURIComponent(markerId)}/validate`,
-  // ACTIVATE_MARKER: (markerId: string) =>
-  //   `/admin/markers/${encodeURIComponent(markerId)}/activate`,
-  // REMAP_MARKER: (markerId: string) =>
-  //   `/admin/markers/${encodeURIComponent(markerId)}/remap`,
-  // RETIRE_MARKER: (markerId: string) =>
-  //   `/admin/markers/${encodeURIComponent(markerId)}/retire`,
+export const ASSET_TOPOLOGY_ENDPOINTS = {
+  DEFAULT_DATA_CENTER: '/api/v1/asset-topology/data-centers/default',
+  SITES_BY_DATA_CENTER: (dataCenterId: string) =>
+    `/api/v1/asset-topology/data-centers/${encodeURIComponent(dataCenterId)}/sites`,
+  SITE_BY_ID: (siteId: string) =>
+    `/api/v1/asset-topology/sites/${encodeURIComponent(siteId)}`,
+  ROOMS_BY_SITE: (siteId: string) =>
+    `/api/v1/asset-topology/sites/${encodeURIComponent(siteId)}/rooms`,
+  ROOM_BY_ID: (roomId: string) =>
+    `/api/v1/asset-topology/rooms/${encodeURIComponent(roomId)}`,
+  ROOM_MAP: (roomId: string) =>
+    `/api/v1/asset-topology/rooms/${encodeURIComponent(roomId)}/map`,
+  ROOM_RACKS: (roomId: string) =>
+    `/api/v1/asset-topology/rooms/${encodeURIComponent(roomId)}/racks`,
 } as const;
 
 export const MONITORING_ENDPOINTS = {

@@ -1,137 +1,263 @@
 import {
+  httpDeleteNoContent,
+  httpGetCursorListOptionalMeta,
   httpGetList,
-  httpGetSingle,
-  httpPatchSingle,
-  httpPostSingle,
+  httpPostBlob,
+  httpPostNoContent,
+  httpRequestSingle,
+  httpRequestSingleWithHeaders,
 } from '@/lib/http/http-methods';
-import { ASSET_ENDPOINTS } from '@/lib/react-query/api-endpoint';
+import {
+  ASSET_ENDPOINTS,
+  ASSET_TOPOLOGY_ENDPOINTS,
+} from '@/lib/react-query/api-endpoint';
 import buildQueryString from '@/lib/utils/buildQueryString';
 import type {
-  RackTopologyResult,
-  AssetSummary,
-  RackEntity,
-  NodeEntity,
-  PendingAssignmentNodeView,
-  CreateRackRequestDto,
-  UpdateRackRequestDto,
-  AssignNodeToRackRequestDto,
-  NodeContextResult,
-  UpdateNodeRequestDto,
-  CreateMarkerRequestDto,
-  MarkerEntity,
-  MarkerResolutionResult,
+  AssetApiAsset,
+  AssetApiCursorListResponse,
+  AssetApiLabelExportRequest,
+  AssetApiListResponse,
+  AssetApiListParams,
+  AssetApiNodeLifecycleOperation,
+  AssetApiNodeLifecycleOperations,
+  AssetApiPlacement,
+  AssetApiPlacementHistoryEntry,
+  AssetApiPlacementRequest,
+  AssetApiQrDeactivation,
+  AssetApiQrMapping,
+  AssetApiQrResolution,
+  AssetApiReference,
+  AssetApiRack,
+  AssetApiRackLayoutMutation,
+  AssetApiRackListParams,
+  AssetApiRackLocationHistory,
+  AssetApiRegisterRequest,
+  AssetApiSingleResponse,
+  AssetApiUpdateRackRequest,
+  AssetApiUpdateRequest,
+  AssetApiCreateRackRequest,
+  AssetApiMoveRackRequest,
+  LabelFormat,
 } from '@/types/assets';
 
-const ASSET_SERVICE_NAME = 'asset';
+const ASSET_REQUEST_OPTIONS = { service: 'asset' } as const;
 
 export const assetService = {
-  // --- Queries ---
-  getTopologyTree: (): Promise<RackTopologyResult[]> =>
-    httpGetList<RackTopologyResult>(ASSET_ENDPOINTS.TOPOLOGY_TREE, {
-      service: ASSET_SERVICE_NAME,
-    }).then(({ data }) => data),
+  listAssets: (
+    params: AssetApiListParams = {}
+  ): Promise<AssetApiCursorListResponse<AssetApiAsset>> =>
+    httpGetCursorListOptionalMeta<AssetApiAsset>(
+      `${ASSET_ENDPOINTS.ASSETS}${buildQueryString(params)}`,
+      ASSET_REQUEST_OPTIONS
+    ),
 
-  getRackTopology: (rackId: string): Promise<RackTopologyResult> =>
-    httpGetSingle<RackTopologyResult>(ASSET_ENDPOINTS.RACK_TOPOLOGY(rackId), {
-      service: ASSET_SERVICE_NAME,
-    }).then(({ data }) => data),
+  registerAsset: (
+    payload: AssetApiRegisterRequest
+  ): Promise<AssetApiSingleResponse<AssetApiAsset>> =>
+    httpRequestSingle<AssetApiAsset>(ASSET_ENDPOINTS.ASSETS, {
+      ...ASSET_REQUEST_OPTIONS,
+      method: 'POST',
+      json: payload,
+    }),
 
-  getNodeContext: (nodeId: string): Promise<NodeContextResult> =>
-    httpGetSingle<NodeContextResult>(ASSET_ENDPOINTS.NODE_CONTEXT(nodeId), {
-      service: ASSET_SERVICE_NAME,
-    }).then(({ data }) => data),
+  getAsset: (
+    assetId: string
+  ): Promise<AssetApiSingleResponse<AssetApiReference>> =>
+    httpRequestSingle<AssetApiReference>(ASSET_ENDPOINTS.ASSET_BY_ID(assetId), {
+      ...ASSET_REQUEST_OPTIONS,
+      method: 'GET',
+    }),
 
-  getAssetByCode: (code: string): Promise<AssetSummary> =>
-    httpGetSingle<AssetSummary>(ASSET_ENDPOINTS.ASSET_BY_CODE(code), {
-      service: ASSET_SERVICE_NAME,
-    }).then(({ data }) => data),
+  updateAsset: (
+    assetId: string,
+    payload: AssetApiUpdateRequest
+  ): Promise<AssetApiSingleResponse<AssetApiAsset>> =>
+    httpRequestSingle<AssetApiAsset>(ASSET_ENDPOINTS.ASSET_BY_ID(assetId), {
+      ...ASSET_REQUEST_OPTIONS,
+      method: 'PATCH',
+      json: payload,
+    }),
 
-  getPendingAssignmentNodes: (): Promise<PendingAssignmentNodeView[]> =>
-    httpGetList<PendingAssignmentNodeView>(
-      ASSET_ENDPOINTS.PENDING_ASSIGNMENT_NODES,
-      { service: ASSET_SERVICE_NAME }
-    ).then(({ data }) => data),
+  retireAsset: (assetId: string, idempotencyKey?: string): Promise<void> =>
+    httpPostNoContent(ASSET_ENDPOINTS.RETIRE_ASSET(assetId), {
+      ...ASSET_REQUEST_OPTIONS,
+      idempotencyKey,
+    }),
 
-  searchAssets: (params?: {
-    q?: string;
-    type?: string;
-  }): Promise<AssetSummary[]> => {
-    const queryString = params ? buildQueryString(params) : '';
-    return httpGetList<AssetSummary>(
-      `${ASSET_ENDPOINTS.SEARCH_ASSETS}${queryString}`,
-      { service: ASSET_SERVICE_NAME }
-    ).then(({ data }) => data);
-  },
+  listNodeLifecycleOperations: (
+    limit?: number
+  ): Promise<AssetApiSingleResponse<AssetApiNodeLifecycleOperations>> =>
+    httpRequestSingle<AssetApiNodeLifecycleOperations>(
+      `${ASSET_ENDPOINTS.NODE_LIFECYCLE_OPERATIONS}${buildQueryString({ limit })}`,
+      { ...ASSET_REQUEST_OPTIONS, method: 'GET' }
+    ),
 
-  // --- Admin Topology - Racks ---
-  createRack: (payload: CreateRackRequestDto): Promise<RackEntity> =>
-    httpPostSingle<RackEntity>(ASSET_ENDPOINTS.ADMIN_RACKS, payload, {
-      service: ASSET_SERVICE_NAME,
-    }).then(({ data }) => data),
+  retryNodeLifecycleOperation: (
+    operationId: string
+  ): Promise<AssetApiSingleResponse<AssetApiNodeLifecycleOperation>> =>
+    httpRequestSingle<AssetApiNodeLifecycleOperation>(
+      ASSET_ENDPOINTS.RETRY_NODE_LIFECYCLE_OPERATION(operationId),
+      { ...ASSET_REQUEST_OPTIONS, method: 'POST' }
+    ),
+
+  placeAsset: (
+    assetId: string,
+    payload: AssetApiPlacementRequest
+  ): Promise<AssetApiSingleResponse<AssetApiPlacement>> =>
+    httpRequestSingle<AssetApiPlacement>(
+      ASSET_ENDPOINTS.ASSET_PLACEMENT(assetId),
+      { ...ASSET_REQUEST_OPTIONS, method: 'POST', json: payload }
+    ),
+
+  moveAsset: (
+    assetId: string,
+    payload: AssetApiPlacementRequest
+  ): Promise<AssetApiSingleResponse<AssetApiPlacement>> =>
+    httpRequestSingle<AssetApiPlacement>(
+      ASSET_ENDPOINTS.ASSET_PLACEMENT(assetId),
+      { ...ASSET_REQUEST_OPTIONS, method: 'PATCH', json: payload }
+    ),
+
+  unmapAsset: (assetId: string, idempotencyKey?: string): Promise<void> =>
+    httpDeleteNoContent(ASSET_ENDPOINTS.ASSET_PLACEMENT(assetId), {
+      ...ASSET_REQUEST_OPTIONS,
+      idempotencyKey,
+    }),
+
+  getAssetPlacementHistory: (
+    assetId: string
+  ): Promise<AssetApiListResponse<AssetApiPlacementHistoryEntry>> =>
+    httpGetList<AssetApiPlacementHistoryEntry>(
+      ASSET_ENDPOINTS.ASSET_PLACEMENT_HISTORY(assetId),
+      ASSET_REQUEST_OPTIONS
+    ),
+
+  createRackInRoom: (
+    roomId: string,
+    etag: string,
+    payload: AssetApiCreateRackRequest
+  ) =>
+    httpRequestSingleWithHeaders<AssetApiRackLayoutMutation>(
+      ASSET_TOPOLOGY_ENDPOINTS.ROOM_RACKS(roomId),
+      {
+        ...ASSET_REQUEST_OPTIONS,
+        method: 'POST',
+        json: payload,
+        headers: { 'If-Match': etag },
+      }
+    ),
+
+  listRacks: (
+    params: AssetApiRackListParams = {}
+  ): Promise<AssetApiListResponse<AssetApiRack>> =>
+    httpGetList<AssetApiRack>(
+      `${ASSET_ENDPOINTS.RACKS}${buildQueryString(params)}`,
+      ASSET_REQUEST_OPTIONS
+    ),
+
+  getRack: (rackId: string): Promise<AssetApiSingleResponse<AssetApiRack>> =>
+    httpRequestSingle<AssetApiRack>(ASSET_ENDPOINTS.RACK_BY_ID(rackId), {
+      ...ASSET_REQUEST_OPTIONS,
+      method: 'GET',
+    }),
 
   updateRack: (
     rackId: string,
-    payload: UpdateRackRequestDto
-  ): Promise<RackEntity> =>
-    httpPatchSingle<RackEntity>(
-      ASSET_ENDPOINTS.ADMIN_RACK_BY_ID(rackId),
+    payload: AssetApiUpdateRackRequest
+  ): Promise<AssetApiSingleResponse<AssetApiRack>> =>
+    httpRequestSingle<AssetApiRack>(ASSET_ENDPOINTS.RACK_BY_ID(rackId), {
+      ...ASSET_REQUEST_OPTIONS,
+      method: 'PATCH',
+      json: payload,
+    }),
+
+  moveRack: (
+    rackId: string,
+    etag: string,
+    payload: AssetApiMoveRackRequest,
+    sourceEtag?: string
+  ) =>
+    httpRequestSingleWithHeaders<AssetApiRackLayoutMutation>(
+      ASSET_ENDPOINTS.RACK_LOCATION(rackId),
+      {
+        ...ASSET_REQUEST_OPTIONS,
+        method: 'PATCH',
+        json: payload,
+        headers: {
+          'If-Match': etag,
+          ...(sourceEtag ? { 'If-Match-Source': sourceEtag } : {}),
+        },
+      }
+    ),
+
+  unplaceRack: (rackId: string, etag?: string) =>
+    httpRequestSingleWithHeaders<AssetApiRackLayoutMutation>(
+      ASSET_ENDPOINTS.RACK_LOCATION(rackId),
+      {
+        ...ASSET_REQUEST_OPTIONS,
+        method: 'DELETE',
+        ...(etag ? { headers: { 'If-Match': etag } } : {}),
+      }
+    ),
+
+  getRackLocationHistory: (
+    rackId: string
+  ): Promise<AssetApiSingleResponse<AssetApiRackLocationHistory>> =>
+    httpRequestSingle<AssetApiRackLocationHistory>(
+      ASSET_ENDPOINTS.RACK_LOCATIONS(rackId),
+      { ...ASSET_REQUEST_OPTIONS, method: 'GET' }
+    ),
+
+  assignAssetQr: (
+    assetId: string
+  ): Promise<AssetApiSingleResponse<AssetApiQrMapping>> =>
+    httpRequestSingle<AssetApiQrMapping>(ASSET_ENDPOINTS.ASSET_QR(assetId), {
+      ...ASSET_REQUEST_OPTIONS,
+      method: 'POST',
+    }),
+
+  deactivateAssetQr: (
+    assetId: string
+  ): Promise<AssetApiSingleResponse<AssetApiQrDeactivation>> =>
+    httpRequestSingle<AssetApiQrDeactivation>(
+      ASSET_ENDPOINTS.ASSET_QR(assetId),
+      { ...ASSET_REQUEST_OPTIONS, method: 'DELETE' }
+    ),
+
+  assignRackQr: (
+    rackId: string
+  ): Promise<AssetApiSingleResponse<AssetApiQrMapping>> =>
+    httpRequestSingle<AssetApiQrMapping>(ASSET_ENDPOINTS.RACK_QR(rackId), {
+      ...ASSET_REQUEST_OPTIONS,
+      method: 'POST',
+    }),
+
+  deactivateRackQr: (
+    rackId: string
+  ): Promise<AssetApiSingleResponse<AssetApiQrDeactivation>> =>
+    httpRequestSingle<AssetApiQrDeactivation>(ASSET_ENDPOINTS.RACK_QR(rackId), {
+      ...ASSET_REQUEST_OPTIONS,
+      method: 'DELETE',
+    }),
+
+  resolveQr: (
+    value: string
+  ): Promise<AssetApiSingleResponse<AssetApiQrResolution>> =>
+    httpRequestSingle<AssetApiQrResolution>(
+      ASSET_ENDPOINTS.QR_BY_VALUE(value),
+      {
+        ...ASSET_REQUEST_OPTIONS,
+        method: 'GET',
+      }
+    ),
+
+  exportLabels: (
+    format: LabelFormat,
+    payload: AssetApiLabelExportRequest
+  ): Promise<Blob> =>
+    httpPostBlob(
+      ASSET_ENDPOINTS.LABELS(format),
       payload,
-      { service: ASSET_SERVICE_NAME }
-    ).then(({ data }) => data),
-
-  activateRack: (rackId: string): Promise<RackEntity> =>
-    httpPostSingle<RackEntity>(
-      ASSET_ENDPOINTS.ACTIVATE_RACK(rackId),
-      undefined,
-      { service: ASSET_SERVICE_NAME }
-    ).then(({ data }) => data),
-
-  retireRack: (rackId: string): Promise<RackEntity> =>
-    httpPostSingle<RackEntity>(ASSET_ENDPOINTS.RETIRE_RACK(rackId), undefined, {
-      service: ASSET_SERVICE_NAME,
-    }).then(({ data }) => data),
-
-  // --- Admin Topology - Nodes ---
-
-  updateNode: (
-    nodeId: string,
-    payload: UpdateNodeRequestDto
-  ): Promise<NodeEntity> =>
-    httpPatchSingle<NodeEntity>(
-      ASSET_ENDPOINTS.ADMIN_NODE_BY_ID(nodeId),
-      payload,
-      { service: ASSET_SERVICE_NAME }
-    ).then(({ data }) => data),
-
-  assignNode: (
-    nodeId: string,
-    payload: AssignNodeToRackRequestDto
-  ): Promise<NodeEntity> =>
-    httpPostSingle<NodeEntity>(ASSET_ENDPOINTS.ASSIGN_RACK(nodeId), payload, {
-      service: ASSET_SERVICE_NAME,
-    }).then(({ data }) => data),
-
-  activateNode: (nodeId: string): Promise<NodeEntity> =>
-    httpPostSingle<NodeEntity>(
-      ASSET_ENDPOINTS.ACTIVATE_NODE(nodeId),
-      undefined,
-      { service: ASSET_SERVICE_NAME }
-    ).then(({ data }) => data),
-
-  retireNode: (nodeId: string): Promise<NodeEntity> =>
-    httpPostSingle<NodeEntity>(ASSET_ENDPOINTS.RETIRE_NODE(nodeId), undefined, {
-      service: ASSET_SERVICE_NAME,
-    }).then(({ data }) => data),
-
-  // --- Admin Markers ---
-  resolveMarker: (markerCode: string): Promise<MarkerResolutionResult> =>
-    httpGetSingle<MarkerResolutionResult>(
-      ASSET_ENDPOINTS.RESOLVE_MARKER(markerCode),
-      { service: ASSET_SERVICE_NAME }
-    ).then(({ data }) => data),
-
-  createMarker: (payload: CreateMarkerRequestDto): Promise<MarkerEntity> =>
-    httpPostSingle<MarkerEntity>(ASSET_ENDPOINTS.ADMIN_MARKERS, payload, {
-      service: ASSET_SERVICE_NAME,
-    }).then(({ data }) => data),
+      ASSET_REQUEST_OPTIONS
+    ),
 };

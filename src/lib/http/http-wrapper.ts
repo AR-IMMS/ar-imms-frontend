@@ -21,6 +21,11 @@ export interface ExtendedHttpOptions extends Options {
 
 export type HttpResponse<T> = SingleResponse<T> | ListResponse<T>;
 
+export interface HttpResponseWithHeaders<T> {
+  response: HttpResponse<T> | null;
+  headers: Headers;
+}
+
 const SERVICE_URLS: Record<
   NonNullable<ExtendedHttpOptions['service']>,
   string
@@ -64,19 +69,54 @@ export async function httpResponse<T>(
   url: string,
   options: ExtendedHttpOptions = {}
 ): Promise<HttpResponse<T> | null> {
+  const { response } = await httpResponseWithHeaders<T>(url, options);
+  return response;
+}
+
+export async function httpResponseWithHeaders<T>(
+  url: string,
+  options: ExtendedHttpOptions = {}
+): Promise<HttpResponseWithHeaders<T>> {
+  const response = await requestRawResponse(url, options);
+
+  if (response.status === 204) {
+    return { response: null, headers: response.headers };
+  }
+
+  let json: unknown;
   try {
-    const response = await kyClient(url, prepareHttpOptions(options));
+    json = await response.json();
+  } catch {
+    throw createInvalidEnvelopeError(
+      response,
+      'The API returned an invalid JSON success response.'
+    );
+  }
 
-    if (response.status === 204) {
-      return null;
-    }
+  if (!isRecord(json) || !('data' in json)) {
+    throw createInvalidEnvelopeError(response);
+  }
 
-    const json = await response.json();
-    if (!isRecord(json) || !('data' in json)) {
-      throw createInvalidEnvelopeError(response);
-    }
+  return {
+    response: json as unknown as HttpResponse<T>,
+    headers: response.headers,
+  };
+}
 
-    return json as unknown as HttpResponse<T>;
+export async function httpBlob(
+  url: string,
+  options: ExtendedHttpOptions = {}
+): Promise<Blob> {
+  const response = await requestRawResponse(url, options);
+  return response.blob();
+}
+
+async function requestRawResponse(
+  url: string,
+  options: ExtendedHttpOptions
+): Promise<Response> {
+  try {
+    return await kyClient(url, prepareHttpOptions(options));
   } catch (error: unknown) {
     if (isApiError(error)) {
       throw error;
@@ -154,11 +194,14 @@ function prepareHttpOptions(options: ExtendedHttpOptions): ExtendedHttpOptions {
   };
 }
 
-function createInvalidEnvelopeError(response: Response): ApiError {
+function createInvalidEnvelopeError(
+  response: Response,
+  message = 'The API returned an invalid success response envelope.'
+): ApiError {
   return {
     status: response.status,
     code: 'INVALID_RESPONSE',
-    message: 'The API returned an invalid success response envelope.',
+    message,
   };
 }
 
