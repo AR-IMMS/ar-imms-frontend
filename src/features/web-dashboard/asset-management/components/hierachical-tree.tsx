@@ -6,7 +6,8 @@ export default function HierarchicalTreeSidebar() {
   return (
     <CommonHierarchicalTree
       maxLevel="rack"
-      searchPlaceholder="Search by code, name..."
+      searchPlaceholder="Search sites, rooms, racks..."
+      enableTopologyActions
     />
   );
 }

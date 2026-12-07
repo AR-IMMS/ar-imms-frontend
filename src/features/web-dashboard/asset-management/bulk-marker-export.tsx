@@ -1,307 +1,307 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import ModalLayout from '@/components/layout/modal-layout';
 import {
-  X,
-  Download,
-  FileImage,
-  FileText,
-  Sticker,
-  Loader2,
-} from 'lucide-react';
-import { useTopologyTreeQuery } from '@/hooks/asset/use-asset-queries';
-import { ArucoSVG } from '@/components/assets/aruco-svg';
-
-type Fmt = 'SVG' | 'PNG' | 'PDF';
-type Size = '5x5' | '10x10';
+  useAssignAssetQrMutation,
+  useAssignRackQrMutation,
+  useExportAssetLabelsMutation,
+} from '@/hooks/asset/use-asset-mutations';
+import {
+  useAssetListQuery,
+  useRackListQuery,
+} from '@/hooks/asset/use-asset-queries';
+import { isApiError } from '@/lib/utils/parseProblemResponse';
+import type { AssetQrTargetType, LabelFormat } from '@/types/assets';
+import { BulkLabelSelector } from './components/modal/bulk-label-selector';
+import {
+  BulkLabelSummary,
+  type SelectedExportItem,
+} from './components/modal/bulk-label-summary';
+import { useAssetStore } from './hooks/useAssetStore';
+import {
+  ASSET_PAGE_SIZE_MAX,
+  LABEL_EXPORT_MAX_TARGETS,
+  type BulkLabelFilterTab,
+} from './lib/constant';
+import {
+  buildLabelExportFilename,
+  buildQrTargetKey,
+  collectVisibleSelection,
+  toggleIdWithLimit,
+  triggerBlobDownload,
+} from './lib/utils/qr-label';
 
 export default function BulkMarkerExport({ onClose }: { onClose: () => void }) {
-  const { data: topology = [], isLoading } = useTopologyTreeQuery();
+  const racksQuery = useRackListQuery({}, true);
+  const assetsQuery = useAssetListQuery({ page_size: ASSET_PAGE_SIZE_MAX });
+  const qrMappings = useAssetStore((s) => s.qrMappings);
+  const setQrMapping = useAssetStore((s) => s.setQrMapping);
 
-  const all = useMemo(() => {
-    return topology.flatMap((t) => {
-      const r = t.rack;
-      return t.nodes.map((node) => {
-        const markerCode =
-          (node.metadata?.markerCode as string) || `M-${node.nodeCode}`;
-        return {
-          id: node.id,
-          name: node.displayName || node.nodeCode,
-          ip: node.managementIp || 'N/A',
-          rackName: r.displayName || r.rackCode,
-          siteCode: r.siteCode || 'Unassigned Location',
-          roomCode: r.roomCode || 'Unassigned Room',
-          marker: markerCode,
-        };
-      });
-    });
-  }, [topology]);
+  const assignRackQr = useAssignRackQrMutation();
+  const assignAssetQr = useAssignAssetQrMutation();
+  const exportLabels = useExportAssetLabelsMutation();
 
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [fmt, setFmt] = useState<Fmt>('PDF');
-  const [size, setSize] = useState<Size>('5x5');
-  const [progress, setProgress] = useState<number | null>(null);
+  const [filterTab, setFilterTab] = useState<BulkLabelFilterTab>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showRetired, setShowRetired] = useState(false);
+  const [selectedRackIds, setSelectedRackIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [selectedAssetIds, setSelectedAssetIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [format, setFormat] = useState<LabelFormat>('pdf');
+  const [assigningTargetKey, setAssigningTargetKey] = useState<string | null>(
+    null
+  );
+  const [isAssigningBatch, setIsAssigningBatch] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [lastExportedFormat, setLastExportedFormat] =
+    useState<LabelFormat | null>(null);
 
-  // Initialize selection once data is loaded during render (avoids useEffect cascading renders)
-  const [hasInitialized, setHasInitialized] = useState(false);
-  if (!hasInitialized && all.length > 0) {
-    setHasInitialized(true);
-    setSelected(new Set(all.slice(0, 8).map((n) => n.id)));
-  }
+  const allRacks = useMemo(
+    () => racksQuery.data?.data ?? [],
+    [racksQuery.data]
+  );
+  const allNodes = useMemo(
+    () => assetsQuery.data?.data ?? [],
+    [assetsQuery.data]
+  );
 
-  function toggle(id: string) {
-    setSelected((s) => {
-      const ns = new Set(s);
-      if (ns.has(id)) ns.delete(id);
-      else ns.add(id);
-      return ns;
-    });
-  }
+  const retiredCount = useMemo(
+    () => allNodes.filter((n) => n.lifecycle_state === 'RETIRED').length,
+    [allNodes]
+  );
 
-  function toggleAll() {
-    if (selected.size === all.length) {
-      setSelected(new Set());
-    } else {
-      setSelected(new Set(all.map((n) => n.id)));
+  const query = searchQuery.trim().toLowerCase();
+
+  const visibleRacks = useMemo(
+    () =>
+      allRacks.filter(
+        (r) =>
+          !query ||
+          r.name.toLowerCase().includes(query) ||
+          (r.location_label ?? '').toLowerCase().includes(query)
+      ),
+    [allRacks, query]
+  );
+
+  const visibleNodes = useMemo(
+    () =>
+      allNodes.filter(
+        (n) =>
+          (showRetired || n.lifecycle_state !== 'RETIRED') &&
+          (!query ||
+            n.name.toLowerCase().includes(query) ||
+            (n.manufacturer_serial_number ?? '').toLowerCase().includes(query))
+      ),
+    [allNodes, showRetired, query]
+  );
+
+  const selectedItems = useMemo<SelectedExportItem[]>(() => {
+    const rackItems: SelectedExportItem[] = allRacks
+      .filter((r) => selectedRackIds.has(r.id))
+      .map((r) => ({
+        type: 'rack',
+        id: r.id,
+        name: r.name,
+        hasSessionQr: Boolean(
+          qrMappings[buildQrTargetKey('rack', r.id)]?.active
+        ),
+      }));
+
+    const nodeItems: SelectedExportItem[] = allNodes
+      .filter((n) => selectedAssetIds.has(n.id))
+      .map((n) => ({
+        type: 'asset',
+        id: n.id,
+        name: n.name,
+        hasSessionQr: Boolean(
+          qrMappings[buildQrTargetKey('asset', n.id)]?.active
+        ),
+        isRetired: n.lifecycle_state === 'RETIRED',
+      }));
+
+    return [...rackItems, ...nodeItems];
+  }, [allRacks, allNodes, selectedRackIds, selectedAssetIds, qrMappings]);
+
+  const missingQrAssignable = useMemo(
+    () => selectedItems.filter((item) => !item.hasSessionQr && !item.isRetired),
+    [selectedItems]
+  );
+
+  const isBusy = exportLabels.isPending || isAssigningBatch;
+
+  const handleSelectVisible = () => {
+    setExportError(null);
+    const next = collectVisibleSelection(
+      selectedRackIds,
+      selectedAssetIds,
+      visibleRacks,
+      visibleNodes,
+      filterTab !== 'nodes',
+      filterTab !== 'racks',
+      LABEL_EXPORT_MAX_TARGETS
+    );
+    setSelectedRackIds(next.rackIds);
+    setSelectedAssetIds(next.assetIds);
+  };
+
+  const handleQuickAssignQr = async (
+    type: AssetQrTargetType,
+    id: string,
+    name: string
+  ) => {
+    const key = buildQrTargetKey(type, id);
+    setAssigningTargetKey(key);
+    try {
+      const res =
+        type === 'rack'
+          ? await assignRackQr.mutateAsync(id)
+          : await assignAssetQr.mutateAsync(id);
+      setQrMapping(res.data);
+      setExportError(null);
+      toast.success(`QR mapping assigned to "${name}".`);
+    } finally {
+      setAssigningTargetKey(null);
     }
-  }
+  };
 
-  function generate() {
-    setProgress(0);
-    const id = window.setInterval(() => {
-      setProgress((p) => {
-        if (p === null) return null;
-        if (p >= 100) {
-          window.clearInterval(id);
-          return 100;
-        }
-        return p + 7;
-      });
-    }, 120);
-  }
+  const handleAssignMissingBatch = async () => {
+    if (missingQrAssignable.length === 0 || isBusy) return;
+    setIsAssigningBatch(true);
+    setExportError(null);
+    let assigned = 0;
+    let failed = 0;
 
-  const preview = all.filter((n) => selected.has(n.id)).slice(0, 6);
+    for (const item of missingQrAssignable) {
+      try {
+        const res =
+          item.type === 'rack'
+            ? await assignRackQr.mutateAsync(item.id)
+            : await assignAssetQr.mutateAsync(item.id);
+        setQrMapping(res.data);
+        assigned += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+
+    setIsAssigningBatch(false);
+    if (failed === 0) toast.success(`Assigned QR to ${assigned} target(s).`);
+    else toast.warning(`Assigned ${assigned} QR; ${failed} failed.`);
+  };
+
+  const handleExport = () => {
+    if (isBusy) return;
+    setExportError(null);
+    exportLabels.mutate(
+      {
+        format,
+        payload: {
+          ...(selectedRackIds.size > 0
+            ? { rack_ids: Array.from(selectedRackIds) }
+            : {}),
+          ...(selectedAssetIds.size > 0
+            ? { asset_ids: Array.from(selectedAssetIds) }
+            : {}),
+        },
+      },
+      {
+        onSuccess: (blob) => {
+          triggerBlobDownload(blob, buildLabelExportFilename(format));
+          setLastExportedFormat(format);
+          toast.success(`Exported ${format.toUpperCase()} label document.`);
+        },
+        onError: (err) => {
+          setExportError(
+            isApiError(err)
+              ? err.message
+              : 'Could not export labels. Ensure all targets have an active QR.'
+          );
+        },
+      }
+    );
+  };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
-      <div
-        className="absolute inset-0 bg-background/70"
-        style={{ backdropFilter: 'blur(12px)' }}
-        onClick={onClose}
-      />
-      <div className="relative w-full max-w-6xl glass rounded-2xl border border-cyan/30 p-6 shadow-[0_0_40px_rgba(0,209,255,0.15)] max-h-[92vh] overflow-y-auto">
-        <div className="flex items-start justify-between mb-5">
-          <div>
-            <div className="label-mono text-[10px] text-cyan-ice font-semibold tracking-wider">
-              AR / ArUco GENERATION SYSTEM
-            </div>
-            <div className="title-display text-lg text-foreground mt-1">
-              Bulk Marker Export
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded hover:bg-white/5 transition"
-          >
-            <X className="size-4 text-muted-foreground hover:text-foreground" />
-          </button>
+    <ModalLayout
+      onClose={isBusy ? () => undefined : onClose}
+      eyebrow="LABEL GENERATION"
+      title="Bulk Label Export"
+      isPending={isBusy}
+      maxWidth="max-w-5xl"
+    >
+      <div className="p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7">
+          <BulkLabelSelector
+            racks={visibleRacks}
+            nodes={visibleNodes}
+            retiredCount={retiredCount}
+            isLoading={racksQuery.isLoading || assetsQuery.isLoading}
+            filterTab={filterTab}
+            searchQuery={searchQuery}
+            showRetired={showRetired}
+            selectedRackIds={selectedRackIds}
+            selectedAssetIds={selectedAssetIds}
+            qrMappings={qrMappings}
+            assigningTargetKey={assigningTargetKey}
+            onChangeFilterTab={setFilterTab}
+            onChangeSearch={setSearchQuery}
+            onToggleShowRetired={() => setShowRetired((prev) => !prev)}
+            onToggleRack={(id) => {
+              setExportError(null);
+              setSelectedRackIds((p) =>
+                toggleIdWithLimit(
+                  p,
+                  id,
+                  selectedAssetIds.size,
+                  LABEL_EXPORT_MAX_TARGETS
+                )
+              );
+            }}
+            onToggleNode={(id) => {
+              setExportError(null);
+              setSelectedAssetIds((p) =>
+                toggleIdWithLimit(
+                  p,
+                  id,
+                  selectedRackIds.size,
+                  LABEL_EXPORT_MAX_TARGETS
+                )
+              );
+            }}
+            onSelectVisible={handleSelectVisible}
+            onClearSelection={() => {
+              setExportError(null);
+              setSelectedRackIds(new Set());
+              setSelectedAssetIds(new Set());
+            }}
+            onQuickAssignQr={handleQuickAssignQr}
+          />
         </div>
-
-        {isLoading ? (
-          <div className="flex flex-col items-center justify-center py-20 gap-3">
-            <Loader2 className="size-8 text-cyan animate-spin" />
-            <div className="text-xs font-mono text-muted-foreground">
-              Loading topology nodes...
-            </div>
-          </div>
-        ) : (
-          <div className="grid grid-cols-12 gap-5 animate-fade-in">
-            <div className="col-span-12 lg:col-span-5 space-y-4">
-              <div className="panel p-4 flex flex-col h-96">
-                <div className="flex items-center justify-between mb-2 pb-2 border-b border-border/40">
-                  <div className="label-mono text-[10px] text-cyan-ice">
-                    Selection · {selected.size}/{all.length}
-                  </div>
-                  <button
-                    onClick={toggleAll}
-                    className="text-[9px] font-mono text-cyan-ice hover:text-cyan border-b border-cyan/30 hover:border-cyan transition"
-                  >
-                    {selected.size === all.length
-                      ? 'Deselect All'
-                      : 'Select All'}
-                  </button>
-                </div>
-                <div className="flex-1 overflow-y-auto divide-y divide-border/40 custom-scrollbar pr-1">
-                  {all.map((n) => (
-                    <label
-                      key={n.id}
-                      className="flex items-center gap-3 px-2 py-2 cursor-pointer hover:bg-cyan/5 rounded transition-colors"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selected.has(n.id)}
-                        onChange={() => toggle(n.id)}
-                        className="accent-cyan size-3.5"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="font-mono text-xs text-foreground truncate">
-                          {n.name}
-                        </div>
-                        <div className="font-mono text-[10px] text-muted-foreground truncate">
-                          {n.rackName} · {n.ip}
-                        </div>
-                      </div>
-                      <span className="label-mono text-[9px] text-cyan-ice bg-cyan/5 px-1.5 py-0.5 rounded border border-cyan/20">
-                        {n.marker}
-                      </span>
-                    </label>
-                  ))}
-                  {all.length === 0 && (
-                    <div className="text-center text-muted-foreground/45 font-mono text-xs py-10">
-                      No nodes found in topology tree.
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="panel p-4 space-y-4">
-                <div>
-                  <div className="label-mono text-[10px] text-muted-foreground mb-2">
-                    Export Format
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(
-                      [
-                        { k: 'SVG' as Fmt, label: 'SVG', icon: FileImage },
-                        { k: 'PNG' as Fmt, label: 'PNG', icon: FileImage },
-                        { k: 'PDF' as Fmt, label: 'PDF A4', icon: FileText },
-                      ] as const
-                    ).map(({ k, label, icon: Icon }) => (
-                      <button
-                        key={k}
-                        onClick={() => setFmt(k)}
-                        className={`p-2.5 rounded-md border text-center transition ${
-                          fmt === k
-                            ? 'border-cyan/50 bg-cyan/10 text-cyan'
-                            : 'border-border bg-surface-1 text-muted-foreground hover:border-cyan/30'
-                        }`}
-                      >
-                        <Icon className="size-4 mx-auto mb-1" />
-                        <div className="label-mono text-[9px]">{label}</div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <div className="label-mono text-[10px] text-muted-foreground mb-2">
-                    AR Overlay Size
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(
-                      [
-                        { k: '5x5' as Size, label: 'Laptop Sticker 5×5cm' },
-                        {
-                          k: '10x10' as Size,
-                          label: 'Server Rack Plate 10×10cm',
-                        },
-                      ] as const
-                    ).map(({ k, label }) => (
-                      <button
-                        key={k}
-                        onClick={() => setSize(k)}
-                        className={`p-2.5 rounded-md border text-left text-xs transition ${
-                          size === k
-                            ? 'border-cyan/50 bg-cyan/10 text-cyan'
-                            : 'border-border bg-surface-1 text-muted-foreground hover:border-cyan/30'
-                        }`}
-                      >
-                        <Sticker className="size-3.5 inline mr-1" />
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="col-span-12 lg:col-span-7">
-              <div className="panel p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="label-mono text-[10px] text-cyan-ice">
-                    A4 PRINT PREVIEW · {fmt} · {size}cm
-                  </div>
-                  <div className="font-mono text-[10px] text-muted-foreground">
-                    {selected.size} stickers
-                  </div>
-                </div>
-                <div
-                  className="rounded-lg p-4 bg-[#0e1422] border border-border overflow-hidden flex flex-col justify-center"
-                  style={{ aspectRatio: '1 / 1.414' }}
-                >
-                  <div className="grid grid-cols-2 gap-3 h-full overflow-y-auto custom-scrollbar p-1">
-                    {preview.map((n) => (
-                      <div
-                        key={n.id}
-                        className="bg-white rounded-md p-2 flex gap-2 items-stretch overflow-hidden border border-white"
-                        style={{ contentVisibility: 'auto' }}
-                      >
-                        <div className="w-16 shrink-0 grid place-items-center bg-zinc-50 rounded p-1">
-                          <ArucoSVG seed={n.id} />
-                        </div>
-                        <div className="flex-1 min-w-0 flex flex-col justify-between font-mono text-[8px] leading-tight text-black">
-                          <div>
-                            <div className="text-[9px] font-bold truncate text-zinc-900">
-                              {n.name}
-                            </div>
-                            <div className="truncate text-zinc-600">
-                              IP {n.ip}
-                            </div>
-                            <div className="truncate text-zinc-600">
-                              {n.rackName}
-                            </div>
-                            <div className="truncate text-zinc-500 font-semibold">
-                              {n.marker}
-                            </div>
-                          </div>
-                          <div className="text-[6px] uppercase tracking-wider text-black/50 border-t border-zinc-100 pt-1">
-                            AR-IMMS · Security Tracker
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                    {preview.length === 0 && (
-                      <div className="col-span-2 grid place-items-center text-white/50 font-mono text-xs">
-                        Select nodes to preview…
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <button
-                  onClick={generate}
-                  disabled={selected.size === 0}
-                  className="mt-4 w-full rounded-lg px-3 py-3 text-xs label-mono bg-gradient-to-r from-cyan to-electric text-primary-foreground hover:shadow-[0_0_20px_rgba(0,209,255,0.4)] transition inline-flex items-center justify-center gap-2 disabled:opacity-50 relative overflow-hidden"
-                >
-                  {progress !== null && (
-                    <div
-                      className="absolute inset-y-0 left-0 bg-white/20 transition-all"
-                      style={{ width: `${progress}%` }}
-                    />
-                  )}
-                  <Download className="size-3.5 relative" />
-                  <span className="relative font-bold">
-                    {progress === null
-                      ? 'Generate & Download Batch Asset Pack'
-                      : progress >= 100
-                        ? '✓ Asset Pack Ready'
-                        : `Rendering markers… ${progress}%`}
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <div className="lg:col-span-5">
+          <BulkLabelSummary
+            format={format}
+            selectedRacksCount={selectedRackIds.size}
+            selectedNodesCount={selectedAssetIds.size}
+            selectedItems={selectedItems}
+            missingQrAssignableCount={missingQrAssignable.length}
+            isAssigningBatch={isAssigningBatch}
+            isExporting={exportLabels.isPending}
+            exportError={exportError}
+            lastExportedFormat={lastExportedFormat}
+            onChangeFormat={(fmt) => {
+              setFormat(fmt);
+              setExportError(null);
+            }}
+            onAssignMissingBatch={handleAssignMissingBatch}
+            onExport={handleExport}
+          />
+        </div>
       </div>
-    </div>
+    </ModalLayout>
   );
 }

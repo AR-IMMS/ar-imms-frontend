@@ -2,6 +2,14 @@ import { useMutation } from '@tanstack/react-query';
 import { assetService } from '@/services/asset/asset-service';
 import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';
+import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
+import {
+  extractLayoutRevisionsMap,
+  extractRoomEtag,
+  invalidateRoomLayoutQueries,
+  isLayoutConflictError,
+  isNodeLifecyclePendingError,
+} from '@/features/web-dashboard/asset-management/lib/utils/etag';
 import type { ApiError } from '@/types/api';
 import type {
   AssetApiCreateRackRequest,
@@ -68,6 +76,16 @@ export function useRetireAssetMutation() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.asset.assets.detail(assetId),
       });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
+      });
+    },
+    onError: (error) => {
+      if (isNodeLifecyclePendingError(error)) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
+        });
+      }
     },
   });
 }
@@ -107,7 +125,19 @@ export function useUnmapAssetMutation() {
       assetId: string;
       idempotencyKey?: string;
     }) => assetService.unmapAsset(assetId, idempotencyKey),
-    onSuccess: (_, { assetId }) => invalidateAssetPlacement(assetId),
+    onSuccess: (_, { assetId }) => {
+      invalidateAssetPlacement(assetId);
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
+      });
+    },
+    onError: (error) => {
+      if (isNodeLifecyclePendingError(error)) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
+        });
+      }
+    },
   });
 }
 
@@ -133,11 +163,28 @@ export function useCreateRackInRoomMutation() {
       etag: string;
       payload: AssetApiCreateRackRequest;
     }) => assetService.createRackInRoom(roomId, etag, payload),
-    onSuccess: (_, { roomId }) => {
+    onSuccess: (result, { roomId }) => {
+      const revisionsMap = extractLayoutRevisionsMap(
+        result.data.layout_revisions
+      );
+      if (Object.keys(revisionsMap).length > 0) {
+        useAssetStore.getState().setRoomEtags(revisionsMap);
+      } else {
+        const fallbackEtag = extractRoomEtag(result.headers);
+        if (fallbackEtag) {
+          useAssetStore.getState().setRoomEtag(roomId, fallbackEtag);
+        }
+      }
+
       queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
       queryClient.invalidateQueries({
         queryKey: queryKeys.assetTopology.roomMap(roomId),
       });
+    },
+    onError: (error, { roomId }) => {
+      if (isLayoutConflictError(error)) {
+        void invalidateRoomLayoutQueries([roomId]);
+      }
     },
   });
 }
@@ -156,6 +203,9 @@ export function useUpdateRackApiMutation() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.asset.racks.detail(rackId),
       });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.assetTopology.all,
+      });
     },
   });
 }
@@ -171,26 +221,57 @@ export function useMoveRackMutation() {
       rackId: string;
       etag: string;
       sourceEtag?: string;
+      sourceRoomId?: string;
       payload: AssetApiMoveRackRequest;
     }) => assetService.moveRack(rackId, etag, payload, sourceEtag),
-    onSuccess: () => {
+    onSuccess: (result) => {
+      const revisionsMap = extractLayoutRevisionsMap(
+        result.data.layout_revisions
+      );
+      if (Object.keys(revisionsMap).length > 0) {
+        useAssetStore.getState().setRoomEtags(revisionsMap);
+      }
+
       queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
       queryClient.invalidateQueries({
         queryKey: queryKeys.assetTopology.all,
       });
+    },
+    onError: (error, { payload, sourceRoomId }) => {
+      if (isLayoutConflictError(error)) {
+        void invalidateRoomLayoutQueries([payload.room_id, sourceRoomId]);
+      }
     },
   });
 }
 
 export function useUnplaceRackMutation() {
   return useMutation({
-    mutationFn: ({ rackId, etag }: { rackId: string; etag?: string }) =>
-      assetService.unplaceRack(rackId, etag),
-    onSuccess: () => {
+    mutationFn: ({
+      rackId,
+      etag,
+    }: {
+      rackId: string;
+      etag?: string;
+      roomId?: string;
+    }) => assetService.unplaceRack(rackId, etag),
+    onSuccess: (result) => {
+      const revisionsMap = extractLayoutRevisionsMap(
+        result.data.layout_revisions
+      );
+      if (Object.keys(revisionsMap).length > 0) {
+        useAssetStore.getState().setRoomEtags(revisionsMap);
+      }
+
       queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
       queryClient.invalidateQueries({
         queryKey: queryKeys.assetTopology.all,
       });
+    },
+    onError: (error, { roomId }) => {
+      if (isLayoutConflictError(error) && roomId) {
+        void invalidateRoomLayoutQueries([roomId]);
+      }
     },
   });
 }

@@ -1,11 +1,17 @@
-import type { CursorPagination, ListResponse, SingleResponse } from './api';
+import type {
+  ApiContractMeta,
+  CursorPagination,
+  ListResponse,
+  SingleResponse,
+} from './api';
 
 export type AssetApiType = 'NODE';
 export type AssetApiLifecycleState = 'ACTIVE' | 'MAINTENANCE' | 'RETIRED';
 export type AssetQrTargetType = 'asset' | 'rack';
 export type LabelFormat = 'pdf' | 'svg';
 export type RackRotation = 0 | 90 | 180 | 270;
-export type NodeLifecycleAction = 'RETIRE' | 'UNMAP';
+export type NodeLifecycleAction =
+  'RETIRE' | 'UNMAP' | 'ENTER_MAINTENANCE' | 'EXIT_MAINTENANCE';
 export type NodeLifecycleOperationStage =
   | 'GATE_CLOSE_PENDING'
   | 'CORE_CHANGE_PENDING'
@@ -13,11 +19,18 @@ export type NodeLifecycleOperationStage =
   | 'ABORT_PENDING_GATE_RESTORE'
   | 'COMPLETE';
 
-export type AssetApiSingleResponse<T> = SingleResponse<T>;
-export type AssetApiListResponse<T> = ListResponse<T>;
-export interface AssetApiCursorListResponse<T> extends ListResponse<T> {
+export type AssetApiSingleResponse<T> = Omit<SingleResponse<T>, 'meta'> & {
+  meta?: ApiContractMeta;
+};
+export type AssetApiSingleResponseWithHeaders<T> = AssetApiSingleResponse<T> & {
+  headers: Headers;
+};
+export type AssetApiListResponse<T> = Omit<ListResponse<T>, 'meta'> & {
+  meta?: ApiContractMeta;
+};
+export type AssetApiCursorListResponse<T> = AssetApiListResponse<T> & {
   pagination: CursorPagination;
-}
+};
 
 export interface AssetApiAsset {
   id: string;
@@ -61,6 +74,7 @@ export interface AssetApiListParams {
   asset_type?: AssetApiType;
   lifecycle_state?: AssetApiLifecycleState;
   rack_id?: string;
+  is_placed?: boolean;
   search?: string;
 }
 

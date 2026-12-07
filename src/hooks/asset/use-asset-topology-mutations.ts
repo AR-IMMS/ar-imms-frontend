@@ -2,6 +2,12 @@ import { useMutation } from '@tanstack/react-query';
 import { assetTopologyService } from '@/services/asset-topology/asset-topology-service';
 import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';
+import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
+import {
+  extractRoomEtag,
+  invalidateRoomLayoutQueries,
+  isLayoutConflictError,
+} from '@/features/web-dashboard/asset-management/lib/utils/etag';
 import type {
   CreateRoomRequest,
   CreateSiteRequest,
@@ -72,7 +78,15 @@ export function useUpdateRoomMutation() {
       payload: UpdateRoomRequest;
       etag?: string;
     }) => assetTopologyService.updateRoom(roomId, payload, etag),
-    onSuccess: (_, { roomId }) => {
+    onSuccess: (result, { roomId }) => {
+      const nextEtag = extractRoomEtag(
+        result.headers,
+        result.data.layout_revision
+      );
+      if (nextEtag) {
+        useAssetStore.getState().setRoomEtag(roomId, nextEtag);
+      }
+
       queryClient.invalidateQueries({
         queryKey: queryKeys.assetTopology.room(roomId),
       });
@@ -83,15 +97,22 @@ export function useUpdateRoomMutation() {
         queryKey: queryKeys.assetTopology.all,
       });
     },
+    onError: (error, { roomId }) => {
+      if (isLayoutConflictError(error)) {
+        void invalidateRoomLayoutQueries([roomId]);
+      }
+    },
   });
 }
 
 export function useRetireRoomMutation() {
   return useMutation({
     mutationFn: (roomId: string) => assetTopologyService.retireRoom(roomId),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
+    onSuccess: (_, roomId) => {
+      useAssetStore.getState().clearRoomEtag(roomId);
+      return queryClient.invalidateQueries({
         queryKey: queryKeys.assetTopology.all,
-      }),
+      });
+    },
   });
 }

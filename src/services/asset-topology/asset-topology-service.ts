@@ -7,16 +7,17 @@ import {
 import { ASSET_TOPOLOGY_ENDPOINTS } from '@/lib/react-query/api-endpoint';
 import buildQueryString from '@/lib/utils/buildQueryString';
 import type {
+  AssetTopologySingleResponseWithHeaders,
   CreateRoomRequest,
   CreateSiteRequest,
   DataCenter,
   DataCenterResponse,
+  Room,
   RoomListResponse,
   RoomMap,
-  Room,
   RoomResponse,
-  SiteListResponse,
   Site,
+  SiteListResponse,
   SiteResponse,
   UpdateRoomRequest,
   UpdateSiteRequest,
@@ -85,7 +86,9 @@ export const assetTopologyService = {
       json: payload,
     }),
 
-  getRoom: (roomId: string) =>
+  getRoom: (
+    roomId: string
+  ): Promise<AssetTopologySingleResponseWithHeaders<Room>> =>
     httpRequestSingleWithHeaders<Room>(
       ASSET_TOPOLOGY_ENDPOINTS.ROOM_BY_ID(roomId),
       {
@@ -94,7 +97,11 @@ export const assetTopologyService = {
       }
     ),
 
-  updateRoom: (roomId: string, payload: UpdateRoomRequest, etag?: string) =>
+  updateRoom: (
+    roomId: string,
+    payload: UpdateRoomRequest,
+    etag?: string
+  ): Promise<AssetTopologySingleResponseWithHeaders<Room>> =>
     httpRequestSingleWithHeaders<Room>(
       ASSET_TOPOLOGY_ENDPOINTS.ROOM_BY_ID(roomId),
       {
@@ -110,7 +117,9 @@ export const assetTopologyService = {
       ...ASSET_TOPOLOGY_REQUEST_OPTIONS,
     }),
 
-  getRoomMap: (roomId: string) =>
+  getRoomMap: (
+    roomId: string
+  ): Promise<AssetTopologySingleResponseWithHeaders<RoomMap>> =>
     httpRequestSingleWithHeaders<RoomMap>(
       ASSET_TOPOLOGY_ENDPOINTS.ROOM_MAP(roomId),
       {

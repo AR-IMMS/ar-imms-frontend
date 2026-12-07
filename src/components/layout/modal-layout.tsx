@@ -44,6 +44,7 @@ export default function ModalLayout({
           </div>
           <button
             type="button"
+            aria-label="Close modal"
             onClick={onClose}
             disabled={isPending}
             className="rounded-lg p-1 text-muted-foreground hover:bg-white/5 hover:text-foreground transition disabled:opacity-30 disabled:hover:bg-transparent"

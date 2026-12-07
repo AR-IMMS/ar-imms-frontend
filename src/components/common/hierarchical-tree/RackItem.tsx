@@ -1,30 +1,34 @@
 'use client';
 
+import { useMemo } from 'react';
 import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
-import { useRackTopologyQuery } from '@/hooks/asset/use-asset-queries';
-import { ChevronDown, ChevronRight, Server, Loader2 } from 'lucide-react';
-import { RackGroup } from './types';
-import { NodeItem } from './NodeItem';
+import { useAssetListQuery } from '@/hooks/asset/use-asset-queries';
+import { ChevronDown, ChevronRight, Server } from 'lucide-react';
 import { useRouter, usePathname } from 'next/navigation';
+import { NodeItem } from './NodeItem';
+import { NodeLeaf, RackGroup } from './types';
 
 interface RackItemProps {
   rack: RackGroup;
-  siteCode: string;
-  roomCode: string;
+  siteId: string;
+  roomId: string;
   maxLevel: 'rack' | 'node';
-  rackKey: string;
-  rackOpen: boolean;
-  toggleRack: (rackKey: string) => void;
+  openNodes: Record<string, boolean>;
+  onToggle: (_key: string, _currentlyOpen: boolean) => void;
 }
+
+const ACTIVE_ROW =
+  'bg-cyan/10 text-cyan border border-cyan/30 font-semibold light:bg-primary/30 hover:light:bg-primary/40';
+const IDLE_ROW =
+  'text-foreground/70 hover:bg-white/3 hover:light:bg-primary/15 hover:text-foreground border border-transparent';
 
 export function RackItem({
   rack,
-  siteCode,
-  roomCode,
+  siteId,
+  roomId,
   maxLevel,
-  rackKey,
-  rackOpen,
-  toggleRack,
+  openNodes,
+  onToggle,
 }: RackItemProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -32,74 +36,78 @@ export function RackItem({
   const selectedRackId = useAssetStore((s) => s.selectedRackId);
   const selectedNodeCode = useAssetStore((s) => s.selectedNodeCode);
 
-  const setSelectedSiteCode = useAssetStore((s) => s.setSelectedSiteCode);
-  const setSelectedRoomCode = useAssetStore((s) => s.setSelectedRoomCode);
+  const setSelectedRoomId = useAssetStore((s) => s.setSelectedRoomId);
   const setSelectedRackId = useAssetStore((s) => s.setSelectedRackId);
   const setSelectedNodeCode = useAssetStore((s) => s.setSelectedNodeCode);
+  const setSelectedAssetId = useAssetStore((s) => s.setSelectedAssetId);
+  const resetSelection = useAssetStore((s) => s.resetSelection);
   const setIsUnmappedDrawerOpen = useAssetStore(
     (s) => s.setIsUnmappedDrawerOpen
   );
   const setActivePanelType = useAssetStore((s) => s.setActivePanelType);
 
   const isActive = selectedRackId === rack.id && !selectedNodeCode;
+  const isExpandable = maxLevel === 'node';
+  const rackOpen =
+    isExpandable && (openNodes[rack.id] ?? selectedRackId === rack.id);
 
-  const { isLoading: isRackLoading } = useRackTopologyQuery(
-    rack.id,
-    isActive && selectedNodeCode === null,
-    {
-      select: (data) => data?.rack ?? null,
-    }
+  const nodesQuery = useAssetListQuery(
+    { rack_id: rack.id, page_size: 100 },
+    isExpandable && rackOpen
+  );
+  const nodes = useMemo<NodeLeaf[]>(
+    () =>
+      (nodesQuery.data?.data ?? []).map((asset) => ({
+        id: asset.id,
+        displayName: asset.name,
+      })),
+    [nodesQuery.data]
   );
 
   const handleRackClick = () => {
     if (isActive) {
-      setSelectedRackId(null);
-      setSelectedNodeCode(null);
-      setActivePanelType(null);
+      resetSelection();
       if (pathname.startsWith('/monitoring')) {
         router.push(`/monitoring`);
       }
       return;
     }
-    setSelectedSiteCode(siteCode || '');
-    setSelectedRoomCode(roomCode || '');
+
+    setSelectedRoomId(roomId, siteId);
     setSelectedRackId(rack.id);
     if (pathname.startsWith('/assets')) {
       setIsUnmappedDrawerOpen(false);
       setActivePanelType('rack');
     } else if (pathname.startsWith('/monitoring')) {
       setSelectedNodeCode(null);
+      setSelectedAssetId(null);
       router.push(`/monitoring/${rack.id}`);
     }
   };
 
-  if (maxLevel === 'rack') {
-    // Leaf Node style (Asset Management)
+  if (!isExpandable) {
     return (
       <button
+        type="button"
         onClick={handleRackClick}
-        className={`w-full flex items-center gap-2 px-2 py-1.5 rounded text-left min-w-0 transition-colors ${
-          isActive
-            ? 'bg-cyan/10 text-cyan border border-cyan/30 font-semibold light:bg-primary/30 hover:light:bg-primary/40 shadow-[0_0_8px_rgba(0,209,255,0.15)]'
-            : 'text-foreground/70 hover:bg-white/3 hover:light:bg-primary/15 hover:text-foreground border border-transparent'
+        className={`w-full flex items-center gap-2 px-2 py-1.5 rounded text-left min-w-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-cyan ${
+          isActive ? ACTIVE_ROW : IDLE_ROW
         }`}
       >
-        {isActive && isRackLoading ? (
-          <Loader2 className="size-3.5 text-cyan animate-spin shrink-0" />
-        ) : (
-          <Server className="size-3.5 text-emerald-400 shrink-0" />
-        )}
+        <Server className="size-3.5 text-emerald-400 shrink-0" />
         <span className="truncate text-[11px] flex-1">{rack.displayName}</span>
       </button>
     );
   }
 
-  // Expandable parent folder (Monitoring)
   return (
     <div className="w-full">
-      <div className="flex items-center w-full min-w-0 group/rack">
+      <div className="flex items-center w-full min-w-0">
         <button
-          onClick={() => toggleRack(rackKey)}
+          type="button"
+          onClick={() => onToggle(rack.id, rackOpen)}
+          aria-expanded={rackOpen}
+          aria-label={`${rackOpen ? 'Collapse' : 'Expand'} ${rack.displayName}`}
           className="p-1 text-muted-foreground hover:text-cyan-ice shrink-0"
         >
           {rackOpen ? (
@@ -110,18 +118,13 @@ export function RackItem({
         </button>
 
         <button
+          type="button"
           onClick={handleRackClick}
-          className={`flex-1 text-left px-2 py-1 flex items-center gap-1.5 min-w-0 rounded transition-colors ${
-            isActive
-              ? 'bg-cyan/10 text-cyan border border-cyan/30 font-semibold light:bg-primary/30 hover:light:bg-primary/40 shadow-[0_0_8px_rgba(0,209,255,0.15)]'
-              : 'text-slate-400 hover:bg-white/3 hover:light:bg-primary/15 hover:text-foreground border border-transparent'
+          className={`flex-1 text-left px-2 py-1 flex items-center gap-1.5 min-w-0 rounded transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-cyan ${
+            isActive ? ACTIVE_ROW : IDLE_ROW
           }`}
         >
-          {isActive && isRackLoading ? (
-            <Loader2 className="size-3.5 text-cyan animate-spin shrink-0" />
-          ) : (
-            <Server className="size-3.5 text-emerald-400 shrink-0" />
-          )}
+          <Server className="size-3.5 text-emerald-400 shrink-0" />
           <span className="truncate text-[11px] flex-1">
             {rack.displayName}
           </span>
@@ -130,14 +133,16 @@ export function RackItem({
 
       {rackOpen && (
         <div className="ml-4 border-l border-border/40 pl-2 space-y-0.5 mt-0.5">
-          {rack.nodes.map((node) => (
-            <NodeItem
-              key={node.id}
-              node={node}
-              siteCode={siteCode}
-              roomCode={roomCode}
-              rackId={rack.id}
-            />
+          {nodesQuery.isLoading && (
+            <div className="h-6 rounded bg-white/5 light:bg-black/5 animate-pulse" />
+          )}
+          {!nodesQuery.isLoading && nodes.length === 0 && (
+            <p className="px-2 py-1 text-[10px] text-muted-foreground/60">
+              No nodes placed
+            </p>
+          )}
+          {nodes.map((node) => (
+            <NodeItem key={node.id} node={node} rackId={rack.id} />
           ))}
         </div>
       )}

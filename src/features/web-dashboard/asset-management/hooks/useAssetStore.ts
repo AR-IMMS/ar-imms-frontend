@@ -1,138 +1,44 @@
 import { create } from 'zustand';
-import { RackTopologyResult } from '@/types/assets';
+import { buildQrTargetKey } from '../lib/utils/qr-label';
+import type { AssetStoreState } from './asset-store.types';
 
-interface AssetStoreState {
-  // Active Filters
-  selectedSiteCode: string | null;
-  selectedRoomCode: string | null;
-
-  // Selected Assets
-  selectedRackId: string | null;
-  selectedNodeCode: string | null;
-
-  // Active panel type (mutual exclusion details panels)
-  activePanelType: 'site' | 'rack' | 'node' | null;
-
-  // Drawer state
-  isUnmappedDrawerOpen: boolean;
-
-  // Cached/Stored Telemetry & Topology Data
-  topologyData: RackTopologyResult[];
-
-  // Loading & Error States
-  loadingStates: {
-    topology: boolean;
-    telemetry: boolean;
-  };
-  errorStates: {
-    topology: boolean;
-    telemetry: boolean;
-  };
-
-  // Mutation Modal States
-  createEditRackModal: { isOpen: boolean; rackId?: string | null } | null;
-  lifecycleModalState: {
-    entityType: 'rack' | 'node';
-    entityId: string;
-    action: 'activate' | 'retire';
-    displayName: string;
-  } | null;
-  assignNodeModalState: {
-    nodeId: string;
-    rackId: string;
-  } | null;
-  confirmMoveModalState: {
-    assetType: 'rack' | 'node';
-    assetId: string | null;
-    targetCoords: {
-      siteCode: string | null;
-      roomCode: string | null;
-      rowCode: string | null;
-      positionCode: string | null;
-      rackId?: string | null;
-      rackName?: string | null;
-    };
-    onConfirm: () => void;
-  } | null;
-
-  // Drag and Drop States
-  draggedAsset: {
-    type: 'rack' | 'node';
-    id: string;
-    origin: 'drawer' | 'canvas';
-  } | null;
-  dragOverGridCell: { row: number; col: number } | null;
-  dragOverRackId: string | null;
-
-  // Filter Actions
-  setSelectedSiteCode: (siteCode: string | null) => void;
-  setSelectedRoomCode: (roomCode: string | null) => void;
-
-  // Asset Selection Actions
-  setSelectedRackId: (rackId: string | null) => void;
-  setSelectedNodeCode: (nodeCode: string | null) => void;
-
-  // Panel inspection actions
-  setActivePanelType: (type: 'site' | 'rack' | 'node' | null) => void;
-
-  // Drawer Actions
-  setIsUnmappedDrawerOpen: (isOpen: boolean) => void;
-
-  // Data & State Sync Actions
-  setTopologyData: (data: RackTopologyResult[]) => void;
-  resetFilters: () => void;
-
-  // Modal Actions
-  setCreateEditRackModal: (
-    state: { isOpen: boolean; rackId?: string | null } | null
-  ) => void;
-  setLifecycleModalState: (
-    state: {
-      entityType: 'rack' | 'node';
-      entityId: string;
-      action: 'activate' | 'retire';
-      displayName: string;
-    } | null
-  ) => void;
-  setAssignNodeModalState: (
-    state: { nodeId: string; rackId: string } | null
-  ) => void;
-  setConfirmMoveModalState: (
-    state: {
-      assetType: 'rack' | 'node';
-      assetId: string | null;
-      targetCoords: {
-        siteCode: string | null;
-        roomCode: string | null;
-        rowCode: string | null;
-        positionCode: string | null;
-        rackId?: string | null;
-        rackName?: string | null;
-      };
-      onConfirm: () => void;
-    } | null
-  ) => void;
-
-  // Drag and Drop Actions
-  setDraggedAsset: (
-    asset: {
-      type: 'rack' | 'node';
-      id: string;
-      origin: 'drawer' | 'canvas';
-    } | null
-  ) => void;
-  setDragOverGridCell: (cell: { row: number; col: number } | null) => void;
-  setDragOverRackId: (rackId: string | null) => void;
-}
+export type {
+  AssetModalState,
+  AssetPanelType,
+  AssetStoreState,
+  AssignNodeModalState,
+  ConfirmMoveModalState,
+  ConfirmMoveTargetCoords,
+  CreateEditRackModalState,
+  DraggedAssetState,
+  LifecycleModalState,
+  RelocateRackModalState,
+  RetireRoomModalState,
+  RoomModalState,
+  SiteModalState,
+} from './asset-store.types';
 
 export const useAssetStore = create<AssetStoreState>()((set) => ({
-  // Initial State
+  // Canonical Selection State
+  selectedSiteId: null,
+  selectedRoomId: null,
+  selectedRackId: null,
+  selectedAssetId: null,
+
+  // Deprecated Selection State
   selectedSiteCode: null,
   selectedRoomCode: null,
-  selectedRackId: null,
   selectedNodeCode: null,
+
   activePanelType: null,
   isUnmappedDrawerOpen: true,
+
+  // ETag & Walkway Editor State
+  roomEtags: {},
+  isWalkwayEditMode: false,
+  draftWalkwayCells: null,
+
+  // Deprecated Topology State
   topologyData: [],
   loadingStates: {
     topology: false,
@@ -144,17 +50,65 @@ export const useAssetStore = create<AssetStoreState>()((set) => ({
   },
 
   // Modal initial states
+  siteModalState: null,
+  roomModalState: null,
+  retireRoomModalState: null,
   createEditRackModal: null,
+  relocateRackModalState: null,
+  assetModalState: null,
   lifecycleModalState: null,
   assignNodeModalState: null,
   confirmMoveModalState: null,
+  pendingLifecycleOpsOpen: false,
+  qrLookupModalOpen: false,
+  qrMappings: {},
 
   // DND initial states
   draggedAsset: null,
   dragOverGridCell: null,
   dragOverRackId: null,
 
-  // Setters
+  // Canonical v1 Selection Actions
+  setSelectedSiteId: (siteId) =>
+    set({
+      selectedSiteId: siteId,
+      selectedRoomId: null,
+      selectedRackId: null,
+      selectedAssetId: null,
+      isWalkwayEditMode: false,
+      draftWalkwayCells: null,
+      activePanelType: siteId ? 'site' : null,
+    }),
+
+  setSelectedRoomId: (roomId, siteId) =>
+    set((state) => ({
+      selectedSiteId: siteId !== undefined ? siteId : state.selectedSiteId,
+      selectedRoomId: roomId,
+      selectedRackId: null,
+      selectedAssetId: null,
+      isWalkwayEditMode: false,
+      draftWalkwayCells: null,
+      activePanelType: roomId ? 'room' : null,
+    })),
+
+  setSelectedRackId: (rackId) => set({ selectedRackId: rackId }),
+  setSelectedAssetId: (assetId) => set({ selectedAssetId: assetId }),
+
+  resetSelection: () =>
+    set({
+      selectedSiteId: null,
+      selectedRoomId: null,
+      selectedRackId: null,
+      selectedAssetId: null,
+      selectedSiteCode: null,
+      selectedRoomCode: null,
+      selectedNodeCode: null,
+      activePanelType: null,
+      isWalkwayEditMode: false,
+      draftWalkwayCells: null,
+    }),
+
+  // Deprecated Selection Setters
   setSelectedSiteCode: (siteCode) =>
     set({
       selectedSiteCode: siteCode,
@@ -172,12 +126,61 @@ export const useAssetStore = create<AssetStoreState>()((set) => ({
       activePanelType: null,
     }),
 
-  setSelectedRackId: (rackId) => set({ selectedRackId: rackId }),
   setSelectedNodeCode: (nodeCode) => set({ selectedNodeCode: nodeCode }),
 
   setActivePanelType: (type) => set({ activePanelType: type }),
 
   setIsUnmappedDrawerOpen: (isOpen) => set({ isUnmappedDrawerOpen: isOpen }),
+
+  // ETag & Walkway Editor Actions
+  setRoomEtag: (roomId, etag) =>
+    set((state) => {
+      const normalizedId = roomId.trim();
+      if (!normalizedId || state.roomEtags[normalizedId] === etag) {
+        return {};
+      }
+      return {
+        roomEtags: {
+          ...state.roomEtags,
+          [normalizedId]: etag,
+        },
+      };
+    }),
+
+  setRoomEtags: (entries) =>
+    set((state) => {
+      let hasChanges = false;
+      const next = { ...state.roomEtags };
+
+      for (const [roomId, etag] of Object.entries(entries)) {
+        const normalizedId = roomId.trim();
+        if (normalizedId && etag && next[normalizedId] !== etag) {
+          next[normalizedId] = etag;
+          hasChanges = true;
+        }
+      }
+
+      return hasChanges ? { roomEtags: next } : {};
+    }),
+
+  clearRoomEtag: (roomId) =>
+    set((state) => {
+      const normalizedId = roomId.trim();
+      if (!normalizedId || !(normalizedId in state.roomEtags)) {
+        return {};
+      }
+      const next = { ...state.roomEtags };
+      delete next[normalizedId];
+      return { roomEtags: next };
+    }),
+
+  setIsWalkwayEditMode: (active) =>
+    set((state) => ({
+      isWalkwayEditMode: active,
+      draftWalkwayCells: active ? state.draftWalkwayCells : null,
+    })),
+
+  setDraftWalkwayCells: (cells) => set({ draftWalkwayCells: cells }),
 
   setTopologyData: (data) =>
     set((state) => {
@@ -192,18 +195,48 @@ export const useAssetStore = create<AssetStoreState>()((set) => ({
 
   resetFilters: () =>
     set({
+      selectedSiteId: null,
+      selectedRoomId: null,
+      selectedRackId: null,
+      selectedAssetId: null,
       selectedSiteCode: null,
       selectedRoomCode: null,
-      selectedRackId: null,
       selectedNodeCode: null,
       activePanelType: null,
+      isWalkwayEditMode: false,
+      draftWalkwayCells: null,
     }),
 
   // Modal Actions implementation
+  setSiteModalState: (state) => set({ siteModalState: state }),
+  setRoomModalState: (state) => set({ roomModalState: state }),
+  setRetireRoomModalState: (state) => set({ retireRoomModalState: state }),
   setCreateEditRackModal: (state) => set({ createEditRackModal: state }),
+  setRelocateRackModalState: (state) => set({ relocateRackModalState: state }),
+  setAssetModalState: (state) => set({ assetModalState: state }),
   setLifecycleModalState: (state) => set({ lifecycleModalState: state }),
   setAssignNodeModalState: (state) => set({ assignNodeModalState: state }),
   setConfirmMoveModalState: (state) => set({ confirmMoveModalState: state }),
+  setPendingLifecycleOpsOpen: (isOpen) =>
+    set({ pendingLifecycleOpsOpen: isOpen }),
+  setQrLookupModalOpen: (isOpen) => set({ qrLookupModalOpen: isOpen }),
+  setQrMapping: (mapping) =>
+    set((state) => ({
+      qrMappings: {
+        ...state.qrMappings,
+        [buildQrTargetKey(mapping.target_type, mapping.target_id)]: mapping,
+      },
+    })),
+  removeQrMapping: (targetType, targetId) =>
+    set((state) => {
+      const key = buildQrTargetKey(targetType, targetId);
+      if (!(key in state.qrMappings)) {
+        return {};
+      }
+      const next = { ...state.qrMappings };
+      delete next[key];
+      return { qrMappings: next };
+    }),
 
   // DND Actions implementation
   setDraggedAsset: (asset) => set({ draggedAsset: asset }),

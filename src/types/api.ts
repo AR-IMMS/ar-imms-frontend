@@ -8,6 +8,8 @@ export interface MetaResponse {
   trace_id?: string;
 }
 
+export type ApiContractMeta = Partial<MetaResponse>;
+
 export interface CursorPagination {
   type: 'cursor';
   next_cursor: string | null;

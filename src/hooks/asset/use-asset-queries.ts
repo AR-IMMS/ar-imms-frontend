@@ -56,10 +56,10 @@ export function useNodeLifecycleOperationsQuery(
 ) {
   return useQuery({
     queryKey: queryKeys.asset.nodeLifecycleOperations(limit),
-    queryFn: enabled
-      ? () => assetService.listNodeLifecycleOperations(limit)
-      : skipToken,
+    queryFn: () => assetService.listNodeLifecycleOperations(limit),
+    enabled,
     staleTime: DEFAULT_STALE_TIME,
+    meta: { suppressErrorToast: true },
   });
 }
 
@@ -106,11 +106,10 @@ export function useQrResolutionQuery(value: string, enabled = true) {
 
   return useQuery({
     queryKey: queryKeys.asset.qrResolution(normalizedValue),
-    queryFn:
-      enabled && normalizedValue
-        ? () => assetService.resolveQr(normalizedValue)
-        : skipToken,
+    queryFn: () => assetService.resolveQr(normalizedValue),
+    enabled: Boolean(enabled && normalizedValue),
     staleTime: DEFAULT_STALE_TIME,
+    meta: { suppressErrorToast: true },
   });
 }
 

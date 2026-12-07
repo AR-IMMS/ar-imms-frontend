@@ -116,7 +116,7 @@ async function requestRawResponse(
   options: ExtendedHttpOptions
 ): Promise<Response> {
   try {
-    return await kyClient(url, prepareHttpOptions(options));
+    return await kyClient(url, prepareHttpOptions(url, options));
   } catch (error: unknown) {
     if (isApiError(error)) {
       throw error;
@@ -167,7 +167,27 @@ export async function httpList<T>(
   return response as ListResponse<T>;
 }
 
-function prepareHttpOptions(options: ExtendedHttpOptions): ExtendedHttpOptions {
+function shouldUseLocalApiProxy(url: string, servicePrefix?: string): boolean {
+  if (
+    typeof window === 'undefined' ||
+    process.env.NODE_ENV !== 'development' ||
+    !url.startsWith('/api/v1/')
+  ) {
+    return false;
+  }
+
+  const publicApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (!publicApiUrl) {
+    return false;
+  }
+
+  return !servicePrefix || servicePrefix === publicApiUrl;
+}
+
+function prepareHttpOptions(
+  url: string,
+  options: ExtendedHttpOptions
+): ExtendedHttpOptions {
   const headers = new Headers(options.headers as HeadersInit);
 
   if (options.idempotencyKey) {
@@ -186,6 +206,14 @@ function prepareHttpOptions(options: ExtendedHttpOptions): ExtendedHttpOptions {
   const servicePrefix = options.service
     ? SERVICE_URLS[options.service]
     : undefined;
+
+  if (shouldUseLocalApiProxy(url, servicePrefix)) {
+    return {
+      ...options,
+      headers,
+      prefix: '',
+    };
+  }
 
   return {
     ...options,

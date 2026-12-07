@@ -33,6 +33,7 @@ import type {
   AssetApiRackLocationHistory,
   AssetApiRegisterRequest,
   AssetApiSingleResponse,
+  AssetApiSingleResponseWithHeaders,
   AssetApiUpdateRackRequest,
   AssetApiUpdateRequest,
   AssetApiCreateRackRequest,
@@ -136,7 +137,7 @@ export const assetService = {
     roomId: string,
     etag: string,
     payload: AssetApiCreateRackRequest
-  ) =>
+  ): Promise<AssetApiSingleResponseWithHeaders<AssetApiRackLayoutMutation>> =>
     httpRequestSingleWithHeaders<AssetApiRackLayoutMutation>(
       ASSET_TOPOLOGY_ENDPOINTS.ROOM_RACKS(roomId),
       {
@@ -176,7 +177,7 @@ export const assetService = {
     etag: string,
     payload: AssetApiMoveRackRequest,
     sourceEtag?: string
-  ) =>
+  ): Promise<AssetApiSingleResponseWithHeaders<AssetApiRackLayoutMutation>> =>
     httpRequestSingleWithHeaders<AssetApiRackLayoutMutation>(
       ASSET_ENDPOINTS.RACK_LOCATION(rackId),
       {
@@ -190,7 +191,10 @@ export const assetService = {
       }
     ),
 
-  unplaceRack: (rackId: string, etag?: string) =>
+  unplaceRack: (
+    rackId: string,
+    etag?: string
+  ): Promise<AssetApiSingleResponseWithHeaders<AssetApiRackLayoutMutation>> =>
     httpRequestSingleWithHeaders<AssetApiRackLayoutMutation>(
       ASSET_ENDPOINTS.RACK_LOCATION(rackId),
       {

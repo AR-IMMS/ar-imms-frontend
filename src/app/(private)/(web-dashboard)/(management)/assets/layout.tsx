@@ -4,13 +4,12 @@ import Header from '@/components/layout/web-dashboard/header';
 import BulkMarkerExport from '@/features/web-dashboard/asset-management/bulk-marker-export';
 import HierarchicalTreeSidebar from '@/features/web-dashboard/asset-management/components/hierachical-tree';
 import { UnmappedAssetsDrawer } from '@/features/web-dashboard/asset-management/components/panel/unmapped-asset-drawer';
-import { QrCode, Plus } from 'lucide-react';
-import { ReactNode, useState, useEffect } from 'react';
+import { Clock, Cpu, Plus, QrCode, ScanLine } from 'lucide-react';
+import { ReactNode, useState } from 'react';
 import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
-import {
-  useUiConfigStore,
-  type NavigationPathItem,
-} from '@/stores/ui-config-store';
+import { NODE_LIFECYCLE_OPS_LIMIT } from '@/features/web-dashboard/asset-management/lib/constant';
+import { useNodeLifecycleOperationsQuery } from '@/hooks/asset/use-asset-queries';
+import { useUiConfigStore } from '@/stores/ui-config-store';
 import { motion } from 'framer-motion';
 import { WorkspaceBreadcrumbs } from '@/components/common/workspace-breadcrumbs';
 
@@ -19,54 +18,21 @@ export default function AssetManagementLayout({
 }: {
   children: ReactNode;
 }) {
-  const { setCreateEditRackModal } = useAssetStore();
+  const setCreateEditRackModal = useAssetStore((s) => s.setCreateEditRackModal);
+  const setAssetModalState = useAssetStore((s) => s.setAssetModalState);
+  const setPendingLifecycleOpsOpen = useAssetStore(
+    (s) => s.setPendingLifecycleOpsOpen
+  );
+  const setQrLookupModalOpen = useAssetStore((s) => s.setQrLookupModalOpen);
+  const selectedRoomId = useAssetStore((s) => s.selectedRoomId);
+  const activePanelType = useAssetStore((s) => s.activePanelType);
+  const { isTopologyTreeCollapsed } = useUiConfigStore();
   const [exportOpen, setExportOpen] = useState(false);
 
-  const { isTopologyTreeCollapsed, setActiveNavigationPath } =
-    useUiConfigStore();
-  const { selectedSiteCode, selectedRoomCode, selectedRackId, topologyData } =
-    useAssetStore();
-
-  // Dynamic hierarchy synchronization
-  useEffect(() => {
-    const path: NavigationPathItem[] = [];
-    if (selectedSiteCode !== null) {
-      path.push({
-        id: selectedSiteCode,
-        name: selectedSiteCode || 'Unassigned Site',
-        type: 'site',
-      });
-
-      if (selectedRoomCode !== null) {
-        path.push({
-          id: selectedRoomCode,
-          name: selectedRoomCode || 'Unknown Room',
-          type: 'room',
-        });
-
-        if (selectedRackId !== null) {
-          const rack = topologyData.find(
-            (t) => t.rack.id === selectedRackId
-          )?.rack;
-          const rackName = rack
-            ? rack.displayName || rack.rackCode
-            : selectedRackId;
-          path.push({
-            id: selectedRackId,
-            name: rackName,
-            type: 'rack',
-          });
-        }
-      }
-    }
-    setActiveNavigationPath(path);
-  }, [
-    selectedSiteCode,
-    selectedRoomCode,
-    selectedRackId,
-    topologyData,
-    setActiveNavigationPath,
-  ]);
+  const pendingOpsQuery = useNodeLifecycleOperationsQuery(
+    NODE_LIFECYCLE_OPS_LIMIT
+  );
+  const pendingCount = pendingOpsQuery.data?.data.items.length ?? 0;
 
   return (
     <div className="flex flex-col gap-4 flex-1 min-h-0 w-full overflow-hidden">
@@ -74,21 +40,66 @@ export default function AssetManagementLayout({
         <Header
           eyebrow="ADMIN // TOPOLOGY VISUALIZER"
           title="Asset Management"
-          // subtitle="Three-layout topology · digital twin · marker mapping"
           actions={
             <>
               <button
-                onClick={() => setExportOpen(true)}
-                // disabled={registerOpen}
-                disabled={true}
-                className="glass rounded-lg px-3 py-2 text-xs label-mono text-cyan-ice hover:border-cyan/50 transition inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                type="button"
+                onClick={() => setPendingLifecycleOpsOpen(true)}
+                className={`rounded-lg px-3 py-2 text-xs label-mono border transition-colors duration-150 inline-flex items-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan ${
+                  pendingCount > 0
+                    ? 'border-amber/50 bg-amber/10 text-amber hover:border-amber'
+                    : 'glass border-border text-muted-foreground hover:border-cyan/40 hover:text-foreground'
+                }`}
               >
-                <QrCode className="size-3.5" /> Bulk Marker Export
+                <Clock className="size-3.5" />
+                <span>Pending Ops</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                    pendingCount > 0
+                      ? 'bg-amber/20 text-amber'
+                      : 'bg-surface-2 text-muted-foreground'
+                  }`}
+                >
+                  {pendingCount}
+                </span>
               </button>
               <button
-                onClick={() => setCreateEditRackModal({ isOpen: true })}
+                type="button"
+                onClick={() => setQrLookupModalOpen(true)}
                 disabled={exportOpen}
-                className="rounded-lg px-3 py-2 text-xs label-mono bg-gradient-to-r from-cyan to-electric text-primary-foreground light:text-destructive-foreground light:font-bold hover:shadow-[0_0_20px_rgba(0,209,255,0.4)] transition inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="glass rounded-lg px-3 py-2 text-xs label-mono text-cyan-ice border border-border hover:border-cyan/40 transition inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-cyan"
+              >
+                <ScanLine className="size-3.5" /> QR Lookup
+              </button>
+              <button
+                type="button"
+                onClick={() => setExportOpen(true)}
+                disabled={exportOpen}
+                className="glass rounded-lg px-3 py-2 text-xs label-mono text-cyan-ice border border-border hover:border-cyan/50 transition inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-cyan"
+              >
+                <QrCode className="size-3.5" /> Bulk Label Export
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setAssetModalState({ isOpen: true, mode: 'create' })
+                }
+                disabled={exportOpen}
+                className="glass rounded-lg px-3 py-2 text-xs label-mono text-cyan-ice border border-cyan/30 hover:border-cyan/60 hover:bg-cyan/10 transition-colors duration-150 inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-cyan"
+              >
+                <Cpu className="size-3.5" />
+                <span>Register New Node</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setCreateEditRackModal({
+                    isOpen: true,
+                    roomId: selectedRoomId,
+                  })
+                }
+                disabled={exportOpen}
+                className="rounded-lg px-3 py-2 text-xs label-mono bg-gradient-to-r from-cyan to-electric text-primary-foreground light:text-destructive-foreground light:font-bold hover:brightness-110 transition inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-cyan"
               >
                 <Plus className="size-3.5" /> Register New Rack
               </button>
@@ -113,9 +124,15 @@ export default function AssetManagementLayout({
 
         <main className="relative flex-1 min-w-0 overflow-hidden flex flex-col">
           <WorkspaceBreadcrumbs
-            className={`absolute top-0 ${isTopologyTreeCollapsed ? 'left-0' : 'left-4'}`}
+            className={`!z-40 absolute top-0 ${isTopologyTreeCollapsed ? 'left-0' : 'left-4'} ${
+              activePanelType
+                ? 'max-w-[calc(100%-29rem)]'
+                : 'max-w-[calc(100%-2rem)]'
+            }`}
           />
-          <div className="flex-1 min-h-0 h-full w-full">{children}</div>
+          <div className="flex-1 min-h-0 h-full w-full flex flex-col">
+            {children}
+          </div>
         </main>
 
         <UnmappedAssetsDrawer />

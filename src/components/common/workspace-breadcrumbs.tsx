@@ -1,12 +1,12 @@
 'use client';
 
 import { useMemo } from 'react';
-import { useUiConfigStore } from '@/stores/ui-config-store';
 import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
 import {
-  useNodeContextQuery,
-  useRackTopologyQuery,
-} from '@/hooks/asset/use-asset-queries';
+  useRoomQuery,
+  useSiteQuery,
+} from '@/hooks/asset/use-asset-topology-queries';
+import { useAssetQuery, useRackQuery } from '@/hooks/asset/use-asset-queries';
 import {
   ChevronRight,
   Database,
@@ -16,139 +16,144 @@ import {
   Cpu,
   Loader2,
 } from 'lucide-react';
-import { RackEntity, RackTopologyResult } from '@/types/assets';
 
 export interface WorkspaceBreadcrumbsProps {
   className?: string;
 }
 
+type CrumbType = 'site' | 'room' | 'rack' | 'node';
+
 export function WorkspaceBreadcrumbs({
   className = '',
 }: WorkspaceBreadcrumbsProps) {
-  const isTopologyTreeCollapsed = useUiConfigStore(
-    (s) => s.isTopologyTreeCollapsed
-  );
-
+  const selectedSiteId = useAssetStore((s) => s.selectedSiteId);
+  const selectedRoomId = useAssetStore((s) => s.selectedRoomId);
+  const selectedRackId = useAssetStore((s) => s.selectedRackId);
+  const selectedAssetId = useAssetStore((s) => s.selectedAssetId);
+  // Legacy code-based selection still written by Monitoring pages.
   const selectedSiteCode = useAssetStore((s) => s.selectedSiteCode);
   const selectedRoomCode = useAssetStore((s) => s.selectedRoomCode);
-  const selectedRackId = useAssetStore((s) => s.selectedRackId);
   const selectedNodeCode = useAssetStore((s) => s.selectedNodeCode);
 
+  const setSelectedSiteId = useAssetStore((s) => s.setSelectedSiteId);
+  const setSelectedRoomId = useAssetStore((s) => s.setSelectedRoomId);
+  const setSelectedRackId = useAssetStore((s) => s.setSelectedRackId);
+  const setSelectedAssetId = useAssetStore((s) => s.setSelectedAssetId);
   const setSelectedSiteCode = useAssetStore((s) => s.setSelectedSiteCode);
   const setSelectedRoomCode = useAssetStore((s) => s.setSelectedRoomCode);
   const setSelectedNodeCode = useAssetStore((s) => s.setSelectedNodeCode);
-  const setSelectedRackId = useAssetStore((s) => s.setSelectedRackId);
   const setActivePanelType = useAssetStore((s) => s.setActivePanelType);
-  const resetFilters = useAssetStore((s) => s.resetFilters);
+  const resetSelection = useAssetStore((s) => s.resetSelection);
 
-  // execute only when corresponding ID is present in the store
-  const { data: rawRackItem, isLoading: isRackLoading } = useRackTopologyQuery(
-    selectedRackId ?? '',
-    !!selectedRackId,
-    {
-      select: (data: RackTopologyResult) => data?.rack ?? null,
-    }
-  );
-  const rackItem = rawRackItem as RackEntity | null;
+  const nodeId = selectedAssetId ?? selectedNodeCode;
 
-  const { data: nodeContext, isLoading: isNodeLoading } = useNodeContextQuery(
-    selectedNodeCode ?? '',
-    !!selectedNodeCode
-  );
+  const siteQuery = useSiteQuery(selectedSiteId ?? '', !!selectedSiteId);
+  const roomQuery = useRoomQuery(selectedRoomId ?? '', !!selectedRoomId);
+  const rackQuery = useRackQuery(selectedRackId ?? '', !!selectedRackId);
+  const nodeQuery = useAssetQuery(nodeId ?? '', !!nodeId);
 
-  // Dynamically compute breadcrumb items from Zustand store selected state
   const breadcrumbs = useMemo(() => {
     const list: Array<{
       id: string;
       name: string;
-      type: 'site' | 'room' | 'rack' | 'node';
+      type: CrumbType;
       isLoading?: boolean;
     }> = [];
 
-    if (selectedSiteCode) {
+    if (selectedSiteId) {
       list.push({
-        id: selectedSiteCode,
-        name: selectedSiteCode,
+        id: selectedSiteId,
+        name: siteQuery.data?.data.name ?? 'Loading site...',
         type: 'site',
+        isLoading: siteQuery.isLoading,
       });
+    } else if (selectedSiteCode) {
+      list.push({ id: selectedSiteCode, name: selectedSiteCode, type: 'site' });
     }
 
-    if (selectedRoomCode) {
+    if (selectedRoomId) {
       list.push({
-        id: selectedRoomCode,
-        name: selectedRoomCode,
+        id: selectedRoomId,
+        name: roomQuery.data?.data.name ?? 'Loading room...',
         type: 'room',
+        isLoading: roomQuery.isLoading,
       });
+    } else if (selectedRoomCode) {
+      list.push({ id: selectedRoomCode, name: selectedRoomCode, type: 'room' });
     }
 
     if (selectedRackId) {
-      const name = isRackLoading
-        ? 'Cabinet Loading...'
-        : rackItem?.displayName || rackItem?.rackCode || selectedRackId;
       list.push({
         id: selectedRackId,
-        name,
+        name: rackQuery.data?.data.name ?? 'Loading rack...',
         type: 'rack',
-        isLoading: isRackLoading,
+        isLoading: rackQuery.isLoading,
       });
     }
 
-    if (selectedNodeCode && selectedRackId) {
-      const name = isNodeLoading
-        ? 'Node Loading...'
-        : nodeContext?.node?.displayName ||
-          nodeContext?.node?.nodeCode ||
-          selectedNodeCode;
+    if (nodeId && selectedRackId) {
       list.push({
-        id: selectedNodeCode,
-        name,
+        id: nodeId,
+        name: nodeQuery.data?.data.name ?? 'Loading node...',
         type: 'node',
-        isLoading: isNodeLoading,
+        isLoading: nodeQuery.isLoading,
       });
     }
 
     return list;
   }, [
+    selectedSiteId,
     selectedSiteCode,
+    selectedRoomId,
     selectedRoomCode,
     selectedRackId,
-    selectedNodeCode,
-    rackItem,
-    nodeContext,
-    isRackLoading,
-    isNodeLoading,
+    nodeId,
+    siteQuery.data,
+    siteQuery.isLoading,
+    roomQuery.data,
+    roomQuery.isLoading,
+    rackQuery.data,
+    rackQuery.isLoading,
+    nodeQuery.data,
+    nodeQuery.isLoading,
   ]);
 
   const handleSegmentClick = (index: number) => {
     if (index === -1) {
-      resetFilters();
+      resetSelection();
       return;
     }
 
     const clickedItem = breadcrumbs[index];
 
     if (clickedItem.type === 'site') {
-      setSelectedSiteCode(clickedItem.id);
-      setSelectedRoomCode(null);
-      setSelectedNodeCode(null);
-      setSelectedRackId(null);
-      setActivePanelType('site');
+      if (selectedSiteId) {
+        setSelectedSiteId(selectedSiteId);
+      } else {
+        setSelectedSiteCode(selectedSiteCode);
+        setActivePanelType('site');
+      }
     } else if (clickedItem.type === 'room') {
-      setSelectedSiteCode(selectedSiteCode);
-      setSelectedRoomCode(clickedItem.id);
-      setSelectedNodeCode(null);
-      setSelectedRackId(null);
-      setActivePanelType(null);
+      if (selectedRoomId) {
+        setSelectedRoomId(selectedRoomId, selectedSiteId);
+      } else {
+        setSelectedSiteCode(selectedSiteCode);
+        setSelectedRoomCode(selectedRoomCode);
+        setActivePanelType(null);
+      }
     } else if (clickedItem.type === 'rack') {
-      setSelectedSiteCode(selectedSiteCode);
-      setSelectedRoomCode(selectedRoomCode);
+      if (selectedRoomId) {
+        setSelectedRoomId(selectedRoomId, selectedSiteId);
+      } else {
+        setSelectedSiteCode(selectedSiteCode);
+        setSelectedRoomCode(selectedRoomCode);
+      }
       setSelectedNodeCode(null);
+      setSelectedAssetId(null);
       setSelectedRackId(clickedItem.id);
       setActivePanelType('rack');
     } else if (clickedItem.type === 'node') {
-      setSelectedSiteCode(selectedSiteCode);
-      setSelectedRoomCode(selectedRoomCode);
-      setSelectedRackId(selectedRackId);
+      setSelectedAssetId(clickedItem.id);
       setSelectedNodeCode(clickedItem.id);
       setActivePanelType('node');
     }
@@ -166,9 +171,7 @@ export function WorkspaceBreadcrumbs({
         return (
           <MapPin
             className={`${sizeClass} ${
-              isActive
-                ? 'text-purple-400 drop-shadow-[0_0_6px_rgba(192,132,252,0.6)]'
-                : 'text-purple-400/70'
+              isActive ? 'text-purple-400' : 'text-purple-400/70'
             }`}
           />
         );
@@ -176,9 +179,7 @@ export function WorkspaceBreadcrumbs({
         return (
           <Layers
             className={`${sizeClass} ${
-              isActive
-                ? 'text-cyan-400 drop-shadow-[0_0_6px_rgba(34,211,238,0.6)]'
-                : 'text-cyan-400/70'
+              isActive ? 'text-cyan-400' : 'text-cyan-400/70'
             }`}
           />
         );
@@ -186,9 +187,7 @@ export function WorkspaceBreadcrumbs({
         return (
           <Server
             className={`${sizeClass} ${
-              isActive
-                ? 'text-emerald-400 drop-shadow-[0_0_6px_rgba(52,211,153,0.6)]'
-                : 'text-emerald-400/70'
+              isActive ? 'text-emerald-400' : 'text-emerald-400/70'
             }`}
           />
         );
@@ -196,9 +195,7 @@ export function WorkspaceBreadcrumbs({
         return (
           <Cpu
             className={`${sizeClass} ${
-              isActive
-                ? 'text-cyan-400 drop-shadow-[0_0_6px_rgba(34,211,238,0.6)]'
-                : 'text-slate-400'
+              isActive ? 'text-cyan-400' : 'text-slate-400'
             }`}
           />
         );
@@ -206,9 +203,7 @@ export function WorkspaceBreadcrumbs({
         return (
           <Database
             className={`${sizeClass} ${
-              isActive
-                ? 'text-cyan-400 drop-shadow-[0_0_6px_rgba(34,211,238,0.6)]'
-                : 'text-slate-400'
+              isActive ? 'text-cyan-400' : 'text-slate-400'
             }`}
           />
         );
@@ -218,15 +213,17 @@ export function WorkspaceBreadcrumbs({
   const isRootActive = breadcrumbs.length === 0;
 
   return (
-    <div
+    <nav
+      aria-label="Workspace location"
       className={`h-9 px-4 flex items-center gap-2 border border-border bg-accent/50 backdrop-blur-md rounded-lg shrink-0 font-mono text-xs select-none z-10 transition-all ${className}`}
     >
       {/* Root Breadcrumb Item */}
       <button
+        type="button"
         onClick={() => handleSegmentClick(-1)}
-        className={`flex items-center gap-1.5 transition duration-150 ${
+        className={`flex items-center gap-1.5 transition-colors duration-150 ${
           isRootActive
-            ? 'text-cyan-ice font-bold drop-shadow-[0_0_8px_rgba(0,209,255,0.45)] cursor-default'
+            ? 'text-cyan-ice font-bold cursor-default'
             : 'text-slate-500 hover:text-cyan-ice cursor-pointer'
         }`}
         disabled={isRootActive}
@@ -241,24 +238,26 @@ export function WorkspaceBreadcrumbs({
         return (
           <div
             key={`${item.type}-${item.id}`}
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 min-w-0"
           >
             <ChevronRight className="size-3 text-muted-foreground shrink-0" />
             <button
+              type="button"
               onClick={() => handleSegmentClick(index)}
               disabled={isLast || item.isLoading}
-              className={`flex items-center gap-1.5 transition duration-150 ${
+              aria-current={isLast ? 'page' : undefined}
+              className={`flex items-center gap-1.5 min-w-0 transition-colors duration-150 ${
                 isLast
-                  ? 'text-cyan-ice font-bold drop-shadow-[0_0_8px_rgba(0,209,255,0.45)] cursor-default'
+                  ? 'text-cyan-ice font-bold cursor-default'
                   : 'text-slate-500 hover:text-cyan-ice cursor-pointer'
               } ${item.isLoading ? 'animate-pulse opacity-75 cursor-wait' : ''}`}
             >
               {getIcon(item.type, isLast, item.isLoading)}
-              <span>{item.name}</span>
+              <span className="truncate">{item.name}</span>
             </button>
           </div>
         );
       })}
-    </div>
+    </nav>
   );
 }

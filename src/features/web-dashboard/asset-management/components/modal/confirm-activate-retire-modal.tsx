@@ -1,175 +1,251 @@
 'use client';
 
+import { useState } from 'react';
+import { AlertTriangle, Unlink } from 'lucide-react';
 import { toast } from 'sonner';
-import { useAssetStore } from '../../hooks/useAssetStore';
-import { AlertTriangle, ShieldCheck } from 'lucide-react';
-import {
-  useActivateRackMutation,
-  useRetireRackMutation,
-  useActivateNodeMutation,
-  useRetireNodeMutation,
-} from '@/hooks/asset/use-asset-mutations';
 import ModalLayout from '@/components/layout/modal-layout';
+import {
+  useRetireAssetMutation,
+  useUnmapAssetMutation,
+  useUnplaceRackMutation,
+} from '@/hooks/asset/use-asset-mutations';
+import { useAssetStore } from '../../hooks/useAssetStore';
+import { resolveRoomEtag } from '../../hooks/useRoomMapWithEtag';
+import {
+  handleRoomLayoutConflict,
+  isNodeLifecyclePendingError,
+} from '../../lib/utils/etag';
 
 export default function ConfirmRetireModal() {
-  const { lifecycleModalState, setLifecycleModalState } = useAssetStore();
-  const isOpen = !!lifecycleModalState;
-  const entityType = lifecycleModalState?.entityType ?? null;
-  const entityId = lifecycleModalState?.entityId ?? '';
-  const action = lifecycleModalState?.action ?? 'retire';
-  const displayName = lifecycleModalState?.displayName ?? '';
+  const lifecycleModalState = useAssetStore((s) => s.lifecycleModalState);
+  const setLifecycleModalState = useAssetStore((s) => s.setLifecycleModalState);
 
-  const activateRack = useActivateRackMutation();
-  const retireRack = useRetireRackMutation();
-  const activateNode = useActivateNodeMutation();
-  const retireNode = useRetireNodeMutation();
+  const unplaceRack = useUnplaceRackMutation();
+  const unmapAsset = useUnmapAssetMutation();
+  const retireAsset = useRetireAssetMutation();
+  const [isExecuting, setIsExecuting] = useState(false);
 
+  if (!lifecycleModalState) return null;
+
+  const { entityType, entityId, action, displayName, isPlaced, roomId } =
+    lifecycleModalState;
   const isPending =
-    activateRack.isPending ||
-    retireRack.isPending ||
-    activateNode.isPending ||
-    retireNode.isPending;
+    isExecuting ||
+    unplaceRack.isPending ||
+    unmapAsset.isPending ||
+    retireAsset.isPending;
 
-  if (!isOpen) return null;
+  const isRetireBlocked = action === 'retire-node' && isPlaced === true;
 
   const handleClose = () => {
     if (isPending) return;
     setLifecycleModalState(null);
   };
 
-  const handleConfirm = () => {
-    const successCallback = () => {
-      toast.success(
-        `${entityType === 'rack' ? 'Rack' : 'Node'} successfully ${
-          action === 'activate' ? 'activated' : 'retired'
-        }.`
-      );
-      handleClose();
-    };
+  const handlePrimaryConfirm = async () => {
+    if (isPending || isRetireBlocked) return;
+    setIsExecuting(true);
 
-    const errorCallback = (err: Error) => {
-      toast.error(err.message || `Failed to transition state`);
-    };
+    try {
+      if (action === 'unplace-rack') {
+        const etag = roomId ? await resolveRoomEtag(roomId) : undefined;
+        await unplaceRack.mutateAsync({
+          rackId: entityId,
+          etag,
+          roomId: roomId ?? undefined,
+        });
+        toast.success(`Rack "${displayName}" unplaced and moved to drawer.`);
+        setLifecycleModalState(null);
+        return;
+      }
 
-    if (entityType === 'rack') {
-      if (action === 'activate') {
-        activateRack.mutate(entityId, {
-          onSuccess: successCallback,
-          onError: errorCallback,
+      if (action === 'unmap-node') {
+        await unmapAsset.mutateAsync({
+          assetId: entityId,
+          idempotencyKey: crypto.randomUUID(),
         });
-      } else {
-        retireRack.mutate(entityId, {
-          onSuccess: successCallback,
-          onError: errorCallback,
-        });
+        toast.success(`Node "${displayName}" unmapped and moved to drawer.`);
+        setLifecycleModalState(null);
+        return;
       }
-    } else {
-      if (action === 'activate') {
-        activateNode.mutate(entityId, {
-          onSuccess: successCallback,
-          onError: errorCallback,
+
+      if (action === 'retire-node') {
+        await retireAsset.mutateAsync({
+          assetId: entityId,
+          idempotencyKey: crypto.randomUUID(),
         });
-      } else {
-        retireNode.mutate(entityId, {
-          onSuccess: successCallback,
-          onError: errorCallback,
-        });
+        toast.success(`Node "${displayName}" retired.`);
+        setLifecycleModalState(null);
       }
+    } catch (error) {
+      if (action === 'unplace-rack') {
+        handleRoomLayoutConflict(error, [roomId]);
+      } else if (isNodeLifecyclePendingError(error)) {
+        toast.warning(
+          'Operation is pending in Fleet gate. Retry it from Pending Ops.'
+        );
+        setLifecycleModalState(null);
+      }
+    } finally {
+      setIsExecuting(false);
     }
   };
 
-  const isRetire = action === 'retire';
+  const handleUnmapAndRetire = async () => {
+    if (isPending || !isRetireBlocked) return;
+    setIsExecuting(true);
+    let unmapped = false;
+
+    try {
+      await unmapAsset.mutateAsync({
+        assetId: entityId,
+        idempotencyKey: crypto.randomUUID(),
+      });
+      unmapped = true;
+
+      await retireAsset.mutateAsync({
+        assetId: entityId,
+        idempotencyKey: crypto.randomUUID(),
+      });
+      toast.success(`Node "${displayName}" unmapped and retired.`);
+      setLifecycleModalState(null);
+    } catch (error) {
+      if (isNodeLifecyclePendingError(error)) {
+        toast.warning(
+          unmapped
+            ? 'Node was unmapped, but retirement is pending in Pending Ops.'
+            : 'Unmap is pending in Fleet gate. Retry it from Pending Ops before retiring.'
+        );
+        setLifecycleModalState(null);
+      } else if (unmapped) {
+        setLifecycleModalState({
+          ...lifecycleModalState,
+          isPlaced: false,
+        });
+      }
+    } finally {
+      setIsExecuting(false);
+    }
+  };
+
+  const titlePrefix = entityType === 'rack' ? 'RACK' : 'NODE';
+  const actionLabel =
+    action === 'unplace-rack'
+      ? 'UNPLACE RACK'
+      : action === 'unmap-node'
+        ? 'UNMAP NODE'
+        : 'RETIRE NODE';
 
   return (
     <ModalLayout
       onClose={handleClose}
-      eyebrow="UPDATE LIFECYCLE STATE"
-      title={
-        isRetire
-          ? `${entityType?.toUpperCase()}: ${displayName}`
-          : `${entityType?.toUpperCase()}: ${displayName}`
-      }
+      eyebrow="ASSET LIFECYCLE ACTION"
+      title={`${titlePrefix}: ${displayName}`}
       isPending={isPending}
       maxWidth="max-w-md"
     >
-      <div className="p-6 space-y-6">
-        {isRetire ? (
-          <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-4 flex items-center gap-3">
-            <AlertTriangle className="size-5 text-red-500 shrink-0" />
-            <div className="space-y-1">
-              <div className="text-xs font-mono font-bold text-red-400 uppercase tracking-wider">
-                ARE YOU SURE YOU WANT TO RETIRE THIS {entityType}?
-              </div>
-              <p className="text-[11px] font-mono text-foreground/70 leading-relaxed">
-                You are about to retire {entityType} {displayName}. Any
-                associated data or metrics will no longer be tracked.
-              </p>
+      <div className="p-6 space-y-5">
+        <div
+          className={`rounded-lg border p-4 flex items-start gap-3 ${
+            action === 'retire-node'
+              ? 'bg-red-500/10 border-red-500/25'
+              : 'bg-amber/10 border-amber/25'
+          }`}
+        >
+          {action === 'retire-node' ? (
+            <AlertTriangle className="size-5 text-red-500 shrink-0 mt-0.5" />
+          ) : (
+            <Unlink className="size-5 text-amber shrink-0 mt-0.5" />
+          )}
+          <div className="space-y-1">
+            <div
+              className={`text-xs font-mono font-bold uppercase tracking-wider ${
+                action === 'retire-node' ? 'text-red-400' : 'text-amber'
+              }`}
+            >
+              {isRetireBlocked
+                ? 'Unmap required before retiring'
+                : action === 'retire-node'
+                  ? 'Retire this node?'
+                  : action === 'unplace-rack'
+                    ? 'Unplace this rack?'
+                    : 'Unmap this node?'}
             </div>
+            <p className="text-[11px] font-mono text-foreground/75 leading-relaxed">
+              {isRetireBlocked
+                ? 'This node is currently placed in a rack. Direct retirement is blocked until it is unmapped, or you can unmap and retire it in one sequence below.'
+                : action === 'retire-node'
+                  ? 'Retired nodes stay in placement history and cannot be placed back into a rack.'
+                  : action === 'unplace-rack'
+                    ? 'The rack will be removed from the room floor grid and moved to the Unmapped Drawer while keeping its location history.'
+                    : 'The node will be detached from its rack U-slot and moved to the Unmapped Drawer while keeping placement history.'}
+            </p>
           </div>
-        ) : (
-          <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-lg p-4 flex items-center gap-3">
-            <ShieldCheck className="size-5 text-emerald-500 shrink-0" />
-            <div className="space-y-1.5">
-              <div className="text-xs font-mono font-bold text-emerald-400 uppercase tracking-wider">
-                Are you sure you want to activate this {entityType}?
-              </div>
-              <p className="text-[11px] font-mono text-foreground/70 leading-relaxed">
-                Activate {entityType} {displayName} will make it available for
-                monitoring and data collection. Data metrics will begin loading
-                dynamically.
-              </p>
-            </div>
-          </div>
-        )}
+        </div>
 
-        <div className="space-y-2">
-          <div className="flex justify-between border-b border-[#25304A]/60 pb-1.5 text-xs font-mono text-foreground/50 light:font-bold">
-            <span>TARGET COMPONENT:</span>
-            <span className="text-foreground font-bold">
-              {entityType?.toUpperCase()}
-            </span>
-          </div>
-          <div className="flex justify-between border-b border-[#25304A]/60 pb-1.5 text-xs font-mono text-foreground/50 light:font-bold">
-            <span>HARDWARE ID:</span>
-            <span className="text-foreground font-bold font-mono">
+        <div className="space-y-2 text-xs font-mono">
+          <div className="flex justify-between border-b border-[#25304A]/60 pb-1.5 text-foreground/60">
+            <span>TARGET ID:</span>
+            <span className="text-foreground font-bold truncate max-w-60">
               {entityId}
             </span>
           </div>
-          <div className="flex justify-between text-xs font-mono text-foreground/50 light:font-bold">
-            <span>ACTION TYPE:</span>
+          <div className="flex justify-between text-foreground/60">
+            <span>OPERATION:</span>
             <span
               className={
-                isRetire
+                action === 'retire-node'
                   ? 'text-red-400 font-bold'
-                  : 'text-emerald-400 font-bold'
+                  : 'text-amber font-bold'
               }
             >
-              {action.toUpperCase()}
+              {actionLabel}
             </span>
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-[#25304A] pt-4">
+        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#25304A] pt-4">
           <button
             type="button"
             disabled={isPending}
             onClick={handleClose}
-            className="px-4 py-2 text-xs font-mono rounded-lg border border-border/30 text-muted-foreground hover:text-foreground hover:bg-white/5 transition"
+            className="px-3.5 py-2 text-xs font-mono rounded-lg border border-border/30 text-muted-foreground hover:text-foreground hover:bg-white/5 transition disabled:opacity-40"
           >
             CANCEL
           </button>
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={handleConfirm}
-            className={`px-4 py-2 text-xs font-mono rounded-lg font-semibold transition ${
-              isRetire
-                ? 'bg-red-500 text-white hover:shadow-[0_0_15px_rgba(239,68,68,0.4)]'
-                : 'bg-emerald-500 text-primary-foreground hover:shadow-[0_0_15px_rgba(16,185,129,0.4)]'
-            }`}
-          >
-            {isPending ? 'COMPLETING...' : 'CONFIRM ACTION'}
-          </button>
+
+          {isRetireBlocked ? (
+            <>
+              <button
+                type="button"
+                disabled={true}
+                className="px-3.5 py-2 text-xs font-mono rounded-lg bg-red-500/30 text-white/60 font-semibold cursor-not-allowed"
+              >
+                RETIRE NODE
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleUnmapAndRetire}
+                className="px-3.5 py-2 text-xs font-mono rounded-lg bg-red-500 text-white font-semibold hover:brightness-110 transition disabled:opacity-40"
+              >
+                {isPending ? 'PROCESSING...' : 'Unmap & Retire Node Now'}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={handlePrimaryConfirm}
+              className={`px-4 py-2 text-xs font-mono rounded-lg font-semibold transition disabled:opacity-40 ${
+                action === 'retire-node'
+                  ? 'bg-red-500 text-white hover:brightness-110'
+                  : 'bg-amber text-slate-950 hover:brightness-110'
+              }`}
+            >
+              {isPending ? 'PROCESSING...' : actionLabel}
+            </button>
+          )}
         </div>
       </div>
     </ModalLayout>
