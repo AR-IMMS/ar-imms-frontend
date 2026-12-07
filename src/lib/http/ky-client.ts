@@ -142,6 +142,7 @@ export function toApiError(
       instance: problem.instance,
       requestId: problem.request_id,
       traceId: problem.trace_id,
+      operationId: problem.operation_id,
       retryAfter: response.headers.get('Retry-After') ?? undefined,
       errors: problem.errors,
     };

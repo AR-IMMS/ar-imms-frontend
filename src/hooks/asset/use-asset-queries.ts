@@ -1,4 +1,9 @@
-import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  skipToken,
+  useInfiniteQuery,
+  useQuery,
+} from '@tanstack/react-query';
 import { assetService } from '@/services/asset/asset-service';
 import { queryKeys } from '@/lib/react-query/query-keys';
 import type {
@@ -21,6 +26,25 @@ export function useAssetListQuery(
     queryFn: enabled ? () => assetService.listAssets(params) : skipToken,
     staleTime: DEFAULT_STALE_TIME,
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useInfiniteAssetListQuery(
+  params: Omit<AssetApiListParams, 'cursor'> = {},
+  enabled = true
+) {
+  return useInfiniteQuery({
+    queryKey: [...queryKeys.asset.assets.list(params), 'infinite'] as const,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      assetService.listAssets({
+        ...params,
+        ...(pageParam ? { cursor: pageParam } : {}),
+      }),
+    getNextPageParam: (lastPage) =>
+      lastPage.pagination.next_cursor ?? undefined,
+    enabled,
+    staleTime: DEFAULT_STALE_TIME,
   });
 }
 

@@ -3,44 +3,65 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  useAssetListQuery,
+  useInfiniteAssetListQuery,
   useRackListQuery,
 } from '@/hooks/asset/use-asset-queries';
 import {
   useUnmapAssetMutation,
   useUnplaceRackMutation,
 } from '@/hooks/asset/use-asset-mutations';
+import { isApiError } from '@/lib/utils/parseProblemResponse';
+import type { Room } from '@/types/asset-topology';
+import { useAssetPermissions } from '../../hooks/useAssetPermissions';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { resolveRoomEtag } from '../../hooks/useRoomMapWithEtag';
-import { ASSET_PAGE_SIZE_MAX, type DrawerFilterTab } from '../../lib/constant';
+import {
+  ASSET_PAGE_SIZE_MAX,
+  type DrawerFilterTab,
+  type DrawerSectionTab,
+  type RetiredDrawerFilterTab,
+} from '../../lib/constant';
 import {
   handleRoomLayoutConflict,
   isNodeLifecyclePendingError,
 } from '../../lib/utils/etag';
 import { DrawerHeaderControls } from '../drawer/drawer-header-controls';
+import { DrawerSectionTabs } from '../drawer/drawer-section-tabs';
+import { RetiredAssetsLanes } from '../drawer/retired-assets-lanes';
 import { UnplacedAssetsLanes } from '../drawer/unplaced-assets-lanes';
 
 export function UnmappedAssetsDrawer() {
-  const [activeTab, setActiveTab] = useState<DrawerFilterTab>('all');
-  const [showRetired, setShowRetired] = useState(false);
+  const [unmappedFilter, setUnmappedFilter] = useState<DrawerFilterTab>('all');
+  const [retiredFilter, setRetiredFilter] =
+    useState<RetiredDrawerFilterTab>('all');
 
+  const { canManageAssets } = useAssetPermissions();
   const racksQuery = useRackListQuery();
-  const assetsQuery = useAssetListQuery({
+  const unplacedAssetsQuery = useInfiniteAssetListQuery({
+    is_placed: false,
+    page_size: ASSET_PAGE_SIZE_MAX,
+  });
+  const retiredAssetsQuery = useInfiniteAssetListQuery({
+    lifecycle_state: 'RETIRED',
     page_size: ASSET_PAGE_SIZE_MAX,
   });
 
+  const selectedRoomId = useAssetStore((s) => s.selectedRoomId);
   const selectedRackId = useAssetStore((s) => s.selectedRackId);
   const selectedAssetId = useAssetStore((s) => s.selectedAssetId);
   const selectedNodeCode = useAssetStore((s) => s.selectedNodeCode);
   const isUnmappedDrawerOpen = useAssetStore((s) => s.isUnmappedDrawerOpen);
+  const activeDrawerSection = useAssetStore((s) => s.activeDrawerSection);
   const draggedAsset = useAssetStore((s) => s.draggedAsset);
 
+  const setSelectedRoomId = useAssetStore((s) => s.setSelectedRoomId);
   const setSelectedRackId = useAssetStore((s) => s.setSelectedRackId);
   const setSelectedAssetId = useAssetStore((s) => s.setSelectedAssetId);
   const setSelectedNodeCode = useAssetStore((s) => s.setSelectedNodeCode);
   const setIsUnmappedDrawerOpen = useAssetStore(
     (s) => s.setIsUnmappedDrawerOpen
   );
+  const setActiveDrawerSection = useAssetStore((s) => s.setActiveDrawerSection);
   const setActivePanelType = useAssetStore((s) => s.setActivePanelType);
   const setDraggedAsset = useAssetStore((s) => s.setDraggedAsset);
   const setDragOverGridCell = useAssetStore((s) => s.setDragOverGridCell);
@@ -54,7 +75,6 @@ export function UnmappedAssetsDrawer() {
   const setAssignNodeModalState = useAssetStore(
     (s) => s.setAssignNodeModalState
   );
-  const setAssetModalState = useAssetStore((s) => s.setAssetModalState);
 
   const unplaceRackMutation = useUnplaceRackMutation();
   const unmapAssetMutation = useUnmapAssetMutation();
@@ -67,22 +87,41 @@ export function UnmappedAssetsDrawer() {
     [racksQuery.data]
   );
 
-  const { activeNodes, retiredNodes } = useMemo(() => {
-    const items = (assetsQuery.data?.data ?? []).filter(
-      (a) => a.current_placement === null
-    );
-    return {
-      activeNodes: items.filter((a) => a.lifecycle_state !== 'RETIRED'),
-      retiredNodes: items.filter((a) => a.lifecycle_state === 'RETIRED'),
-    };
-  }, [assetsQuery.data]);
-
-  const visibleNodes = useMemo(
-    () => (showRetired ? [...activeNodes, ...retiredNodes] : activeNodes),
-    [showRetired, activeNodes, retiredNodes]
+  const activeUnplacedNodes = useMemo(
+    () =>
+      (unplacedAssetsQuery.data?.pages ?? [])
+        .flatMap((page) => page.data)
+        .filter(
+          (a) => a.current_placement === null && a.lifecycle_state !== 'RETIRED'
+        ),
+    [unplacedAssetsQuery.data]
   );
 
-  const totalBadgeCount = unplacedRacks.length + visibleNodes.length;
+  const retiredNodes = useMemo(
+    () => (retiredAssetsQuery.data?.pages ?? []).flatMap((page) => page.data),
+    [retiredAssetsQuery.data]
+  );
+
+  const retiredRooms: Room[] = [];
+  const unmappedTotalCount = unplacedRacks.length + activeUnplacedNodes.length;
+  const retiredTotalCount = retiredRooms.length + retiredNodes.length;
+
+  const handleSelectSection = (section: DrawerSectionTab) => {
+    if (!isUnmappedDrawerOpen) {
+      setActiveDrawerSection(section);
+      setIsUnmappedDrawerOpen(true);
+      setSelectedRackId(null);
+      setSelectedAssetId(null);
+      setSelectedNodeCode(null);
+      setActivePanelType(null);
+      return;
+    }
+    if (activeDrawerSection === section) {
+      setIsUnmappedDrawerOpen(false);
+      return;
+    }
+    setActiveDrawerSection(section);
+  };
 
   const handleDragStart = (
     e: React.DragEvent,
@@ -105,7 +144,8 @@ export function UnmappedAssetsDrawer() {
 
   const handleDropOnDrawer = (e: React.DragEvent) => {
     e.preventDefault();
-    if (!draggedAsset || draggedAsset.origin !== 'canvas') return;
+    if (!canManageAssets || !draggedAsset || draggedAsset.origin !== 'canvas')
+      return;
 
     const assetId = draggedAsset.id;
     const assetType = draggedAsset.type;
@@ -139,6 +179,7 @@ export function UnmappedAssetsDrawer() {
         },
       });
     } else {
+      const idempotencyKey = crypto.randomUUID();
       setConfirmMoveModalState({
         assetType: 'node',
         assetId,
@@ -152,29 +193,29 @@ export function UnmappedAssetsDrawer() {
         },
         onConfirm: async () => {
           try {
-            await unmapAssetMutation.mutateAsync({
-              assetId,
-              idempotencyKey: crypto.randomUUID(),
-            });
+            await unmapAssetMutation.mutateAsync({ assetId, idempotencyKey });
             toast.success('Node unmapped and returned to drawer.');
           } catch (error) {
             if (isNodeLifecyclePendingError(error)) {
+              const opSuffix =
+                isApiError(error) && error.operationId
+                  ? ` (Operation ID: ${error.operationId})`
+                  : '';
               toast.warning(
-                'Unmap operation is pending in Fleet gate. Retry it from Pending Ops.'
+                `Unmap operation is pending in Fleet gate${opSuffix}. Retry it from Pending Ops.`
               );
             }
           }
         },
       });
     }
-
     setDraggedAsset(null);
   };
 
   return (
     <div
       onDragOver={(e) => {
-        if (draggedAsset?.origin === 'canvas') {
+        if (canManageAssets && draggedAsset?.origin === 'canvas') {
           e.preventDefault();
           e.dataTransfer.dropEffect = 'move';
         }
@@ -185,54 +226,40 @@ export function UnmappedAssetsDrawer() {
       } ${draggedAsset?.origin === 'canvas' ? 'border-amber/60 bg-amber/10' : ''}`}
     >
       <div className="w-full flex items-center justify-between gap-4 px-6 h-11 border-b border-border/30 light:border-2 light:border-t-primary/50 font-mono text-xs text-foreground light:bg-accent">
-        <button
-          type="button"
-          onClick={() => {
-            const nextOpen = !isUnmappedDrawerOpen;
-            setIsUnmappedDrawerOpen(nextOpen);
-            if (nextOpen) {
-              setSelectedRackId(null);
-              setSelectedAssetId(null);
-              setSelectedNodeCode(null);
-              setActivePanelType(null);
-            }
-          }}
-          className="flex items-center gap-2 font-semibold cursor-pointer hover:text-cyan transition-colors focus-visible:outline-2 focus-visible:outline-cyan"
-        >
-          <span>UNMAPPED ASSETS</span>
-          <span className="bg-cyan/10 border border-cyan/30 text-cyan rounded-full px-2 py-0.5 text-[11px] tabular-nums">
-            {totalBadgeCount}
-          </span>
-          {draggedAsset?.origin === 'canvas' && (
-            <span className="text-[10px] text-amber animate-pulse font-bold ml-3">
-              DROP HERE TO UNPLACE / UNMAP ASSET
-            </span>
-          )}
-        </button>
+        <DrawerSectionTabs
+          isOpen={isUnmappedDrawerOpen}
+          activeSection={activeDrawerSection}
+          unmappedTotalCount={unmappedTotalCount}
+          retiredTotalCount={retiredTotalCount}
+          isCanvasDragging={draggedAsset?.origin === 'canvas'}
+          onSelectSection={handleSelectSection}
+        />
 
         <DrawerHeaderControls
           isOpen={isUnmappedDrawerOpen}
-          activeTab={activeTab}
+          activeSection={activeDrawerSection}
+          unmappedFilter={unmappedFilter}
+          retiredFilter={retiredFilter}
           unplacedRacksCount={unplacedRacks.length}
-          visibleNodesCount={visibleNodes.length}
+          unplacedNodesCount={activeUnplacedNodes.length}
+          retiredRoomsCount={retiredRooms.length}
           retiredNodesCount={retiredNodes.length}
-          showRetired={showRetired}
-          onChangeTab={setActiveTab}
-          onToggleShowRetired={() => setShowRetired((prev) => !prev)}
-          onOpenRegisterNode={() =>
-            setAssetModalState({ isOpen: true, mode: 'create' })
-          }
+          onChangeUnmappedFilter={setUnmappedFilter}
+          onChangeRetiredFilter={setRetiredFilter}
           onToggleOpen={() => setIsUnmappedDrawerOpen(!isUnmappedDrawerOpen)}
         />
       </div>
 
-      {isUnmappedDrawerOpen && (
+      {isUnmappedDrawerOpen && activeDrawerSection === 'unmapped' && (
         <UnplacedAssetsLanes
-          activeTab={activeTab}
+          activeTab={unmappedFilter}
+          canManageAssets={canManageAssets}
           unplacedRacks={unplacedRacks}
-          visibleNodes={visibleNodes}
+          visibleNodes={activeUnplacedNodes}
           isRacksLoading={racksQuery.isLoading}
-          isNodesLoading={assetsQuery.isLoading}
+          isNodesLoading={unplacedAssetsQuery.isLoading}
+          hasMoreNodes={Boolean(unplacedAssetsQuery.hasNextPage)}
+          isFetchingMoreNodes={unplacedAssetsQuery.isFetchingNextPage}
           selectedRackId={selectedRackId}
           selectedNodeId={selectedAssetId ?? selectedNodeCode}
           onDragStart={handleDragStart}
@@ -253,12 +280,34 @@ export function UnmappedAssetsDrawer() {
             setActivePanelType('node');
           }}
           onPlaceNode={(nodeId) =>
-            setAssignNodeModalState({
-              nodeId,
-              rackId: '',
-              isMove: false,
-            })
+            setAssignNodeModalState({ nodeId, rackId: '', isMove: false })
           }
+          onLoadMoreNodes={() => void unplacedAssetsQuery.fetchNextPage()}
+        />
+      )}
+
+      {isUnmappedDrawerOpen && activeDrawerSection === 'retired' && (
+        <RetiredAssetsLanes
+          activeFilter={retiredFilter}
+          retiredRooms={retiredRooms}
+          retiredNodes={retiredNodes}
+          isNodesLoading={retiredAssetsQuery.isLoading}
+          hasMoreNodes={Boolean(retiredAssetsQuery.hasNextPage)}
+          isFetchingMoreNodes={retiredAssetsQuery.isFetchingNextPage}
+          selectedRoomId={selectedRoomId}
+          selectedNodeId={selectedAssetId ?? selectedNodeCode}
+          onSelectRetiredRoom={(room) => {
+            setSelectedRoomId(room.id, room.site_id);
+            setActivePanelType('room');
+            setIsUnmappedDrawerOpen(false);
+          }}
+          onSelectNode={(nodeId) => {
+            setSelectedRackId(null);
+            setSelectedAssetId(nodeId);
+            setSelectedNodeCode(nodeId);
+            setActivePanelType('node');
+          }}
+          onLoadMoreNodes={() => void retiredAssetsQuery.fetchNextPage()}
         />
       )}
     </div>

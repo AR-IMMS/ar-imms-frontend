@@ -20,6 +20,9 @@ interface BulkLabelSelectorProps {
   nodes: AssetApiAsset[];
   retiredCount: number;
   isLoading: boolean;
+  hasMoreNodes: boolean;
+  isFetchingMoreNodes: boolean;
+  onLoadMoreNodes: () => void;
   filterTab: BulkLabelFilterTab;
   searchQuery: string;
   showRetired: boolean;
@@ -46,6 +49,9 @@ export function BulkLabelSelector({
   nodes,
   retiredCount,
   isLoading,
+  hasMoreNodes,
+  isFetchingMoreNodes,
+  onLoadMoreNodes,
   filterTab,
   searchQuery,
   showRetired,
@@ -217,6 +223,20 @@ export function BulkLabelSelector({
                       />
                     );
                   })}
+                  {hasMoreNodes && (
+                    <div className="pt-2 flex justify-center">
+                      <button
+                        type="button"
+                        disabled={isFetchingMoreNodes}
+                        onClick={onLoadMoreNodes}
+                        className="px-3 py-1 rounded border border-border/70 hover:border-cyan/60 text-[11px] font-mono text-muted-foreground hover:text-cyan-ice transition-colors disabled:opacity-50"
+                      >
+                        {isFetchingMoreNodes
+                          ? 'Loading more nodes...'
+                          : 'Load more nodes'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </section>

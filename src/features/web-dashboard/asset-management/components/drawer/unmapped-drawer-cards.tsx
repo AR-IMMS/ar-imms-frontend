@@ -10,6 +10,7 @@ import {
 interface UnplacedRackCardProps {
   rack: AssetApiRack;
   isSelected: boolean;
+  canManageAssets: boolean;
   onSelect: () => void;
   onRelocate: () => void;
   onDragStart: (_e: React.DragEvent) => void;
@@ -19,8 +20,9 @@ interface UnplacedRackCardProps {
 export function UnplacedRackCard({
   rack,
   isSelected,
+  canManageAssets,
   onSelect,
-  onRelocate,
+  // onRelocate,
   onDragStart,
   onDragEnd,
 }: UnplacedRackCardProps) {
@@ -28,9 +30,9 @@ export function UnplacedRackCard({
     <div
       role="button"
       tabIndex={0}
-      draggable={true}
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
+      draggable={canManageAssets}
+      onDragStart={canManageAssets ? onDragStart : undefined}
+      onDragEnd={canManageAssets ? onDragEnd : undefined}
       onClick={onSelect}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -38,7 +40,11 @@ export function UnplacedRackCard({
           onSelect();
         }
       }}
-      className={`w-64 shrink-0 rounded-xl border bg-[#0d152a]/90 light:bg-surface-1 p-3.5 flex flex-col justify-between gap-2.5 transition-colors duration-150 cursor-grab active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-cyan ${
+      className={`w-64 shrink-0 rounded-xl border bg-[#0d152a]/90 light:bg-surface-1 p-3.5 flex flex-col justify-between gap-2.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-cyan ${
+        canManageAssets
+          ? 'cursor-grab active:cursor-grabbing'
+          : 'cursor-pointer'
+      } ${
         isSelected
           ? 'border-cyan bg-cyan/10'
           : 'border-border/40 hover:border-cyan/50'
@@ -73,17 +79,19 @@ export function UnplacedRackCard({
         <span className="font-mono text-[9px] uppercase text-amber">
           Unplaced
         </span>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onRelocate();
-          }}
-          className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 font-mono text-[10px] text-cyan-ice transition-colors hover:border-cyan/50 hover:bg-cyan/10 focus-visible:outline-2 focus-visible:outline-cyan"
-        >
-          <ArrowLeftRight className="size-3" />
-          Place
-        </button>
+        {/* {canManageAssets && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onRelocate();
+            }}
+            className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 font-mono text-[10px] text-cyan-ice transition-colors hover:border-cyan/50 hover:bg-cyan/10 focus-visible:outline-2 focus-visible:outline-cyan"
+          >
+            <ArrowLeftRight className="size-3" />
+            Place
+          </button>
+        )} */}
       </div>
     </div>
   );
@@ -92,6 +100,7 @@ export function UnplacedRackCard({
 interface UnplacedNodeCardProps {
   asset: AssetApiAsset;
   isSelected: boolean;
+  canManageAssets: boolean;
   onSelect: () => void;
   onPlace: () => void;
   onDragStart: (_e: React.DragEvent) => void;
@@ -101,20 +110,22 @@ interface UnplacedNodeCardProps {
 export function UnplacedNodeCard({
   asset,
   isSelected,
+  canManageAssets,
   onSelect,
   onPlace,
   onDragStart,
   onDragEnd,
 }: UnplacedNodeCardProps) {
   const isRetired = asset.lifecycle_state === 'RETIRED';
+  const canDrag = canManageAssets && !isRetired;
 
   return (
     <div
       role="button"
       tabIndex={0}
-      draggable={!isRetired}
-      onDragStart={isRetired ? undefined : onDragStart}
-      onDragEnd={isRetired ? undefined : onDragEnd}
+      draggable={canDrag}
+      onDragStart={canDrag ? onDragStart : undefined}
+      onDragEnd={canDrag ? onDragEnd : undefined}
       onClick={onSelect}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -126,8 +137,8 @@ export function UnplacedNodeCard({
         isRetired
           ? 'cursor-pointer opacity-60 border-border/30'
           : isSelected
-            ? 'cursor-grab border-cyan bg-cyan/10'
-            : 'cursor-grab active:cursor-grabbing border-border/40 hover:border-emerald-400/50'
+            ? `${canDrag ? 'cursor-grab' : 'cursor-pointer'} border-cyan bg-cyan/10`
+            : `${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} border-border/40 hover:border-emerald-400/50`
       }`}
     >
       <div className="flex items-center gap-2 border-b border-border/25 pb-2">
@@ -161,11 +172,11 @@ export function UnplacedNodeCard({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/20">
+      {/* <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/20">
         <span className="font-mono text-[9px] uppercase text-muted-foreground">
           {asset.asset_type}
         </span>
-        {!isRetired && (
+        {canManageAssets && !isRetired && (
           <button
             type="button"
             onClick={(e) => {
@@ -178,7 +189,7 @@ export function UnplacedNodeCard({
             Place
           </button>
         )}
-      </div>
+      </div> */}
     </div>
   );
 }

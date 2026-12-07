@@ -33,6 +33,7 @@ export function RoomItem({
 }: RoomItemProps) {
   const selectedRoomId = useAssetStore((s) => s.selectedRoomId);
   const selectedRackId = useAssetStore((s) => s.selectedRackId);
+  const selectedAssetId = useAssetStore((s) => s.selectedAssetId);
   const selectedNodeCode = useAssetStore((s) => s.selectedNodeCode);
 
   const setSelectedSiteId = useAssetStore((s) => s.setSelectedSiteId);
@@ -57,7 +58,10 @@ export function RoomItem({
       (!!query && !showAllRacks && visibleRacks.length > 0));
 
   const isActive =
-    selectedRoomId === room.id && !selectedRackId && !selectedNodeCode;
+    selectedRoomId === room.id &&
+    !selectedRackId &&
+    !selectedAssetId &&
+    !selectedNodeCode;
 
   const handleRoomClick = () => {
     if (isActive) {

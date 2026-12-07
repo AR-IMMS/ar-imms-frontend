@@ -11,6 +11,7 @@ import {
   ASSET_ENDPOINTS,
   ASSET_TOPOLOGY_ENDPOINTS,
 } from '@/lib/react-query/api-endpoint';
+import { normalizeQrResolutionResponse } from '@/features/web-dashboard/asset-management/lib/utils/qr-resolution-normalizer';
 import buildQueryString from '@/lib/utils/buildQueryString';
 import type {
   AssetApiAsset,
@@ -244,16 +245,18 @@ export const assetService = {
       method: 'DELETE',
     }),
 
-  resolveQr: (
+  resolveQr: async (
     value: string
-  ): Promise<AssetApiSingleResponse<AssetApiQrResolution>> =>
-    httpRequestSingle<AssetApiQrResolution>(
+  ): Promise<AssetApiSingleResponse<AssetApiQrResolution>> => {
+    const raw = await httpRequestSingle<unknown>(
       ASSET_ENDPOINTS.QR_BY_VALUE(value),
       {
         ...ASSET_REQUEST_OPTIONS,
         method: 'GET',
       }
-    ),
+    );
+    return normalizeQrResolutionResponse(raw);
+  },
 
   exportLabels: (
     format: LabelFormat,

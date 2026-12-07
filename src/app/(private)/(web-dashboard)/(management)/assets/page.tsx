@@ -1,6 +1,7 @@
 'use client';
 
 import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
+import { useAssetPermissions } from '@/features/web-dashboard/asset-management/hooks/useAssetPermissions';
 import {
   useDefaultDataCenterQuery,
   useSitesQuery,
@@ -25,6 +26,7 @@ import { TopologyPage } from '@/features/web-dashboard/asset-management/data-cen
 export default function AssetOverviewtPage() {
   const createEditRackModal = useAssetStore((s) => s.createEditRackModal);
   const setSiteModalState = useAssetStore((s) => s.setSiteModalState);
+  const { canManageAssets } = useAssetPermissions();
 
   const dataCenterQuery = useDefaultDataCenterQuery();
   const dataCenter = dataCenterQuery.data?.data;
@@ -90,37 +92,43 @@ export default function AssetOverviewtPage() {
               Build the layout from the top: a site holds rooms, and each room
               holds the racks you place on its floor grid.
             </p>
-            <button
-              type="button"
-              onClick={() =>
-                setSiteModalState({ isOpen: true, mode: 'create' })
-              }
-              className="rounded-lg px-4 py-2 text-xs label-mono bg-cyan text-primary-foreground font-semibold hover:brightness-110 transition"
-            >
-              Create first site
-            </button>
+            {canManageAssets && (
+              <button
+                type="button"
+                onClick={() =>
+                  setSiteModalState({ isOpen: true, mode: 'create' })
+                }
+                className="rounded-lg px-4 py-2 text-xs label-mono bg-cyan text-primary-foreground font-semibold hover:brightness-110 transition"
+              >
+                Create first site
+              </button>
+            )}
           </div>
         </div>
       ) : (
         <TopologyPage />
       )}
-      <SiteFormModal />
-      <RoomFormModal />
-      <RetireRoomModal />
-      <AssetFormModal />
-      <PendingLifecycleOpsModal />
       <QrLookupModal />
-      <ConfirmRetireModal />
-      <AssignUnmapNodeModal />
-      <ConfirmMoveAsset />
-      <RelocateRackModal />
-      <CreateEditRackModal
-        key={
-          createEditRackModal?.isOpen
-            ? createEditRackModal?.rackId || 'new'
-            : 'closed'
-        }
-      />
+      {canManageAssets && (
+        <>
+          <SiteFormModal />
+          <RoomFormModal />
+          <RetireRoomModal />
+          <AssetFormModal />
+          <PendingLifecycleOpsModal />
+          <ConfirmRetireModal />
+          <AssignUnmapNodeModal />
+          <ConfirmMoveAsset />
+          <RelocateRackModal />
+          <CreateEditRackModal
+            key={
+              createEditRackModal?.isOpen
+                ? createEditRackModal?.rackId || 'new'
+                : 'closed'
+            }
+          />
+        </>
+      )}
     </div>
   );
 }

@@ -158,6 +158,13 @@ export const UNAVAILABLE_FIELD_TEXT = 'N/A';
 export const DRAWER_FILTER_TABS = ['all', 'racks', 'nodes'] as const;
 export type DrawerFilterTab = (typeof DRAWER_FILTER_TABS)[number];
 
+export const DRAWER_SECTION_TABS = ['unmapped', 'retired'] as const;
+export type DrawerSectionTab = (typeof DRAWER_SECTION_TABS)[number];
+
+export const RETIRED_DRAWER_FILTER_TABS = ['all', 'rooms', 'nodes'] as const;
+export type RetiredDrawerFilterTab =
+  (typeof RETIRED_DRAWER_FILTER_TABS)[number];
+
 export const NODE_OPERATION_ACTION_LABEL: Record<NodeLifecycleAction, string> =
   {
     RETIRE: 'Retire Node',

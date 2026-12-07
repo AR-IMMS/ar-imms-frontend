@@ -244,7 +244,18 @@ function QrLookupContent({ onClose }: { onClose: () => void }) {
                     <span className="text-muted-foreground">Location</span>
                     <span className="tabular-nums text-foreground">
                       {resolution.target.current_location
-                        ? `${resolution.target.location_label ?? ''} · ${formatCellLabel(resolution.target.current_location.column, resolution.target.current_location.row)} · ${RACK_ROTATION_LABEL[resolution.target.current_location.rotation]}`
+                        ? [
+                            resolution.target.location_label,
+                            formatCellLabel(
+                              resolution.target.current_location.column,
+                              resolution.target.current_location.row
+                            ),
+                            RACK_ROTATION_LABEL[
+                              resolution.target.current_location.rotation
+                            ],
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
                         : 'Unplaced (in drawer)'}
                     </span>
                   </div>
@@ -254,7 +265,14 @@ function QrLookupContent({ onClose }: { onClose: () => void }) {
                   <span className="text-muted-foreground">Placement</span>
                   <span className="tabular-nums text-foreground">
                     {resolution.target.current_placement
-                      ? `U${resolution.target.current_placement.u_position} · Rack ${resolution.target.current_placement.rack_id}`
+                      ? `U${resolution.target.current_placement.u_position} · ${
+                          racksQuery.data?.data.find(
+                            (r) =>
+                              r.id ===
+                              resolution.target.current_placement?.rack_id
+                          )?.name ??
+                          `Rack ${resolution.target.current_placement.rack_id}`
+                        }`
                       : 'Unplaced (in drawer)'}
                   </span>
                 </div>

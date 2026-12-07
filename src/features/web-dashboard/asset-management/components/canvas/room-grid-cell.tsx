@@ -9,6 +9,7 @@ interface RoomGridCellProps {
   isWalkway: boolean;
   isWalkwayEditMode: boolean;
   isRoomRetired: boolean;
+  canManageAssets: boolean;
   isDragOver: boolean;
   canDropRack: boolean;
   onToggleWalkway: (_column: number, _row: number) => void;
@@ -29,6 +30,7 @@ export function RoomGridCell({
   isWalkway,
   isWalkwayEditMode,
   isRoomRetired,
+  canManageAssets,
   isDragOver,
   canDropRack,
   onToggleWalkway,
@@ -89,21 +91,23 @@ export function RoomGridCell({
     );
   }
 
+  const isCellDisabled = isRoomRetired || !canManageAssets;
+
   return (
     <button
       type="button"
-      disabled={isRoomRetired}
+      disabled={isCellDisabled}
       aria-label={
-        isRoomRetired ? `Free cell ${label}` : `Place rack at ${label}`
+        isCellDisabled ? `Free cell ${label}` : `Place rack at ${label}`
       }
       onMouseDown={(e) => e.stopPropagation()}
       onClick={() => {
-        if (!isRoomRetired) {
+        if (!isCellDisabled) {
           onCreateRackAtCell(column, row);
         }
       }}
       onDragOver={(e) => {
-        if (canDropRack && !isRoomRetired) {
+        if (canDropRack && !isCellDisabled) {
           e.preventDefault();
           e.dataTransfer.dropEffect = 'move';
           onRackDragOver(column, row);
@@ -111,14 +115,14 @@ export function RoomGridCell({
       }}
       onDragLeave={() => onRackDragLeave(column, row)}
       onDrop={(e) => {
-        if (!isRoomRetired) {
+        if (!isCellDisabled) {
           onRackDrop(e, column, row);
         }
       }}
       className={`group flex flex-col items-center justify-center rounded-2xl border p-6 transition-colors duration-150 select-none focus-visible:outline-2 focus-visible:outline-cyan ${
         isDragOver
           ? 'border-solid border-cyan bg-cyan/10 text-cyan'
-          : isRoomRetired
+          : isCellDisabled
             ? 'cursor-default border-dashed border-border/20 bg-background/15 text-muted-foreground/50'
             : 'cursor-pointer border-dashed border-border/25 bg-background/20 light:bg-secondary/15 text-muted-foreground hover:border-cyan/40 hover:bg-cyan/5 hover:text-foreground'
       }`}
@@ -129,7 +133,7 @@ export function RoomGridCell({
       <span className="mt-1 font-mono text-[9px] tabular-nums text-muted-foreground/50">
         {label}
       </span>
-      {!isRoomRetired && (
+      {!isCellDisabled && (
         <span className="mt-3 inline-flex items-center gap-1 rounded-md border border-border/40 bg-surface-1/70 px-2 py-1 font-mono text-[9px] text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
           <Plus className="size-3 text-cyan-ice" />
           Place rack

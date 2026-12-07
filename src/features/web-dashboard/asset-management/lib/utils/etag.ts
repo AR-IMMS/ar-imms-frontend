@@ -34,6 +34,15 @@ export function extractRoomEtag(
   return null;
 }
 
+/** Extracts `ETag-Source` header (cross-Room moves) when exposed by CORS/proxy. */
+export function extractSourceRoomEtag(headers?: Headers | null): string | null {
+  const sourceEtag = headers?.get('etag-source')?.trim();
+  if (sourceEtag && STRONG_ETAG_REGEX.test(sourceEtag)) {
+    return sourceEtag;
+  }
+  return null;
+}
+
 /** Maps `layout_revisions` from a rack layout mutation into Room ETag entries. */
 export function extractLayoutRevisionsMap(
   revisions?: Array<{ room_id: string; revision: number }>
@@ -62,8 +71,12 @@ export function isLayoutConflictError(error: unknown): boolean {
   return isApiError(error) && (error.status === 412 || error.status === 428);
 }
 
-export function isRoomRetiredError(error: unknown): boolean {
+export function isConflictError(error: unknown): boolean {
   return isApiError(error) && error.status === 409;
+}
+
+export function isRoomRetiredError(error: unknown): boolean {
+  return isConflictError(error);
 }
 
 export function isNodeLifecyclePendingError(error: unknown): boolean {

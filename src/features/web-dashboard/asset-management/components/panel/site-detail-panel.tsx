@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { X, Server, Layers, Rows3, Pencil, Plus } from 'lucide-react';
 import { useAssetStore } from '../../hooks/useAssetStore';
+import { useAssetPermissions } from '../../hooks/useAssetPermissions';
 import Stat from '@/components/common/stat';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import {
@@ -22,6 +23,7 @@ export function SiteDetailPanel({ onClose }: SiteDetailPanelProps) {
   const setSelectedRoomId = useAssetStore((s) => s.setSelectedRoomId);
   const setSiteModalState = useAssetStore((s) => s.setSiteModalState);
   const setRoomModalState = useAssetStore((s) => s.setRoomModalState);
+  const { canManageAssets } = useAssetPermissions();
 
   const siteId = selectedSiteId ?? '';
   const siteQuery = useSiteQuery(siteId, !!siteId);
@@ -80,22 +82,24 @@ export function SiteDetailPanel({ onClose }: SiteDetailPanelProps) {
               )}
             </div>
             <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() =>
-                  setSiteModalState({
-                    isOpen: true,
-                    mode: 'edit',
-                    siteId: selectedSiteId,
-                  })
-                }
-                disabled={!site}
-                aria-label="Edit site"
-                title="Edit site"
-                className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-cyan disabled:opacity-40"
-              >
-                <Pencil className="size-4" />
-              </button>
+              {canManageAssets && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSiteModalState({
+                      isOpen: true,
+                      mode: 'edit',
+                      siteId: selectedSiteId,
+                    })
+                  }
+                  disabled={!site}
+                  aria-label="Edit site"
+                  title="Edit site"
+                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-cyan disabled:opacity-40"
+                >
+                  <Pencil className="size-4" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onClose}
@@ -144,19 +148,21 @@ export function SiteDetailPanel({ onClose }: SiteDetailPanelProps) {
                 <Layers className="size-3 text-cyan-ice" />
                 ROOMS ({rooms.length})
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setRoomModalState({
-                    isOpen: true,
-                    mode: 'create',
-                    siteId: selectedSiteId,
-                  })
-                }
-                className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 font-mono text-[10px] text-cyan-ice transition-colors hover:border-cyan/40 hover:bg-cyan/10"
-              >
-                <Plus className="size-3" /> ADD ROOM
-              </button>
+              {canManageAssets && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRoomModalState({
+                      isOpen: true,
+                      mode: 'create',
+                      siteId: selectedSiteId,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 font-mono text-[10px] text-cyan-ice transition-colors hover:border-cyan/40 hover:bg-cyan/10"
+                >
+                  <Plus className="size-3" /> ADD ROOM
+                </button>
+              )}
             </div>
 
             {roomsQuery.isLoading ? (

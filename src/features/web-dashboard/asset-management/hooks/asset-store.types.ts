@@ -1,3 +1,4 @@
+import type { DrawerSectionTab } from '../lib/constant';
 import type { RoomMapCell } from '@/types/asset-topology';
 import type {
   AssetApiQrMapping,
@@ -112,6 +113,7 @@ export interface AssetStoreState {
 
   activePanelType: AssetPanelType;
   isUnmappedDrawerOpen: boolean;
+  activeDrawerSection: DrawerSectionTab;
 
   roomEtags: Record<string, string>;
   isWalkwayEditMode: boolean;
@@ -162,6 +164,7 @@ export interface AssetStoreState {
 
   setActivePanelType: (_type: AssetPanelType) => void;
   setIsUnmappedDrawerOpen: (_isOpen: boolean) => void;
+  setActiveDrawerSection: (_section: DrawerSectionTab) => void;
 
   setRoomEtag: (_roomId: string, _etag: string) => void;
   setRoomEtags: (_entries: Record<string, string>) => void;

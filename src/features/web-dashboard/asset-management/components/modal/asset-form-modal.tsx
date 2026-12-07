@@ -109,6 +109,7 @@ function AssetForm({
   const setIsUnmappedDrawerOpen = useAssetStore(
     (s) => s.setIsUnmappedDrawerOpen
   );
+  const setActiveDrawerSection = useAssetStore((s) => s.setActiveDrawerSection);
 
   const registerAsset = useRegisterAssetMutation();
   const updateAsset = useUpdateAssetMutation();
@@ -157,6 +158,7 @@ function AssetForm({
             setSelectedAssetId(res.data.id);
             setSelectedNodeCode(res.data.id);
             setActivePanelType('node');
+            setActiveDrawerSection('unmapped');
             setIsUnmappedDrawerOpen(true);
             setAssetModalState(null);
           },
@@ -218,11 +220,16 @@ function AssetForm({
 
         <div className="space-y-1">
           <label htmlFor="asset-name" className={LABEL_CLASS}>
-            Node name
+            Node name{' '}
+            <span className="text-critical" aria-hidden="true">
+              *
+            </span>
           </label>
           <input
             id="asset-name"
             type="text"
+            required
+            aria-required="true"
             autoFocus
             disabled={isPending || isRetired}
             value={name}
@@ -234,7 +241,10 @@ function AssetForm({
 
         <div className="space-y-1">
           <label htmlFor="asset-model" className={LABEL_CLASS}>
-            Model ID
+            Model ID{' '}
+            <span className="ml-1 text-[10px] font-normal lowercase text-muted-foreground/60">
+              (optional)
+            </span>
           </label>
           <input
             id="asset-model"
@@ -249,7 +259,10 @@ function AssetForm({
 
         <div className="space-y-1">
           <label htmlFor="asset-serial" className={LABEL_CLASS}>
-            Manufacturer serial number
+            Manufacturer serial number{' '}
+            <span className="ml-1 text-[10px] font-normal lowercase text-muted-foreground/60">
+              (optional)
+            </span>
           </label>
           <input
             id="asset-serial"
@@ -266,26 +279,31 @@ function AssetForm({
           <p className="text-[11px] text-critical">{error}</p>
         )}
 
-        <div className="flex items-center justify-end gap-3 border-t border-[#25304A] pt-4">
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={handleClose}
-            className="px-4 py-2 text-xs font-mono rounded-lg border border-border/30 text-muted-foreground hover:text-foreground hover:bg-white/5 transition disabled:opacity-40"
-          >
-            CANCEL
-          </button>
-          <button
-            type="submit"
-            disabled={isPending || !!error || isRetired}
-            className="px-4 py-2 text-xs font-mono rounded-lg bg-cyan text-primary-foreground font-semibold hover:brightness-110 transition disabled:opacity-40"
-          >
-            {isPending
-              ? 'SAVING...'
-              : mode === 'edit'
-                ? 'SAVE CHANGES'
-                : 'REGISTER NODE'}
-          </button>
+        <div className="flex items-center justify-between gap-3 border-t border-[#25304A] pt-4">
+          <span className="font-mono text-[10px] text-muted-foreground/75">
+            <span className="text-critical">*</span> Required field
+          </span>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={handleClose}
+              className="px-4 py-2 text-xs font-mono rounded-lg border border-border/30 text-muted-foreground hover:text-foreground hover:bg-white/5 transition disabled:opacity-40"
+            >
+              CANCEL
+            </button>
+            <button
+              type="submit"
+              disabled={isPending || !!error || isRetired}
+              className="px-4 py-2 text-xs font-mono rounded-lg bg-cyan text-primary-foreground font-semibold hover:brightness-110 transition disabled:opacity-40"
+            >
+              {isPending
+                ? 'SAVING...'
+                : mode === 'edit'
+                  ? 'SAVE CHANGES'
+                  : 'REGISTER NODE'}
+            </button>
+          </div>
         </div>
       </form>
     </ModalLayout>

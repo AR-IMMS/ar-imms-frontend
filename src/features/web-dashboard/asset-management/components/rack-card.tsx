@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ArrowLeftRight, Pencil, RotateCw, Server } from 'lucide-react';
+import { Server } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMoveRackMutation } from '@/hooks/asset/use-asset-mutations';
 import {
@@ -15,6 +15,7 @@ import { ASSET_PAGE_SIZE_MAX, RACK_ROTATION_LABEL } from '../lib/constant';
 import { handleRoomLayoutConflict } from '../lib/utils/etag';
 import { getNextRackRotation } from '../lib/utils/room-grid';
 import { RackNodeList } from './canvas/rack-node-list';
+import { RackCardActions } from './rack-card-actions';
 
 interface RackCardProps {
   rack: RoomMapRack;
@@ -22,6 +23,7 @@ interface RackCardProps {
   roomName: string;
   isRoomRetired: boolean;
   isWalkwayEditMode: boolean;
+  canManageAssets: boolean;
 }
 
 export function RackCard({
@@ -30,6 +32,7 @@ export function RackCard({
   roomName,
   isRoomRetired,
   isWalkwayEditMode,
+  canManageAssets,
 }: RackCardProps) {
   const selectedRackId = useAssetStore((s) => s.selectedRackId);
   const selectedAssetId = useAssetStore((s) => s.selectedAssetId);
@@ -83,7 +86,7 @@ export function RackCard({
   const isSelectedRack = selectedRackId === rack.rack_id;
   const isDragOver = dragOverRackId === rack.rack_id;
   const isRotating = moveRackMutation.isPending || isResolvingRotate;
-  const isInteractive = !isRoomRetired && !isWalkwayEditMode;
+  const isInteractive = !isRoomRetired && !isWalkwayEditMode && canManageAssets;
 
   const handleQuickRotate = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -254,50 +257,23 @@ export function RackCard({
 
           <div className="flex shrink-0 items-center gap-1">
             {isInteractive && (
-              <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/rack:opacity-100 group-focus-within/rack:opacity-100">
-                <button
-                  type="button"
-                  onClick={handleQuickRotate}
-                  disabled={isRotating}
-                  aria-label={`Rotate ${displayName} 90 degrees`}
-                  title="Rotate +90°"
-                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/10 hover:text-cyan focus-visible:outline-2 focus-visible:outline-cyan disabled:opacity-40"
-                >
-                  <RotateCw
-                    className={`size-3 ${isRotating ? 'animate-spin' : ''}`}
-                  />
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setCreateEditRackModal({
-                      isOpen: true,
-                      rackId: rack.rack_id,
-                    });
-                  }}
-                  aria-label={`Edit ${displayName}`}
-                  title="Edit rack"
-                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/10 hover:text-cyan focus-visible:outline-2 focus-visible:outline-cyan"
-                >
-                  <Pencil className="size-3" />
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setRelocateRackModalState({
-                      isOpen: true,
-                      rackId: rack.rack_id,
-                    });
-                  }}
-                  aria-label={`Relocate ${displayName}`}
-                  title="Relocate rack"
-                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/10 hover:text-cyan focus-visible:outline-2 focus-visible:outline-cyan"
-                >
-                  <ArrowLeftRight className="size-3" />
-                </button>
-              </div>
+              <RackCardActions
+                displayName={displayName}
+                isRotating={isRotating}
+                onQuickRotate={handleQuickRotate}
+                onEdit={() =>
+                  setCreateEditRackModal({
+                    isOpen: true,
+                    rackId: rack.rack_id,
+                  })
+                }
+                onRelocate={() =>
+                  setRelocateRackModalState({
+                    isOpen: true,
+                    rackId: rack.rack_id,
+                  })
+                }
+              />
             )}
             <Server className="size-3.5 text-cyan-ice/75" />
           </div>

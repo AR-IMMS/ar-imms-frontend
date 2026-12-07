@@ -36,6 +36,12 @@ export default function parseProblemResponse(
           ? value.requestId
           : '',
     trace_id: typeof value.trace_id === 'string' ? value.trace_id : undefined,
+    operation_id:
+      typeof value.operation_id === 'string'
+        ? value.operation_id
+        : typeof value.operationId === 'string'
+          ? value.operationId
+          : undefined,
     errors: parseFieldErrors(value.errors),
   };
 }

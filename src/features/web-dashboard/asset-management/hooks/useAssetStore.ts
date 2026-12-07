@@ -31,7 +31,8 @@ export const useAssetStore = create<AssetStoreState>()((set) => ({
   selectedNodeCode: null,
 
   activePanelType: null,
-  isUnmappedDrawerOpen: true,
+  isUnmappedDrawerOpen: false,
+  activeDrawerSection: 'unmapped',
 
   // ETag & Walkway Editor State
   roomEtags: {},
@@ -75,6 +76,7 @@ export const useAssetStore = create<AssetStoreState>()((set) => ({
       selectedRoomId: null,
       selectedRackId: null,
       selectedAssetId: null,
+      selectedNodeCode: null,
       isWalkwayEditMode: false,
       draftWalkwayCells: null,
       activePanelType: siteId ? 'site' : null,
@@ -86,6 +88,7 @@ export const useAssetStore = create<AssetStoreState>()((set) => ({
       selectedRoomId: roomId,
       selectedRackId: null,
       selectedAssetId: null,
+      selectedNodeCode: null,
       isWalkwayEditMode: false,
       draftWalkwayCells: null,
       activePanelType: roomId ? 'room' : null,
@@ -131,6 +134,7 @@ export const useAssetStore = create<AssetStoreState>()((set) => ({
   setActivePanelType: (type) => set({ activePanelType: type }),
 
   setIsUnmappedDrawerOpen: (isOpen) => set({ isUnmappedDrawerOpen: isOpen }),
+  setActiveDrawerSection: (section) => set({ activeDrawerSection: section }),
 
   // ETag & Walkway Editor Actions
   setRoomEtag: (roomId, etag) =>

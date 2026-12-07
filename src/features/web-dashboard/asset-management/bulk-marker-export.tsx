@@ -9,7 +9,7 @@ import {
   useExportAssetLabelsMutation,
 } from '@/hooks/asset/use-asset-mutations';
 import {
-  useAssetListQuery,
+  useInfiniteAssetListQuery,
   useRackListQuery,
 } from '@/hooks/asset/use-asset-queries';
 import { isApiError } from '@/lib/utils/parseProblemResponse';
@@ -35,7 +35,9 @@ import {
 
 export default function BulkMarkerExport({ onClose }: { onClose: () => void }) {
   const racksQuery = useRackListQuery({}, true);
-  const assetsQuery = useAssetListQuery({ page_size: ASSET_PAGE_SIZE_MAX });
+  const assetsQuery = useInfiniteAssetListQuery({
+    page_size: ASSET_PAGE_SIZE_MAX,
+  });
   const qrMappings = useAssetStore((s) => s.qrMappings);
   const setQrMapping = useAssetStore((s) => s.setQrMapping);
 
@@ -66,7 +68,7 @@ export default function BulkMarkerExport({ onClose }: { onClose: () => void }) {
     [racksQuery.data]
   );
   const allNodes = useMemo(
-    () => assetsQuery.data?.data ?? [],
+    () => assetsQuery.data?.pages.flatMap((page) => page.data) ?? [],
     [assetsQuery.data]
   );
 
@@ -226,6 +228,17 @@ export default function BulkMarkerExport({ onClose }: { onClose: () => void }) {
     );
   };
 
+  const toggleTargetId = (
+    setter: React.Dispatch<React.SetStateAction<Set<string>>>,
+    id: string,
+    otherCount: number
+  ) => {
+    setExportError(null);
+    setter((prev) =>
+      toggleIdWithLimit(prev, id, otherCount, LABEL_EXPORT_MAX_TARGETS)
+    );
+  };
+
   return (
     <ModalLayout
       onClose={isBusy ? () => undefined : onClose}
@@ -241,6 +254,9 @@ export default function BulkMarkerExport({ onClose }: { onClose: () => void }) {
             nodes={visibleNodes}
             retiredCount={retiredCount}
             isLoading={racksQuery.isLoading || assetsQuery.isLoading}
+            hasMoreNodes={Boolean(assetsQuery.hasNextPage)}
+            isFetchingMoreNodes={assetsQuery.isFetchingNextPage}
+            onLoadMoreNodes={() => assetsQuery.fetchNextPage()}
             filterTab={filterTab}
             searchQuery={searchQuery}
             showRetired={showRetired}
@@ -251,28 +267,12 @@ export default function BulkMarkerExport({ onClose }: { onClose: () => void }) {
             onChangeFilterTab={setFilterTab}
             onChangeSearch={setSearchQuery}
             onToggleShowRetired={() => setShowRetired((prev) => !prev)}
-            onToggleRack={(id) => {
-              setExportError(null);
-              setSelectedRackIds((p) =>
-                toggleIdWithLimit(
-                  p,
-                  id,
-                  selectedAssetIds.size,
-                  LABEL_EXPORT_MAX_TARGETS
-                )
-              );
-            }}
-            onToggleNode={(id) => {
-              setExportError(null);
-              setSelectedAssetIds((p) =>
-                toggleIdWithLimit(
-                  p,
-                  id,
-                  selectedRackIds.size,
-                  LABEL_EXPORT_MAX_TARGETS
-                )
-              );
-            }}
+            onToggleRack={(id) =>
+              toggleTargetId(setSelectedRackIds, id, selectedAssetIds.size)
+            }
+            onToggleNode={(id) =>
+              toggleTargetId(setSelectedAssetIds, id, selectedRackIds.size)
+            }
             onSelectVisible={handleSelectVisible}
             onClearSelection={() => {
               setExportError(null);

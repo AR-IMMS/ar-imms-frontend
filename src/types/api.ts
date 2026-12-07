@@ -60,6 +60,7 @@ export interface ErrorResponse {
   code: string;
   request_id: string;
   trace_id?: string;
+  operation_id?: string;
   errors?: FieldError[];
 }
 
@@ -72,6 +73,7 @@ export interface ApiError {
   instance?: string;
   requestId?: string;
   traceId?: string;
+  operationId?: string;
   retryAfter?: string;
   errors?: FieldError[];
 }

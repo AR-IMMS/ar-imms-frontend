@@ -1,21 +1,17 @@
 'use client';
 
-import { History, QrCode } from 'lucide-react';
+import { History } from 'lucide-react';
 import { formatToExactDateTime } from '@/lib/utils/formatTime';
 import type { AssetApiPlacementHistoryEntry } from '@/types/assets';
 
 interface NodePlacementHistoryProps {
   entries: AssetApiPlacementHistoryEntry[];
   isLoading: boolean;
-  canOpenQr: boolean;
-  onOpenQr: () => void;
 }
 
 export function NodePlacementHistory({
   entries,
   isLoading,
-  canOpenQr,
-  onOpenQr,
 }: NodePlacementHistoryProps) {
   return (
     <div className="space-y-2.5">
@@ -24,14 +20,6 @@ export function NodePlacementHistory({
           <History className="size-3.5 text-cyan-ice" /> PLACEMENT HISTORY (
           {entries.length})
         </div>
-        <button
-          type="button"
-          disabled={!canOpenQr}
-          onClick={onOpenQr}
-          className="inline-flex items-center gap-1 rounded border border-cyan/30 bg-cyan/5 px-2 py-1 font-mono text-[9px] font-bold text-cyan transition hover:bg-cyan/15 disabled:opacity-40"
-        >
-          <QrCode className="size-3" /> QR
-        </button>
       </div>
 
       {isLoading ? (

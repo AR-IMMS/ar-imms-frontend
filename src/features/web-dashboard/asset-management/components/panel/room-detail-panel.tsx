@@ -2,12 +2,14 @@
 
 import { X, Pencil, Archive, Server, Grid3x3, Route } from 'lucide-react';
 import { useAssetStore } from '../../hooks/useAssetStore';
+import { useAssetPermissions } from '../../hooks/useAssetPermissions';
 import { useRoomMapWithEtag } from '../../hooks/useRoomMapWithEtag';
 import Stat from '@/components/common/stat';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
 import { ROOM_STATUS_COLOR } from '../../lib/constant';
 import { formatRoomSize, mmToMetres } from '../../lib/utils/room-format';
+import { RoomPlacedRacksSection } from './room-placed-racks-section';
 
 interface RoomDetailPanelProps {
   onClose: () => void;
@@ -24,6 +26,7 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
   const setRetireRoomModalState = useAssetStore(
     (s) => s.setRetireRoomModalState
   );
+  const { canManageAssets } = useAssetPermissions();
 
   const roomId = selectedRoomId ?? '';
   const roomQuery = useRoomQuery(roomId, !!roomId);
@@ -85,40 +88,44 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
               )}
             </div>
             <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() =>
-                  setRoomModalState({
-                    isOpen: true,
-                    mode: 'edit',
-                    siteId: room?.site_id ?? selectedSiteId ?? '',
-                    roomId: selectedRoomId,
-                  })
-                }
-                disabled={!room || isRetired}
-                aria-label="Edit room"
-                title="Edit room"
-                className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-cyan disabled:opacity-40"
-              >
-                <Pencil className="size-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  room &&
-                  setRetireRoomModalState({
-                    roomId: room.id,
-                    roomName: room.name,
-                    activeRackCount: capacity?.active_rack_count ?? 0,
-                  })
-                }
-                disabled={!room || !roomMap || isRetired}
-                aria-label="Retire room"
-                title="Retire room"
-                className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-red-400 disabled:opacity-40"
-              >
-                <Archive className="size-4" />
-              </button>
+              {canManageAssets && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRoomModalState({
+                        isOpen: true,
+                        mode: 'edit',
+                        siteId: room?.site_id ?? selectedSiteId ?? '',
+                        roomId: selectedRoomId,
+                      })
+                    }
+                    disabled={!room || isRetired}
+                    aria-label="Edit room"
+                    title="Edit room"
+                    className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-cyan disabled:opacity-40"
+                  >
+                    <Pencil className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      room &&
+                      setRetireRoomModalState({
+                        roomId: room.id,
+                        roomName: room.name,
+                        activeRackCount: capacity?.active_rack_count ?? 0,
+                      })
+                    }
+                    disabled={!room || !roomMap || isRetired}
+                    aria-label="Retire room"
+                    title="Retire room"
+                    className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-red-400 disabled:opacity-40"
+                  >
+                    <Archive className="size-4" />
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={onClose}
@@ -238,77 +245,38 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
           </div>
 
           {/* Walkway editing toggle */}
-          <div className="flex items-center justify-between gap-3 panel light:bg-secondary p-3">
-            <div className="text-xs">
-              <div className="font-semibold text-foreground">Walkways</div>
-              <div className="text-[11px] text-muted-foreground">
-                Edit mode is {isWalkwayEditMode ? 'on' : 'off'}
+          {canManageAssets && (
+            <div className="flex items-center justify-between gap-3 panel light:bg-secondary p-3">
+              <div className="text-xs">
+                <div className="font-semibold text-foreground">Walkways</div>
+                <div className="text-[11px] text-muted-foreground">
+                  Edit mode is {isWalkwayEditMode ? 'on' : 'off'}
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={() => setIsWalkwayEditMode(!isWalkwayEditMode)}
+                disabled={!room || isRetired}
+                aria-pressed={isWalkwayEditMode}
+                className={`rounded-lg border px-3 py-1.5 font-mono text-xs transition-colors duration-150 disabled:opacity-40 ${
+                  isWalkwayEditMode
+                    ? 'border-cyan/50 bg-cyan/10 text-cyan'
+                    : 'border-border text-foreground hover:border-cyan/40'
+                }`}
+              >
+                {isWalkwayEditMode ? 'Stop editing' : 'Edit walkways'}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsWalkwayEditMode(!isWalkwayEditMode)}
-              disabled={!room || isRetired}
-              aria-pressed={isWalkwayEditMode}
-              className={`rounded-lg border px-3 py-1.5 font-mono text-xs transition-colors duration-150 disabled:opacity-40 ${
-                isWalkwayEditMode
-                  ? 'border-cyan/50 bg-cyan/10 text-cyan'
-                  : 'border-border text-foreground hover:border-cyan/40'
-              }`}
-            >
-              {isWalkwayEditMode ? 'Stop editing' : 'Edit walkways'}
-            </button>
-          </div>
+          )}
 
-          {/* Placed racks */}
-          <div className="space-y-3">
-            <div className="flex items-center gap-1.5 font-bold text-xs text-muted-foreground border-b border-[#25304A]/70 pb-1">
-              <Server className="size-3 text-emerald-400" />
-              PLACED RACKS ({roomMap?.racks.length ?? 0})
-            </div>
-            {isMapLoading ? (
-              <div className="space-y-2" aria-busy="true">
-                {[0, 1].map((i) => (
-                  <div
-                    key={i}
-                    className="h-12 rounded-lg bg-white/5 light:bg-black/5 animate-pulse"
-                  />
-                ))}
-              </div>
-            ) : !roomMap || roomMap.racks.length === 0 ? (
-              <div className="panel light:bg-secondary p-4 text-center text-xs text-muted-foreground">
-                No racks placed in this room yet.
-              </div>
-            ) : (
-              <ul className="space-y-1.5">
-                {roomMap.racks.map((rack) => (
-                  <li key={rack.rack_id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedRackId(rack.rack_id);
-                        setActivePanelType('rack');
-                      }}
-                      className="panel light:bg-primary flex w-full items-center justify-between gap-3 p-3 text-left text-xs transition-colors duration-150 hover:border-cyan/40 hover:bg-cyan/5 hover:light:bg-primary/80"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate font-mono font-semibold text-foreground/90 light:text-background">
-                          {rack.name}
-                        </div>
-                        <div className="mt-0.5 font-mono text-[10px] text-muted-foreground/70 light:text-background/80">
-                          {rack.location_label}
-                        </div>
-                      </div>
-                      <div className="shrink-0 text-right font-mono text-[10px] tabular-nums text-muted-foreground/70 light:text-background/80">
-                        <div>{rack.u_capacity}U</div>
-                        <div>{rack.rotation}°</div>
-                      </div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          <RoomPlacedRacksSection
+            racks={roomMap?.racks ?? []}
+            isLoading={isMapLoading}
+            onSelectRack={(rackId) => {
+              setSelectedRackId(rackId);
+              setActivePanelType('rack');
+            }}
+          />
         </div>
       </div>
     </div>

@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
 import { useMoveRackMutation } from '@/hooks/asset/use-asset-mutations';
 import { useAssetStore } from './hooks/useAssetStore';
+import { useAssetPermissions } from './hooks/useAssetPermissions';
 import {
   resolveRoomEtag,
   useRoomMapWithEtag,
@@ -46,6 +47,7 @@ export function TopologyPage() {
     resetSelection,
   } = useAssetStore();
 
+  const { canManageAssets } = useAssetPermissions();
   const roomId = selectedRoomId ?? '';
   const roomQuery = useRoomQuery(roomId, !!roomId);
   const {
@@ -144,7 +146,7 @@ export function TopologyPage() {
   };
 
   const handleCreateRackAtCell = (column: number, row: number) => {
-    if (!roomMap || roomMap.status === 'RETIRED') return;
+    if (!canManageAssets || !roomMap || roomMap.status === 'RETIRED') return;
     setCreateEditRackModal({
       isOpen: true,
       roomId: roomMap.id,
@@ -166,7 +168,13 @@ export function TopologyPage() {
 
   const handleRackDrop = (e: React.DragEvent, column: number, row: number) => {
     e.preventDefault();
-    if (!draggedAsset || draggedAsset.type !== 'rack' || !roomMap) return;
+    if (
+      !canManageAssets ||
+      !draggedAsset ||
+      draggedAsset.type !== 'rack' ||
+      !roomMap
+    )
+      return;
 
     const rackId = draggedAsset.id;
     const sourceRoomId = draggedAsset.sourceRoomId ?? null;
@@ -232,10 +240,12 @@ export function TopologyPage() {
             isMapError={isMapError}
             activeWalkwayCells={activeWalkwayCells}
             isWalkwayEditMode={isWalkwayEditMode}
-            canDropRack={draggedAsset?.type === 'rack'}
+            canManageAssets={canManageAssets}
+            canDropRack={canManageAssets && draggedAsset?.type === 'rack'}
             dragOverGridCell={dragOverGridCell}
             onRetryMap={() => refetchMap()}
             onEditRoomDimensions={() =>
+              canManageAssets &&
               roomMap &&
               setRoomModalState({
                 isOpen: true,
@@ -244,7 +254,10 @@ export function TopologyPage() {
                 roomId: roomMap.id,
               })
             }
-            onToggleWalkwayMode={() => setIsWalkwayEditMode(!isWalkwayEditMode)}
+            onToggleWalkwayMode={() => {
+              if (!canManageAssets) return;
+              setIsWalkwayEditMode(!isWalkwayEditMode);
+            }}
             onToggleWalkwayCell={handleToggleWalkwayCell}
             onCreateRackAtCell={handleCreateRackAtCell}
             onRackDragOver={handleRackDragOver}

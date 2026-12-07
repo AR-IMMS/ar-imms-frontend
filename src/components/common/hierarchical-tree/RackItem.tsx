@@ -34,6 +34,7 @@ export function RackItem({
   const pathname = usePathname();
 
   const selectedRackId = useAssetStore((s) => s.selectedRackId);
+  const selectedAssetId = useAssetStore((s) => s.selectedAssetId);
   const selectedNodeCode = useAssetStore((s) => s.selectedNodeCode);
 
   const setSelectedRoomId = useAssetStore((s) => s.setSelectedRoomId);
@@ -46,7 +47,8 @@ export function RackItem({
   );
   const setActivePanelType = useAssetStore((s) => s.setActivePanelType);
 
-  const isActive = selectedRackId === rack.id && !selectedNodeCode;
+  const isActive =
+    selectedRackId === rack.id && !selectedAssetId && !selectedNodeCode;
   const isExpandable = maxLevel === 'node';
   const rackOpen =
     isExpandable && (openNodes[rack.id] ?? selectedRackId === rack.id);
@@ -74,13 +76,13 @@ export function RackItem({
     }
 
     setSelectedRoomId(roomId, siteId);
+    setSelectedNodeCode(null);
+    setSelectedAssetId(null);
     setSelectedRackId(rack.id);
     if (pathname.startsWith('/assets')) {
       setIsUnmappedDrawerOpen(false);
       setActivePanelType('rack');
     } else if (pathname.startsWith('/monitoring')) {
-      setSelectedNodeCode(null);
-      setSelectedAssetId(null);
       router.push(`/monitoring/${rack.id}`);
     }
   };

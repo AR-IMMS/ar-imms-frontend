@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowLeftRight } from 'lucide-react';
+// import { ArrowLeftRight } from 'lucide-react';
 import { toast } from 'sonner';
 import ModalLayout from '@/components/layout/modal-layout';
 import { useUpdateRackApiMutation } from '@/hooks/asset/use-asset-mutations';
 import { useRackQuery } from '@/hooks/asset/use-asset-queries';
-import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
+// import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
 import type { AssetApiUpdateRackRequest, RackRotation } from '@/types/assets';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { ASSET_NAME_MAX_LENGTH } from '../../lib/constant';
@@ -56,9 +56,9 @@ function EditRackForm({
   rackId,
   initialName,
   initialCapacity,
-  currentRoomId,
-  locationLabel,
-  rotation,
+  // currentRoomId,
+  // locationLabel,
+  // rotation,
 }: {
   rackId: string;
   initialName: string;
@@ -68,11 +68,11 @@ function EditRackForm({
   rotation: RackRotation | null;
 }) {
   const setCreateEditRackModal = useAssetStore((s) => s.setCreateEditRackModal);
-  const setRelocateRackModalState = useAssetStore(
-    (s) => s.setRelocateRackModalState
-  );
+  // const setRelocateRackModalState = useAssetStore(
+  //   (s) => s.setRelocateRackModalState
+  // );
 
-  const roomQuery = useRoomQuery(currentRoomId ?? '', !!currentRoomId);
+  // const roomQuery = useRoomQuery(currentRoomId ?? '', !!currentRoomId);
   const updateRack = useUpdateRackApiMutation();
   const isPending = updateRack.isPending;
 
@@ -160,7 +160,7 @@ function EditRackForm({
           />
         </div>
 
-        <div className="panel p-3 flex items-center justify-between gap-3">
+        {/* <div className="panel p-3 flex items-center justify-between gap-3">
           <div className="min-w-0 text-xs">
             <div className="label-mono text-[10px] text-muted-foreground">
               Current location
@@ -183,7 +183,7 @@ function EditRackForm({
             <ArrowLeftRight className="size-3.5" />
             Relocate
           </button>
-        </div>
+        </div> */}
 
         {error && <p className="text-[11px] text-critical">{error}</p>}
 

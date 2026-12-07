@@ -146,7 +146,7 @@ export default function HierarchicalTree({
         </div>
 
         {/* Tree List */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar space-y-1 font-mono text-xs pr-1">
+        <div className="pb-5 flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar space-y-1 font-mono text-xs pr-1">
           {sitesQuery.isError ? (
             <div className="space-y-2 py-6 text-center text-[11px] text-muted-foreground">
               <p>Could not load sites.</p>

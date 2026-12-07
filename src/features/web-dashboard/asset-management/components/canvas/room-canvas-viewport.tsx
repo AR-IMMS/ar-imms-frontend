@@ -30,6 +30,7 @@ interface RoomCanvasViewportProps {
   isMapError: boolean;
   activeWalkwayCells: RoomMapCell[];
   isWalkwayEditMode: boolean;
+  canManageAssets: boolean;
   canDropRack: boolean;
   dragOverGridCell: { row: number; col: number } | null;
   onRetryMap: () => void;
@@ -52,6 +53,7 @@ export function RoomCanvasViewport({
   isMapError,
   activeWalkwayCells,
   isWalkwayEditMode,
+  canManageAssets,
   canDropRack,
   dragOverGridCell,
   onRetryMap,
@@ -132,7 +134,7 @@ export function RoomCanvasViewport({
             smaller than grid snap ({roomMap.grid_snap_mm} mm). Resize the room
             to place racks.
           </p>
-          {!isRoomRetired && (
+          {!isRoomRetired && canManageAssets && (
             <button
               type="button"
               onClick={onEditRoomDimensions}
@@ -149,7 +151,7 @@ export function RoomCanvasViewport({
   return (
     <>
       {isRoomRetired && (
-        <div className="absolute top-4 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-critical/40 bg-critical/10 px-4 py-2 font-mono text-xs text-critical backdrop-blur-md">
+        <div className="absolute top-14 left-1/2 z-30 -translate-x-1/2 rounded-lg border border-critical/40 bg-critical/10 px-4 py-2 font-mono text-xs text-critical backdrop-blur-md">
           Retired room — floor map is read-only
         </div>
       )}
@@ -188,6 +190,7 @@ export function RoomCanvasViewport({
                 roomName={roomName}
                 activeWalkwayCells={activeWalkwayCells}
                 isWalkwayEditMode={isWalkwayEditMode}
+                canManageAssets={canManageAssets}
                 canDropRack={canDropRack}
                 dragOverGridCell={dragOverGridCell}
                 onToggleWalkway={onToggleWalkwayCell}
@@ -210,7 +213,7 @@ export function RoomCanvasViewport({
                 I={RotateCcw}
                 label="Reset Zoom"
               />
-              {!isRoomRetired && (
+              {!isRoomRetired && canManageAssets && (
                 <button
                   type="button"
                   onClick={onToggleWalkwayMode}

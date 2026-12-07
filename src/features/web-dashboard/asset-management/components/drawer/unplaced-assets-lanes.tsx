@@ -1,16 +1,19 @@
 'use client';
 
-import { Cpu, Server } from 'lucide-react';
+import { Cpu, LoaderCircle, Server } from 'lucide-react';
 import type { AssetApiAsset, AssetApiRack } from '@/types/assets';
 import type { DrawerFilterTab } from '../../lib/constant';
 import { UnplacedNodeCard, UnplacedRackCard } from './unmapped-drawer-cards';
 
 interface UnplacedAssetsLanesProps {
   activeTab: DrawerFilterTab;
+  canManageAssets: boolean;
   unplacedRacks: AssetApiRack[];
   visibleNodes: AssetApiAsset[];
   isRacksLoading: boolean;
   isNodesLoading: boolean;
+  hasMoreNodes: boolean;
+  isFetchingMoreNodes: boolean;
   selectedRackId: string | null;
   selectedNodeId: string | null;
   onDragStart: (
@@ -23,14 +26,18 @@ interface UnplacedAssetsLanesProps {
   onRelocateRack: (_rackId: string) => void;
   onSelectNode: (_nodeId: string) => void;
   onPlaceNode: (_nodeId: string) => void;
+  onLoadMoreNodes: () => void;
 }
 
 export function UnplacedAssetsLanes({
   activeTab,
+  canManageAssets,
   unplacedRacks,
   visibleNodes,
   isRacksLoading,
   isNodesLoading,
+  hasMoreNodes,
+  isFetchingMoreNodes,
   selectedRackId,
   selectedNodeId,
   onDragStart,
@@ -39,6 +46,7 @@ export function UnplacedAssetsLanes({
   onRelocateRack,
   onSelectNode,
   onPlaceNode,
+  onLoadMoreNodes,
 }: UnplacedAssetsLanesProps) {
   const showRacksLane = activeTab === 'all' || activeTab === 'racks';
   const showNodesLane = activeTab === 'all' || activeTab === 'nodes';
@@ -61,20 +69,23 @@ export function UnplacedAssetsLanes({
               <Server className="size-3" />
               UNPLACED RACKS ({unplacedRacks.length})
             </span>
-            <span>Drag onto floor grid</span>
+            <span>
+              {canManageAssets ? 'Drag onto floor grid' : 'Read-only view'}
+            </span>
           </div>
           <div className="flex-1 overflow-x-auto overflow-y-hidden flex items-center gap-3 custom-scrollbar-h pb-1">
             {isRacksLoading ? (
               <div className="h-32 w-64 shrink-0 rounded-xl bg-white/5 light:bg-black/5 animate-pulse" />
             ) : unplacedRacks.length === 0 ? (
               <p className="text-xs font-mono text-muted-foreground/60">
-                All racks are placed on rooms. Drag a rack here to unplace it.
+                All racks are placed on rooms.
               </p>
             ) : (
               unplacedRacks.map((rack) => (
                 <UnplacedRackCard
                   key={rack.id}
                   rack={rack}
+                  canManageAssets={canManageAssets}
                   isSelected={selectedRackId === rack.id}
                   onDragStart={(e) => onDragStart(e, 'rack', rack.id)}
                   onDragEnd={onDragEnd}
@@ -101,28 +112,47 @@ export function UnplacedAssetsLanes({
               <Cpu className="size-3" />
               UNPLACED NODES ({visibleNodes.length})
             </span>
-            <span>Drag onto a Rack card</span>
+            <span>
+              {canManageAssets ? 'Drag onto a Rack card' : 'Read-only view'}
+            </span>
           </div>
           <div className="flex-1 overflow-x-auto overflow-y-hidden flex items-center gap-3 custom-scrollbar-h pb-1">
             {isNodesLoading ? (
               <div className="h-32 w-64 shrink-0 rounded-xl bg-white/5 light:bg-black/5 animate-pulse" />
             ) : visibleNodes.length === 0 ? (
               <p className="text-xs font-mono text-muted-foreground/60">
-                No unplaced nodes. Register a node or drag one from a rack to
-                unmap.
+                No unplaced nodes.
               </p>
             ) : (
-              visibleNodes.map((asset) => (
-                <UnplacedNodeCard
-                  key={asset.id}
-                  asset={asset}
-                  isSelected={selectedNodeId === asset.id}
-                  onDragStart={(e) => onDragStart(e, 'node', asset.id)}
-                  onDragEnd={onDragEnd}
-                  onSelect={() => onSelectNode(asset.id)}
-                  onPlace={() => onPlaceNode(asset.id)}
-                />
-              ))
+              <>
+                {visibleNodes.map((asset) => (
+                  <UnplacedNodeCard
+                    key={asset.id}
+                    asset={asset}
+                    canManageAssets={canManageAssets}
+                    isSelected={selectedNodeId === asset.id}
+                    onDragStart={(e) => onDragStart(e, 'node', asset.id)}
+                    onDragEnd={onDragEnd}
+                    onSelect={() => onSelectNode(asset.id)}
+                    onPlace={() => onPlaceNode(asset.id)}
+                  />
+                ))}
+                {hasMoreNodes && (
+                  <button
+                    type="button"
+                    disabled={isFetchingMoreNodes}
+                    onClick={onLoadMoreNodes}
+                    className="h-32 w-40 shrink-0 rounded-xl border border-dashed border-cyan/35 bg-surface-1/60 px-3 flex flex-col items-center justify-center gap-2 font-mono text-xs text-cyan-ice hover:bg-cyan/10 transition disabled:opacity-40"
+                  >
+                    {isFetchingMoreNodes && (
+                      <LoaderCircle className="size-4 animate-spin" />
+                    )}
+                    <span>
+                      {isFetchingMoreNodes ? 'Loading...' : 'Load more'}
+                    </span>
+                  </button>
+                )}
+              </>
             )}
           </div>
         </section>

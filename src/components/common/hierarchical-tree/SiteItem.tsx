@@ -33,6 +33,7 @@ export function SiteItem({
   const selectedSiteId = useAssetStore((s) => s.selectedSiteId);
   const selectedRoomId = useAssetStore((s) => s.selectedRoomId);
   const selectedRackId = useAssetStore((s) => s.selectedRackId);
+  const selectedAssetId = useAssetStore((s) => s.selectedAssetId);
   const selectedNodeCode = useAssetStore((s) => s.selectedNodeCode);
 
   const setSelectedSiteId = useAssetStore((s) => s.setSelectedSiteId);
@@ -83,6 +84,7 @@ export function SiteItem({
     selectedSiteId === site.id &&
     !selectedRoomId &&
     !selectedRackId &&
+    !selectedAssetId &&
     !selectedNodeCode;
 
   if (

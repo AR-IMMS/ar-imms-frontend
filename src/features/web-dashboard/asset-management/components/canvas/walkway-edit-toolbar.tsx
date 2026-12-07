@@ -83,7 +83,7 @@ export function WalkwayEditToolbar({
     <div
       role="region"
       aria-label="Walkway layout editor"
-      className="glass absolute top-4 left-1/2 z-20 flex -translate-x-1/2 flex-wrap items-center gap-3 rounded-xl border border-amber/40 bg-background/90 px-4 py-2.5 shadow-lg backdrop-blur-md"
+      className="glass absolute top-14 left-1/2 z-30 flex -translate-x-1/2 flex-wrap items-center gap-3 rounded-xl border border-amber/40 bg-background/90 px-4 py-2.5 shadow-lg backdrop-blur-md"
     >
       <div className="flex items-center gap-2 font-mono text-xs">
         <Route className="size-4 text-amber shrink-0" />

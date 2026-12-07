@@ -17,6 +17,7 @@ interface RoomMapGridProps {
   roomName: string;
   activeWalkwayCells: RoomMapCell[];
   isWalkwayEditMode: boolean;
+  canManageAssets: boolean;
   canDropRack: boolean;
   dragOverGridCell: { row: number; col: number } | null;
   onToggleWalkway: (_column: number, _row: number) => void;
@@ -31,6 +32,7 @@ export function RoomMapGrid({
   roomName,
   activeWalkwayCells,
   isWalkwayEditMode,
+  canManageAssets,
   canDropRack,
   dragOverGridCell,
   onToggleWalkway,
@@ -81,6 +83,7 @@ export function RoomMapGrid({
                   roomName={roomName}
                   isRoomRetired={isRoomRetired}
                   isWalkwayEditMode={isWalkwayEditMode}
+                  canManageAssets={canManageAssets}
                 />
               );
             }
@@ -97,6 +100,7 @@ export function RoomMapGrid({
                 isWalkway={walkwaySet.has(key)}
                 isWalkwayEditMode={isWalkwayEditMode}
                 isRoomRetired={isRoomRetired}
+                canManageAssets={canManageAssets}
                 isDragOver={isDragOver}
                 canDropRack={canDropRack}
                 onToggleWalkway={onToggleWalkway}

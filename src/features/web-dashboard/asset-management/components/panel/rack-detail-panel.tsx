@@ -20,6 +20,7 @@ import {
 } from '@/hooks/asset/use-asset-queries';
 import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
 import { useAssetStore } from '../../hooks/useAssetStore';
+import { useAssetPermissions } from '../../hooks/useAssetPermissions';
 import { ASSET_PAGE_SIZE_MAX, RACK_ROTATION_LABEL } from '../../lib/constant';
 import { formatCellLabel } from '../../lib/utils/room-grid';
 import AssetQrModal from '../modal/asset-qr-modal';
@@ -32,6 +33,7 @@ interface RackDetailPanelProps {
 
 export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
   const [isQrOpen, setIsQrOpen] = useState(false);
+  const { canManageAssets } = useAssetPermissions();
 
   const selectedRackId = useAssetStore((s) => s.selectedRackId);
   const setSelectedAssetId = useAssetStore((s) => s.setSelectedAssetId);
@@ -111,61 +113,71 @@ export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
               </div>
 
               <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  disabled={!rack}
-                  onClick={() => setIsQrOpen(true)}
-                  aria-label="Manage rack QR"
-                  title="Manage rack QR"
-                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-cyan disabled:opacity-40"
-                >
-                  <QrCode className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  disabled={!rack}
-                  onClick={() =>
-                    rack &&
-                    setRelocateRackModalState({ isOpen: true, rackId: rack.id })
-                  }
-                  aria-label="Relocate rack"
-                  title="Relocate rack"
-                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-cyan disabled:opacity-40"
-                >
-                  <ArrowLeftRight className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  disabled={!rack}
-                  onClick={() =>
-                    rack &&
-                    setCreateEditRackModal({ isOpen: true, rackId: rack.id })
-                  }
-                  aria-label="Edit rack"
-                  title="Edit rack"
-                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-cyan disabled:opacity-40"
-                >
-                  <Pencil className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  disabled={!rack || !rack.current_location}
-                  onClick={() =>
-                    rack?.current_location &&
-                    setLifecycleModalState({
-                      entityType: 'rack',
-                      entityId: rack.id,
-                      action: 'unplace-rack',
-                      displayName: rack.name,
-                      roomId: rack.current_location.room_id,
-                    })
-                  }
-                  aria-label="Unplace rack"
-                  title="Unplace rack to drawer"
-                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-amber disabled:opacity-35"
-                >
-                  <Unlink className="size-4" />
-                </button>
+                {canManageAssets && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={!rack}
+                      onClick={() => setIsQrOpen(true)}
+                      aria-label="Manage rack QR"
+                      title="Manage rack QR"
+                      className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-cyan disabled:opacity-40"
+                    >
+                      <QrCode className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!rack}
+                      onClick={() =>
+                        rack &&
+                        setRelocateRackModalState({
+                          isOpen: true,
+                          rackId: rack.id,
+                        })
+                      }
+                      aria-label="Relocate rack"
+                      title="Relocate rack"
+                      className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-cyan disabled:opacity-40"
+                    >
+                      <ArrowLeftRight className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!rack}
+                      onClick={() =>
+                        rack &&
+                        setCreateEditRackModal({
+                          isOpen: true,
+                          rackId: rack.id,
+                        })
+                      }
+                      aria-label="Edit rack"
+                      title="Edit rack"
+                      className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-cyan disabled:opacity-40"
+                    >
+                      <Pencil className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!rack || !rack.current_location}
+                      onClick={() =>
+                        rack?.current_location &&
+                        setLifecycleModalState({
+                          entityType: 'rack',
+                          entityId: rack.id,
+                          action: 'unplace-rack',
+                          displayName: rack.name,
+                          roomId: rack.current_location.room_id,
+                        })
+                      }
+                      aria-label="Unplace rack"
+                      title="Unplace rack to drawer"
+                      className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-amber disabled:opacity-35"
+                    >
+                      <Unlink className="size-4" />
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={onClose}
@@ -252,7 +264,7 @@ export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
         </div>
       </div>
 
-      {isQrOpen && rack && (
+      {canManageAssets && isQrOpen && rack && (
         <AssetQrModal
           target={{
             id: rack.id,
