@@ -59,7 +59,7 @@ export default function PendingLifecycleOpsModal() {
       isPending={retryMutation.isPending}
       maxWidth="max-w-2xl"
     >
-      <div className="p-6 space-y-4 overflow-y-auto max-h-[75vh]">
+      <div className="custom-scrollbar max-h-[75vh] space-y-4 overflow-y-auto p-6">
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">
             Operations interrupted during Fleet gate transitions can be retried
@@ -69,10 +69,11 @@ export default function PendingLifecycleOpsModal() {
             type="button"
             disabled={opsQuery.isFetching}
             onClick={() => opsQuery.refetch()}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 font-mono text-xs text-cyan-ice hover:border-cyan/40 transition disabled:opacity-40"
+            className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-1 px-3 py-1.5 font-mono text-xs font-medium text-primary transition-colors hover:border-primary/40 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
             <RefreshCw
               className={`size-3.5 ${opsQuery.isFetching ? 'animate-spin' : ''}`}
+              aria-hidden="true"
             />
             Refresh
           </button>
@@ -80,16 +81,19 @@ export default function PendingLifecycleOpsModal() {
 
         {opsQuery.isLoading ? (
           <div className="space-y-2" aria-busy="true">
-            <div className="h-20 rounded-lg bg-white/5 light:bg-black/5 animate-pulse" />
-            <div className="h-20 rounded-lg bg-white/5 light:bg-black/5 animate-pulse" />
+            <div className="h-20 animate-pulse rounded-lg bg-surface-2" />
+            <div className="h-20 animate-pulse rounded-lg bg-surface-2" />
           </div>
         ) : opsQuery.isError ? (
-          <div className="rounded-lg border border-critical/30 bg-critical/5 p-4 text-xs text-critical">
+          <div className="rounded-lg border border-critical/30 bg-critical/10 p-4 text-xs text-critical">
             Could not load pending operations. Try refreshing.
           </div>
         ) : items.length === 0 ? (
-          <div className="panel flex flex-col items-center justify-center gap-2 p-8 text-center">
-            <CheckCircle2 className="size-7 text-neon-green" />
+          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-border bg-surface-1 p-8 text-center">
+            <CheckCircle2
+              className="size-7 text-neon-green"
+              aria-hidden="true"
+            />
             <div className="font-mono text-xs font-semibold text-foreground">
               No pending node lifecycle operations
             </div>
@@ -98,25 +102,25 @@ export default function PendingLifecycleOpsModal() {
             </p>
           </div>
         ) : (
-          <ul className="space-y-2.5">
+          <ul className="divide-y divide-border rounded-lg border border-border bg-surface-1">
             {items.map((op) => {
               const isRowRetrying =
                 retryMutation.isPending && retryingId === op.operation_id;
               return (
                 <li
                   key={op.operation_id}
-                  className="panel p-3.5 space-y-2 font-mono text-xs"
+                  className="space-y-2 p-3.5 font-mono text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded border border-amber/30 bg-amber/10 px-1.5 py-0.5 text-[10px] font-bold text-amber">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded border border-amber/30 bg-amber/10 px-2 py-0.5 text-xs font-semibold text-amber">
                         {NODE_OPERATION_ACTION_LABEL[op.action]}
                       </span>
-                      <span className="rounded border border-cyan/25 bg-cyan/5 px-1.5 py-0.5 text-[10px] text-cyan-ice">
+                      <span className="rounded border border-primary/25 bg-primary/10 px-2 py-0.5 text-xs text-primary">
                         {NODE_OPERATION_STAGE_LABEL[op.stage]}
                       </span>
                       {op.error_code && (
-                        <span className="rounded border border-critical/30 bg-critical/10 px-1.5 py-0.5 text-[10px] text-critical">
+                        <span className="rounded border border-critical/30 bg-critical/10 px-2 py-0.5 text-xs text-critical">
                           {op.error_code}
                         </span>
                       )}
@@ -125,16 +129,17 @@ export default function PendingLifecycleOpsModal() {
                       type="button"
                       disabled={retryMutation.isPending}
                       onClick={() => handleRetry(op.operation_id)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-cyan px-3 py-1.5 text-[11px] font-semibold text-primary-foreground hover:brightness-110 transition disabled:opacity-40"
+                      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
                     >
                       <RefreshCw
                         className={`size-3 ${isRowRetrying ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
                       />
-                      {isRowRetrying ? 'Retrying...' : 'Retry'}
+                      {isRowRetrying ? 'Retrying…' : 'Retry'}
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px] text-muted-foreground">
+                  <div className="grid grid-cols-1 gap-2 text-xs text-muted-foreground sm:grid-cols-2">
                     <div className="flex items-center gap-1.5">
                       <span>OP:</span>
                       <CopyableUserId value={op.operation_id} />
@@ -145,7 +150,7 @@ export default function PendingLifecycleOpsModal() {
                     </div>
                   </div>
 
-                  <div className="text-[10px] tabular-nums text-muted-foreground/80">
+                  <div className="text-xs tabular-nums text-muted-foreground">
                     Updated: {formatToExactDateTime(op.updated_at)}
                   </div>
                 </li>

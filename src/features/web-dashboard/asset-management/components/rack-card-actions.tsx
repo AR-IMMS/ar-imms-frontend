@@ -19,18 +19,21 @@ export function RackCardActions({
   onRelocate,
 }: RackCardActionsProps) {
   return (
-    <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/rack:opacity-100 group-focus-within/rack:opacity-100">
+    <div className="flex items-center opacity-0 transition-opacity duration-150 group-hover/rack:opacity-100 group-focus-within/rack:opacity-100 [@media(hover:none)]:opacity-100">
       <button
         type="button"
         onClick={onQuickRotate}
         disabled={isRotating}
         aria-label={`Rotate ${displayName} 90 degrees`}
         title="Rotate +90°"
-        className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/10 hover:text-cyan focus-visible:outline-2 focus-visible:outline-cyan disabled:opacity-40"
+        className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
       >
-        <RotateCw className={`size-3 ${isRotating ? 'animate-spin' : ''}`} />
+        <RotateCw
+          className={`size-3.5 ${isRotating ? 'animate-spin' : ''}`}
+          aria-hidden="true"
+        />
       </button>
-      <button
+      {/* <button
         type="button"
         onClick={(e) => {
           e.stopPropagation();
@@ -38,10 +41,10 @@ export function RackCardActions({
         }}
         aria-label={`Edit ${displayName}`}
         title="Edit rack"
-        className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/10 hover:text-cyan focus-visible:outline-2 focus-visible:outline-cyan"
+        className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Pencil className="size-3" />
-      </button>
+        <Pencil className="size-3.5" aria-hidden="true" />
+      </button> */}
       <button
         type="button"
         onClick={(e) => {
@@ -50,9 +53,9 @@ export function RackCardActions({
         }}
         aria-label={`Relocate ${displayName}`}
         title="Relocate rack"
-        className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/10 hover:text-cyan focus-visible:outline-2 focus-visible:outline-cyan"
+        className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <ArrowLeftRight className="size-3" />
+        <ArrowLeftRight className="size-3.5" aria-hidden="true" />
       </button>
     </div>
   );

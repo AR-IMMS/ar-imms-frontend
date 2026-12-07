@@ -129,11 +129,11 @@ function QrLookupContent({ onClose }: { onClose: () => void }) {
       title="QR Lookup & Resolution"
       maxWidth="max-w-lg"
     >
-      <div className="p-6 space-y-5">
+      <div className="space-y-5 p-6">
         <form onSubmit={handleSubmit} className="space-y-2">
           <label
             htmlFor="qr-lookup-input"
-            className="label-mono text-[10px] text-muted-foreground light:font-bold uppercase"
+            className="font-mono text-xs font-medium uppercase tracking-wider text-muted-foreground"
           >
             QR value
           </label>
@@ -141,26 +141,31 @@ function QrLookupContent({ onClose }: { onClose: () => void }) {
             <input
               id="qr-lookup-input"
               type="text"
+              autoComplete="off"
+              spellCheck={false}
               autoFocus
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              placeholder="Paste scanned or generated QR value..."
-              className="flex-1 bg-background border border-[#25304A] text-foreground rounded-lg px-3 py-2 font-mono text-xs focus:outline-none focus:border-cyan"
+              placeholder="Paste scanned or generated QR value…"
+              className="flex-1 rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
             <button
               type="submit"
               disabled={!inputValue.trim() || resolutionQuery.isFetching}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-cyan px-4 py-2 text-xs font-mono font-semibold text-slate-950 hover:brightness-110 transition disabled:opacity-40"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
             >
-              <Search className="size-3.5" />
+              <Search className="size-3.5" aria-hidden="true" />
               Resolve QR
             </button>
           </div>
         </form>
 
         {!submittedValue && (
-          <div className="panel p-5 flex items-start gap-3 text-xs text-muted-foreground">
-            <QrCode className="size-5 shrink-0 text-cyan-ice mt-0.5" />
+          <div className="flex items-start gap-3 rounded-lg border border-border bg-surface-1 p-5 text-xs text-muted-foreground">
+            <QrCode
+              className="mt-0.5 size-5 shrink-0 text-primary"
+              aria-hidden="true"
+            />
             <span>
               Paste any active server QR value from a Rack or Node label to
               verify its current placement and jump straight to its detail
@@ -170,20 +175,26 @@ function QrLookupContent({ onClose }: { onClose: () => void }) {
         )}
 
         {submittedValue && resolutionQuery.isFetching && (
-          <div className="panel p-5 space-y-2.5 animate-pulse" aria-busy="true">
-            <div className="h-4 w-32 rounded bg-white/5 light:bg-black/5" />
-            <div className="h-6 w-56 rounded bg-white/5 light:bg-black/5" />
-            <div className="h-4 w-44 rounded bg-white/5 light:bg-black/5" />
+          <div
+            className="animate-pulse space-y-2.5 rounded-lg border border-border bg-surface-1 p-5"
+            aria-busy="true"
+          >
+            <div className="h-4 w-32 rounded bg-surface-2" />
+            <div className="h-6 w-56 rounded bg-surface-2" />
+            <div className="h-4 w-44 rounded bg-surface-2" />
           </div>
         )}
 
         {submittedValue &&
           !resolutionQuery.isFetching &&
           resolutionQuery.isError && (
-            <div className="rounded-xl border border-critical/35 bg-critical/5 p-4 flex items-start gap-3">
-              <AlertCircle className="size-5 shrink-0 text-critical mt-0.5" />
+            <div className="flex items-start gap-3 rounded-lg border border-critical/35 bg-critical/10 p-4">
+              <AlertCircle
+                className="mt-0.5 size-5 shrink-0 text-critical"
+                aria-hidden="true"
+              />
               <div className="space-y-1 text-xs">
-                <div className="font-mono font-bold text-critical">
+                <div className="font-mono font-semibold text-critical">
                   {isNotFound
                     ? 'QR code not found or inactive'
                     : 'Could not resolve QR code'}
@@ -198,51 +209,69 @@ function QrLookupContent({ onClose }: { onClose: () => void }) {
           )}
 
         {submittedValue && !resolutionQuery.isFetching && resolution && (
-          <div className="panel p-4 space-y-4 border-cyan/30">
+          <div className="space-y-4 rounded-lg border border-border bg-surface-1 p-4">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex min-w-0 items-center gap-2.5">
                 {isQrTargetTypeRack(resolution) ? (
-                  <Server className="size-5 shrink-0 text-cyan-ice" />
+                  <Server
+                    className="size-5 shrink-0 text-entity-rack"
+                    aria-hidden="true"
+                  />
                 ) : (
-                  <Cpu className="size-5 shrink-0 text-emerald-400" />
+                  <Cpu
+                    className="size-5 shrink-0 text-entity-node"
+                    aria-hidden="true"
+                  />
                 )}
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="rounded border border-cyan/30 bg-cyan/10 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-cyan-ice">
+                    <span
+                      className={`rounded border px-1.5 py-0.5 font-mono text-xs font-semibold uppercase ${
+                        isQrTargetTypeRack(resolution)
+                          ? 'border-entity-rack/30 bg-entity-rack/10 text-entity-rack'
+                          : 'border-entity-node/30 bg-entity-node/10 text-entity-node'
+                      }`}
+                    >
                       {isQrTargetTypeRack(resolution) ? 'RACK' : 'NODE'}
                     </span>
                     {isQrTargetTypeAsset(resolution) && (
                       <span
-                        className={`rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold ${ASSET_LIFECYCLE_COLOR[resolution.target.lifecycle_state]}`}
+                        className={`rounded border px-1.5 py-0.5 font-mono text-xs font-semibold ${ASSET_LIFECYCLE_COLOR[resolution.target.lifecycle_state]}`}
                       >
                         {resolution.target.lifecycle_state}
                       </span>
                     )}
                   </div>
-                  <div className="title-display mt-1 text-base text-foreground truncate">
+                  <div className="mt-1 truncate text-base font-semibold text-foreground">
                     {resolution.target.name}
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="space-y-2 border-t border-border/30 pt-3 font-mono text-xs">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-muted-foreground">Target ID</span>
-                <CopyableUserId value={resolution.target_id} />
+            <dl className="divide-y divide-border rounded-md border border-border bg-surface-2 text-xs">
+              <div className="flex items-center justify-between gap-3 px-3 py-2">
+                <dt className="font-mono text-muted-foreground">Target ID</dt>
+                <dd>
+                  <CopyableUserId value={resolution.target_id} />
+                </dd>
               </div>
 
               {isQrTargetTypeRack(resolution) ? (
                 <>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-muted-foreground">Capacity</span>
-                    <span className="tabular-nums text-foreground">
+                  <div className="flex items-center justify-between gap-3 px-3 py-2">
+                    <dt className="font-mono text-muted-foreground">
+                      Capacity
+                    </dt>
+                    <dd className="font-mono tabular-nums text-foreground">
                       {resolution.target.u_capacity}U
-                    </span>
+                    </dd>
                   </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-muted-foreground">Location</span>
-                    <span className="tabular-nums text-foreground">
+                  <div className="flex items-center justify-between gap-3 px-3 py-2">
+                    <dt className="font-mono text-muted-foreground">
+                      Location
+                    </dt>
+                    <dd className="font-mono tabular-nums text-foreground">
                       {resolution.target.current_location
                         ? [
                             resolution.target.location_label,
@@ -256,14 +285,14 @@ function QrLookupContent({ onClose }: { onClose: () => void }) {
                           ]
                             .filter(Boolean)
                             .join(' · ')
-                        : 'Unplaced (in drawer)'}
-                    </span>
+                        : 'Unplaced (in Unmapped rail)'}
+                    </dd>
                   </div>
                 </>
               ) : isQrTargetTypeAsset(resolution) ? (
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-muted-foreground">Placement</span>
-                  <span className="tabular-nums text-foreground">
+                <div className="flex items-center justify-between gap-3 px-3 py-2">
+                  <dt className="font-mono text-muted-foreground">Placement</dt>
+                  <dd className="font-mono tabular-nums text-foreground">
                     {resolution.target.current_placement
                       ? `U${resolution.target.current_placement.u_position} · ${
                           racksQuery.data?.data.find(
@@ -273,20 +302,20 @@ function QrLookupContent({ onClose }: { onClose: () => void }) {
                           )?.name ??
                           `Rack ${resolution.target.current_placement.rack_id}`
                         }`
-                      : 'Unplaced (in drawer)'}
-                  </span>
+                      : 'Unplaced (in Unmapped rail)'}
+                  </dd>
                 </div>
               ) : null}
-            </div>
+            </dl>
 
-            <div className="flex justify-end border-t border-border/30 pt-3">
+            <div className="flex justify-end border-t border-border pt-3">
               <button
                 type="button"
                 onClick={handleOpenInWorkspace}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-cyan px-4 py-2 font-mono text-xs font-semibold text-slate-950 hover:brightness-110 transition"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Open in workspace
-                <ArrowUpRight className="size-3.5" />
+                <ArrowUpRight className="size-3.5" aria-hidden="true" />
               </button>
             </div>
           </div>

@@ -20,9 +20,9 @@ import {
 } from '../../lib/constant';
 
 const INPUT_CLASS =
-  'w-full bg-background border border-[#25304A] text-foreground rounded-lg p-2.5 font-mono text-xs focus:outline-none focus:border-cyan disabled:opacity-60';
+  'w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
 const LABEL_CLASS =
-  'font-mono text-xs text-muted-foreground/80 light:text-muted-foreground light:font-bold uppercase';
+  'font-mono text-xs font-medium uppercase tracking-wider text-muted-foreground';
 
 export default function AssetFormModal() {
   const modal = useAssetStore((s) => s.assetModalState);
@@ -63,9 +63,9 @@ function EditAssetLoader({ assetId }: { assetId: string }) {
         title="Edit node"
         maxWidth="max-w-md"
       >
-        <div className="p-6 space-y-3" aria-busy="true">
-          <div className="h-10 rounded-lg bg-white/5 light:bg-black/5 animate-pulse" />
-          <div className="h-10 rounded-lg bg-white/5 light:bg-black/5 animate-pulse" />
+        <div className="space-y-3 p-6" aria-busy="true">
+          <div className="h-10 animate-pulse rounded-lg bg-surface-2" />
+          <div className="h-10 animate-pulse rounded-lg bg-surface-2" />
           {assetQuery.isError && (
             <p className="text-xs text-critical">Could not load this node.</p>
           )}
@@ -204,21 +204,21 @@ function AssetForm({
       isPending={isPending}
       maxWidth="max-w-md"
     >
-      <form onSubmit={handleSubmit} className="p-6 space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4 p-6">
         {isRetired && (
-          <p className="rounded-lg border border-critical/30 bg-critical/5 p-3 text-xs text-critical">
+          <p className="rounded-lg border border-critical/30 bg-critical/10 p-3 text-xs text-critical">
             Retired nodes cannot be edited.
           </p>
         )}
 
-        <div className="flex items-center justify-between rounded-lg border border-border/50 bg-background/40 px-3 py-2 font-mono text-xs">
-          <span className="text-muted-foreground uppercase">Asset type</span>
-          <span className="rounded border border-cyan/30 bg-cyan/10 px-2 py-0.5 text-[10px] font-bold text-cyan-ice">
+        <div className="flex items-center justify-between rounded-lg border border-border bg-surface-1 px-3 py-2 font-mono text-xs">
+          <span className="uppercase text-muted-foreground">Asset type</span>
+          <span className="rounded border border-entity-node/30 bg-entity-node/10 px-2 py-0.5 text-xs font-semibold text-entity-node">
             {DEFAULT_ASSET_TYPE}
           </span>
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <label htmlFor="asset-name" className={LABEL_CLASS}>
             Node name{' '}
             <span className="text-critical" aria-hidden="true">
@@ -230,78 +230,81 @@ function AssetForm({
             type="text"
             required
             aria-required="true"
+            autoComplete="off"
+            spellCheck={false}
             autoFocus
             disabled={isPending || isRetired}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. srv-edge-01"
+            placeholder="e.g. srv-edge-01…"
             className={INPUT_CLASS}
           />
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <label htmlFor="asset-model" className={LABEL_CLASS}>
             Model ID{' '}
-            <span className="ml-1 text-[10px] font-normal lowercase text-muted-foreground/60">
+            <span className="ml-1 font-normal lowercase text-muted-foreground">
               (optional)
             </span>
           </label>
           <input
             id="asset-model"
             type="text"
+            autoComplete="off"
+            spellCheck={false}
             disabled={isPending || isRetired}
             value={modelId}
             onChange={(e) => setModelId(e.target.value)}
-            placeholder="e.g. Dell-R750"
+            placeholder="e.g. Dell-R750…"
             className={INPUT_CLASS}
           />
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <label htmlFor="asset-serial" className={LABEL_CLASS}>
             Manufacturer serial number{' '}
-            <span className="ml-1 text-[10px] font-normal lowercase text-muted-foreground/60">
+            <span className="ml-1 font-normal lowercase text-muted-foreground">
               (optional)
             </span>
           </label>
           <input
             id="asset-serial"
             type="text"
+            autoComplete="off"
+            spellCheck={false}
             disabled={isPending || isRetired}
             value={serialNumber}
             onChange={(e) => setSerialNumber(e.target.value)}
-            placeholder="e.g. SN-2026-0001"
+            placeholder="e.g. SN-2026-0001…"
             className={INPUT_CLASS}
           />
         </div>
 
         {name.length > 0 && error && (
-          <p className="text-[11px] text-critical">{error}</p>
+          <p className="text-xs text-critical">{error}</p>
         )}
 
-        <div className="flex items-center justify-between gap-3 border-t border-[#25304A] pt-4">
-          <span className="font-mono text-[10px] text-muted-foreground/75">
-            <span className="text-critical">*</span> Required field
-          </span>
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-center gap-3 border-t border-border pt-4">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               disabled={isPending}
               onClick={handleClose}
-              className="px-4 py-2 text-xs font-mono rounded-lg border border-border/30 text-muted-foreground hover:text-foreground hover:bg-white/5 transition disabled:opacity-40"
+              className="min-h-9 rounded-lg border border-border px-4 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
             >
-              CANCEL
+              Cancel
             </button>
             <button
               type="submit"
               disabled={isPending || !!error || isRetired}
-              className="px-4 py-2 text-xs font-mono rounded-lg bg-cyan text-primary-foreground font-semibold hover:brightness-110 transition disabled:opacity-40"
+              className="min-h-9 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
             >
               {isPending
-                ? 'SAVING...'
+                ? 'Saving…'
                 : mode === 'edit'
-                  ? 'SAVE CHANGES'
-                  : 'REGISTER NODE'}
+                  ? 'Save Changes'
+                  : 'Register Node'}
             </button>
           </div>
         </div>

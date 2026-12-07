@@ -14,9 +14,8 @@ import {
 import { useAssetStore } from '../../hooks/useAssetStore';
 
 const INPUT_CLASS =
-  'w-full bg-background border border-[#25304A] text-foreground rounded-lg p-2.5 font-mono text-xs focus:outline-none focus:border-cyan disabled:opacity-60';
-const LABEL_CLASS =
-  'font-mono text-xs text-muted-foreground/80 light:text-muted-foreground light:font-bold uppercase';
+  'h-9 w-full rounded-md border border-border bg-surface-1 px-3 text-xs text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
+const LABEL_CLASS = 'block text-xs font-medium text-foreground';
 
 export default function SiteFormModal() {
   const siteModalState = useAssetStore((s) => s.siteModalState);
@@ -51,8 +50,8 @@ function SiteFormLoader({
         maxWidth="max-w-md"
       >
         <div className="p-6 space-y-3" aria-busy="true">
-          <div className="h-4 w-24 rounded bg-white/5 light:bg-black/5 animate-pulse" />
-          <div className="h-10 rounded-lg bg-white/5 light:bg-black/5 animate-pulse" />
+          <div className="h-4 w-24 rounded bg-surface-2 animate-pulse" />
+          <div className="h-9 rounded-md bg-surface-2 animate-pulse" />
           {siteQuery.isError && (
             <p className="text-xs text-critical">
               Could not load this site. Close and try again.
@@ -148,58 +147,62 @@ function SiteForm({
       isPending={isPending}
       maxWidth="max-w-md"
     >
-      <form onSubmit={handleSubmit} className="p-6 space-y-4">
-        <div className="space-y-1">
-          <label className={LABEL_CLASS}>Data center</label>
-          <div className="w-full rounded-lg border border-[#25304A]/60 bg-background/40 p-2.5 font-mono text-xs text-muted-foreground">
-            {dataCenter?.name ?? 'Loading...'}
+      <form onSubmit={handleSubmit} className="space-y-4 p-6">
+        <div className="space-y-1.5">
+          <span className={LABEL_CLASS}>Data center</span>
+          <div className="flex h-9 w-full items-center rounded-md border border-border bg-surface-2/60 px-3 text-xs text-muted-foreground">
+            {dataCenter?.name ?? 'Loading…'}
           </div>
-          <p className="text-[10px] text-muted-foreground/70">
+          <p className="text-xs text-muted-foreground">
             A site cannot be moved to another data center after creation.
           </p>
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-1.5 pb-3">
           <label htmlFor="site-name" className={LABEL_CLASS}>
             Site name
           </label>
           <input
             id="site-name"
+            name="siteName"
             type="text"
             autoFocus
+            autoComplete="off"
             value={name}
             disabled={isPending}
             onChange={(e) => setName(e.target.value)}
             aria-invalid={!!nameError}
             className={INPUT_CLASS}
-            placeholder="e.g. Hanoi Campus"
+            placeholder="e.g. Hanoi Campus…"
           />
           {name.length > 0 && nameError && (
-            <p className="text-[11px] text-critical">{nameError}</p>
+            <p className="text-xs text-critical" role="alert">
+              {nameError}
+            </p>
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-[#25304A] pt-4">
+        <div className="flex items-center justify-center gap-2 border-t border-border pt-4">
           <button
             type="button"
             onClick={handleClose}
             disabled={isPending}
-            className="px-4 py-2 text-xs font-mono rounded-lg border border-border/30 text-muted-foreground hover:text-foreground hover:bg-white/5 transition disabled:opacity-40"
+            className="h-9 cursor-pointer rounded-md border border-border bg-surface-1 px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            CANCEL
+            Cancel
           </button>
           <button
             type="submit"
             disabled={
               isPending || !!nameError || (mode === 'create' && !dataCenter)
             }
-            className="px-4 py-2 text-xs font-mono rounded-lg bg-cyan text-primary-foreground font-semibold hover:brightness-110 transition disabled:opacity-40"
+            className="h-9 cursor-pointer rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
             {isPending
-              ? 'SAVING...'
+              ? 'Saving…'
               : mode === 'edit'
-                ? 'SAVE CHANGES'
-                : 'CREATE SITE'}
+                ? 'Save changes'
+                : 'Create site'}
           </button>
         </div>
       </form>

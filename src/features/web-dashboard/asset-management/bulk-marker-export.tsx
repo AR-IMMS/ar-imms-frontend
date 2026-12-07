@@ -247,7 +247,7 @@ export default function BulkMarkerExport({ onClose }: { onClose: () => void }) {
       isPending={isBusy}
       maxWidth="max-w-5xl"
     >
-      <div className="p-6 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="custom-scrollbar grid grid-cols-1 gap-5 overflow-y-auto p-6 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <BulkLabelSelector
             racks={visibleRacks}

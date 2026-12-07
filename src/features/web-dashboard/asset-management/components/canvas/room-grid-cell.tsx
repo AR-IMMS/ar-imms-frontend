@@ -19,11 +19,6 @@ interface RoomGridCellProps {
   onRackDrop: (_e: React.DragEvent, _column: number, _row: number) => void;
 }
 
-const WALKWAY_HATCH = {
-  backgroundImage:
-    'repeating-linear-gradient(135deg, rgba(255, 200, 87, 0.08) 0px, rgba(255, 200, 87, 0.08) 8px, transparent 8px, transparent 16px)',
-} as const;
-
 export function RoomGridCell({
   column,
   row,
@@ -49,18 +44,17 @@ export function RoomGridCell({
         aria-label={`Toggle walkway at ${label}`}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={() => onToggleWalkway(column, row)}
-        style={isWalkway ? WALKWAY_HATCH : undefined}
-        className={`flex flex-col items-center justify-center rounded-2xl border p-6 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-cyan ${
+        className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border p-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
           isWalkway
-            ? 'border-amber/60 bg-amber/10 text-amber'
-            : 'border-dashed border-border/40 bg-background/25 light:bg-secondary/20 text-muted-foreground hover:border-amber/50 hover:bg-amber/5 hover:text-amber'
+            ? 'walkway-hatch border-amber text-amber'
+            : 'border-dashed border-border bg-surface-1/50 text-muted-foreground hover:border-amber/60 hover:bg-amber/5 hover:text-amber'
         }`}
       >
-        <Footprints className="size-4 mb-2" />
-        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider">
+        <Footprints className="mb-1.5 size-4" aria-hidden="true" />
+        <span className="text-xs font-medium">
           {isWalkway ? 'Walkway' : 'Mark walkway'}
         </span>
-        <span className="mt-1 font-mono text-[9px] tabular-nums opacity-75">
+        <span className="mt-1 font-mono text-xs tabular-nums opacity-80">
           {label}
         </span>
       </button>
@@ -77,14 +71,11 @@ export function RoomGridCell({
             e.dataTransfer.dropEffect = 'none';
           }
         }}
-        style={WALKWAY_HATCH}
-        className="flex cursor-not-allowed flex-col items-center justify-center rounded-2xl border border-amber/30 bg-amber/5 p-6 select-none text-amber/80"
+        className="walkway-hatch flex cursor-not-allowed flex-col items-center justify-center rounded-lg border border-dashed border-amber/50 p-5 text-amber select-none"
       >
-        <Footprints className="size-4 mb-1.5" />
-        <div className="font-mono text-[10px] font-semibold uppercase tracking-widest">
-          WALKWAY
-        </div>
-        <div className="mt-1 font-mono text-[9px] tabular-nums opacity-70">
+        <Footprints className="mb-1.5 size-4" aria-hidden="true" />
+        <div className="text-xs font-semibold">Walkway</div>
+        <div className="mt-1 font-mono text-xs tabular-nums opacity-80">
           {label}
         </div>
       </div>
@@ -119,24 +110,24 @@ export function RoomGridCell({
           onRackDrop(e, column, row);
         }
       }}
-      className={`group flex flex-col items-center justify-center rounded-2xl border p-6 transition-colors duration-150 select-none focus-visible:outline-2 focus-visible:outline-cyan ${
+      className={`group flex flex-col items-center justify-center h-80 rounded-lg border p-5 transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         isDragOver
-          ? 'border-solid border-cyan bg-cyan/10 text-cyan'
+          ? 'border-solid border-primary bg-primary/10 text-primary'
           : isCellDisabled
-            ? 'cursor-default border-dashed border-border/20 bg-background/15 text-muted-foreground/50'
-            : 'cursor-pointer border-dashed border-border/25 bg-background/20 light:bg-secondary/15 text-muted-foreground hover:border-cyan/40 hover:bg-cyan/5 hover:text-foreground'
+            ? 'cursor-default border-dashed border-border bg-surface-1/30 text-muted-foreground/60'
+            : 'cursor-pointer border-dashed border-border bg-surface-1/60 text-muted-foreground hover:border-primary/60 hover:bg-primary/5 hover:text-foreground'
       }`}
     >
-      <span className="font-mono text-[10px] font-medium uppercase tracking-widest text-muted-foreground/70 group-hover:text-cyan-ice">
+      <span className="text-xs font-medium group-hover:text-primary">
         {isDragOver ? 'Drop rack here' : 'Free space'}
       </span>
-      <span className="mt-1 font-mono text-[9px] tabular-nums text-muted-foreground/50">
+      <span className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
         {label}
       </span>
       {!isCellDisabled && (
-        <span className="mt-3 inline-flex items-center gap-1 rounded-md border border-border/40 bg-surface-1/70 px-2 py-1 font-mono text-[9px] text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
-          <Plus className="size-3 text-cyan-ice" />
-          Place rack
+        <span className="mt-2.5 inline-flex items-center gap-1 rounded-md border border-border bg-surface-1 px-2.5 py-1 text-xs font-medium text-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100">
+          <Plus className="size-3 text-primary" aria-hidden="true" />
+          <span>Place rack</span>
         </span>
       )}
     </button>

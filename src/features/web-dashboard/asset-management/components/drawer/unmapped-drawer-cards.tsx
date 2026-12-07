@@ -22,7 +22,7 @@ export function UnplacedRackCard({
   isSelected,
   canManageAssets,
   onSelect,
-  // onRelocate,
+  onRelocate,
   onDragStart,
   onDragEnd,
 }: UnplacedRackCardProps) {
@@ -40,59 +40,53 @@ export function UnplacedRackCard({
           onSelect();
         }
       }}
-      className={`w-64 shrink-0 rounded-xl border bg-[#0d152a]/90 light:bg-surface-1 p-3.5 flex flex-col justify-between gap-2.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-cyan ${
+      className={`flex w-full flex-col gap-2 rounded-lg border bg-surface-2/60 p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         canManageAssets
           ? 'cursor-grab active:cursor-grabbing'
           : 'cursor-pointer'
       } ${
         isSelected
-          ? 'border-cyan bg-cyan/10'
-          : 'border-border/40 hover:border-cyan/50'
+          ? 'border-primary bg-primary/10'
+          : 'border-border hover:border-primary/50'
       }`}
     >
-      <div className="flex items-center gap-2 border-b border-border/25 pb-2">
-        <Server className="size-4 text-cyan-ice shrink-0" />
-        <span className="font-mono text-xs font-bold text-foreground truncate flex-1">
-          {rack.name}
-        </span>
-        <span className="shrink-0 rounded border border-cyan/30 bg-cyan/10 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-cyan-ice">
-          Rack
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Server
+            className="size-4 shrink-0 text-entity-rack"
+            aria-hidden="true"
+          />
+          <span className="truncate text-[13px] font-semibold text-foreground">
+            {rack.name}
+          </span>
+        </div>
+        <span className="shrink-0 rounded border border-border bg-surface-1 px-1.5 py-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+          {rack.u_capacity}U
         </span>
       </div>
 
-      <div className="space-y-1 font-mono text-[10px] text-muted-foreground">
-        <div className="flex items-center justify-between gap-2">
-          <span>Capacity</span>
-          <span className="font-semibold tabular-nums text-foreground">
-            {rack.u_capacity}U
-          </span>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span>ID</span>
-          <span className="truncate max-w-36 text-foreground/80">
-            {rack.id}
-          </span>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/20">
-        <span className="font-mono text-[9px] uppercase text-amber">
-          Unplaced
+      {/* <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+        <span
+          translate="no"
+          className="truncate font-mono text-xs text-muted-foreground"
+          title={rack.id}
+        >
+          {rack.id}
         </span>
-        {/* {canManageAssets && (
+        {canManageAssets && (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               onRelocate();
             }}
-            className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 font-mono text-[10px] text-cyan-ice transition-colors hover:border-cyan/50 hover:bg-cyan/10 focus-visible:outline-2 focus-visible:outline-cyan"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-1 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <ArrowLeftRight className="size-3" />
-            Place
+            <ArrowLeftRight className="size-3" aria-hidden="true" />
+            <span>Place</span>
           </button>
-        )} */}
-      </div>
+        )}
+      </div> */}
     </div>
   );
 }
@@ -133,63 +127,56 @@ export function UnplacedNodeCard({
           onSelect();
         }
       }}
-      className={`w-64 shrink-0 rounded-xl border bg-[#0d152a]/90 light:bg-surface-1 p-3.5 flex flex-col justify-between gap-2.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-cyan ${
+      className={`flex w-full flex-col gap-2 rounded-lg border bg-surface-2/60 p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         isRetired
-          ? 'cursor-pointer opacity-60 border-border/30'
+          ? 'cursor-pointer border-border opacity-60'
           : isSelected
-            ? `${canDrag ? 'cursor-grab' : 'cursor-pointer'} border-cyan bg-cyan/10`
-            : `${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} border-border/40 hover:border-emerald-400/50`
+            ? `${canDrag ? 'cursor-grab' : 'cursor-pointer'} border-primary bg-primary/10`
+            : `${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} border-border hover:border-primary/50`
       }`}
     >
-      <div className="flex items-center gap-2 border-b border-border/25 pb-2">
-        <Cpu
-          className={`size-4 shrink-0 ${
-            isRetired ? 'text-critical' : 'text-emerald-400'
-          }`}
-        />
-        <span className="font-mono text-xs font-bold text-foreground truncate flex-1">
-          {asset.name}
-        </span>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Cpu
+            className={`size-4 shrink-0 ${
+              isRetired ? 'text-critical' : 'text-entity-node'
+            }`}
+            aria-hidden="true"
+          />
+          <span className="truncate text-[13px] font-semibold text-foreground">
+            {asset.name}
+          </span>
+        </div>
         <span
-          className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${ASSET_LIFECYCLE_COLOR[asset.lifecycle_state]}`}
+          className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-medium ${ASSET_LIFECYCLE_COLOR[asset.lifecycle_state]}`}
         >
           {asset.lifecycle_state}
         </span>
       </div>
 
-      <div className="space-y-1 font-mono text-[10px] text-muted-foreground">
-        <div className="flex items-center justify-between gap-2">
-          <span>Model</span>
-          <span className="truncate max-w-36 text-foreground">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <div className="min-w-0 space-y-0.5 text-muted-foreground">
+          <div className="truncate">
             {asset.model_id || UNAVAILABLE_FIELD_TEXT}
-          </span>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span>Serial</span>
-          <span className="truncate max-w-36 text-foreground">
+          </div>
+          <div className="truncate font-mono text-xs tabular-nums">
             {asset.manufacturer_serial_number || UNAVAILABLE_FIELD_TEXT}
-          </span>
+          </div>
         </div>
-      </div>
-
-      {/* <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/20">
-        <span className="font-mono text-[9px] uppercase text-muted-foreground">
-          {asset.asset_type}
-        </span>
-        {canManageAssets && !isRetired && (
+        {/* {canManageAssets && !isRetired && (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               onPlace();
             }}
-            className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 font-mono text-[10px] text-emerald-400 transition-colors hover:border-emerald-400/50 hover:bg-emerald-500/10 focus-visible:outline-2 focus-visible:outline-cyan"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-1 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <ArrowLeftRight className="size-3" />
-            Place
+            <ArrowLeftRight className="size-3" aria-hidden="true" />
+            <span>Place</span>
           </button>
-        )}
-      </div> */}
+        )} */}
+      </div>
     </div>
   );
 }

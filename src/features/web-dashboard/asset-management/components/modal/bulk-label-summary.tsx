@@ -58,11 +58,11 @@ export function BulkLabelSummary({
   const isBusy = isExporting || isAssigningBatch;
 
   return (
-    <div className="panel p-4 flex flex-col justify-between gap-4 min-h-[28rem] max-h-[65vh]">
-      <div className="space-y-4 overflow-y-auto custom-scrollbar pr-1">
+    <div className="flex max-h-[65vh] min-h-[28rem] flex-col justify-between gap-4 rounded-lg border border-border bg-surface-1 p-4">
+      <div className="custom-scrollbar space-y-4 overflow-y-auto pr-1">
         <div>
-          <div className="label-mono text-[10px] text-muted-foreground mb-2">
-            EXPORT FORMAT
+          <div className="mb-2 font-mono text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            Export format
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             {LABEL_EXPORT_FORMATS.map((fmt) => {
@@ -76,17 +76,17 @@ export function BulkLabelSummary({
                   aria-pressed={isSelected}
                   disabled={isBusy}
                   onClick={() => onChangeFormat(fmt)}
-                  className={`rounded-lg border p-3 text-left transition-colors ${
+                  className={`rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     isSelected
-                      ? 'border-cyan bg-cyan/10 text-cyan'
-                      : 'border-border bg-surface-1 text-muted-foreground hover:border-cyan/35 hover:text-foreground'
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'border-border bg-surface-2 text-muted-foreground hover:border-primary/40 hover:text-foreground'
                   }`}
                 >
-                  <div className="flex items-center gap-2 font-mono text-xs font-bold">
-                    <Icon className="size-4" />
+                  <div className="flex items-center gap-2 font-mono text-xs font-semibold">
+                    <Icon className="size-4" aria-hidden="true" />
                     <span>{meta.label}</span>
                   </div>
-                  <div className="mt-1 text-[10px] text-muted-foreground">
+                  <div className="mt-1 text-xs text-muted-foreground">
                     {meta.description}
                   </div>
                 </button>
@@ -95,76 +95,84 @@ export function BulkLabelSummary({
           </div>
         </div>
 
-        <div className="rounded-xl border border-border/50 bg-background/50 p-3.5 space-y-2 font-mono text-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">Selected targets</span>
-            <span
-              className={`font-bold tabular-nums ${
-                overLimit ? 'text-critical' : 'text-cyan-ice'
+        <dl className="divide-y divide-border rounded-lg border border-border bg-surface-2 text-xs">
+          <div className="flex items-center justify-between px-3.5 py-2.5">
+            <dt className="text-muted-foreground">Selected targets</dt>
+            <dd
+              className={`font-semibold tabular-nums ${
+                overLimit ? 'text-critical' : 'text-primary'
               }`}
             >
               {totalSelected} / {LABEL_EXPORT_MAX_TARGETS}
-            </span>
+            </dd>
           </div>
-          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>Racks / Nodes</span>
-            <span className="tabular-nums text-foreground">
+          <div className="flex items-center justify-between px-3.5 py-2 text-muted-foreground">
+            <dt>Racks / Nodes</dt>
+            <dd className="tabular-nums text-foreground">
               {selectedRacksCount} Racks · {selectedNodesCount} Nodes
-            </span>
+            </dd>
           </div>
-          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>Session QR verified</span>
-            <span className="tabular-nums text-foreground">
+          <div className="flex items-center justify-between px-3.5 py-2 text-muted-foreground">
+            <dt>Session QR verified</dt>
+            <dd className="tabular-nums text-foreground">
               {totalSelected - missingQrAssignableCount} / {totalSelected}
-            </span>
+            </dd>
           </div>
-        </div>
+        </dl>
 
         {missingQrAssignableCount > 0 && (
-          <div className="rounded-xl border border-amber/35 bg-amber/5 p-3 space-y-2.5">
-            <div className="flex items-start gap-2 text-[11px] text-amber">
-              <AlertTriangle className="size-4 shrink-0 mt-0.5" />
+          <div className="space-y-2.5 rounded-lg border border-amber/35 bg-amber/10 p-3">
+            <div className="flex items-start gap-2 text-xs text-amber">
+              <AlertTriangle
+                className="mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
               <span>
                 {missingQrAssignableCount} selected item(s) have no QR recorded
-                in this session. Backend requires an active QR mapping for every
-                exported target.
+                in this session. Please assign QRs to these items before
+                exporting.
               </span>
             </div>
             <button
               type="button"
               disabled={isBusy}
               onClick={onAssignMissingBatch}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber/40 bg-amber/15 px-3 py-1.5 font-mono text-xs font-semibold text-amber hover:bg-amber/25 transition disabled:opacity-40"
+              className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-amber/40 bg-amber/15 px-3 py-1.5 text-xs font-semibold text-amber transition-colors hover:bg-amber/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
             >
               {isAssigningBatch ? (
-                <LoaderCircle className="size-3.5 animate-spin" />
+                <LoaderCircle
+                  className="size-3.5 animate-spin"
+                  aria-hidden="true"
+                />
               ) : (
-                <QrCode className="size-3.5" />
+                <QrCode className="size-3.5" aria-hidden="true" />
               )}
               {isAssigningBatch
-                ? 'ASSIGNING QR MAPPINGS...'
+                ? 'Assigning QR mappings…'
                 : `Assign QR to ${missingQrAssignableCount} Selected`}
             </button>
           </div>
         )}
 
         <div className="space-y-1.5">
-          <div className="label-mono text-[10px] text-muted-foreground">
-            SELECTED QUEUE ({selectedItems.length})
+          <div className="font-mono text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            Selected queue ({selectedItems.length})
           </div>
           {selectedItems.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border/50 p-4 text-center font-mono text-xs text-muted-foreground">
+            <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
               Select at least 1 Rack or Node on the left.
             </div>
           ) : (
-            <ul className="max-h-32 overflow-y-auto custom-scrollbar space-y-1 pr-1">
+            <ul className="custom-scrollbar max-h-32 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-surface-2 pr-1">
               {selectedItems.map((item) => (
                 <li
                   key={`${item.type}:${item.id}`}
-                  className="flex items-center justify-between gap-2 rounded border border-border/40 bg-background/40 px-2.5 py-1.5 font-mono text-[11px]"
+                  className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
                 >
-                  <span className="truncate text-foreground">{item.name}</span>
-                  <span className="shrink-0 text-[9px] uppercase text-muted-foreground">
+                  <span className="truncate font-mono text-foreground">
+                    {item.name}
+                  </span>
+                  <span className="shrink-0 text-xs uppercase text-muted-foreground">
                     {item.type === 'rack' ? 'RACK' : 'NODE'}
                     {item.hasSessionQr ? ' · QR' : ''}
                   </span>
@@ -174,21 +182,21 @@ export function BulkLabelSummary({
           )}
         </div>
 
-        <p className="text-[11px] text-muted-foreground leading-relaxed">
+        {/* <p className="text-xs leading-relaxed text-muted-foreground">
           Node labels omit IP addresses. Selecting QR-mapped targets guarantees
           a single {LABEL_EXPORT_FORMAT_META[format].extension.toUpperCase()}{' '}
           printable pack.
-        </p>
+        </p> */}
 
         {exportError && (
-          <div className="rounded-xl border border-critical/40 bg-critical/5 p-3 text-xs text-critical">
+          <div className="rounded-lg border border-critical/40 bg-critical/10 p-3 text-xs text-critical">
             {exportError}
           </div>
         )}
 
         {lastExportedFormat && !exportError && (
-          <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 flex items-center gap-2 text-xs text-emerald-400">
-            <CheckCircle2 className="size-4 shrink-0" />
+          <div className="flex items-center gap-2 rounded-lg border border-neon-green/35 bg-neon-green/10 p-3 text-xs text-neon-green">
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
             <span>
               Exported {lastExportedFormat.toUpperCase()} label pack
               successfully.
@@ -201,16 +209,16 @@ export function BulkLabelSummary({
         type="button"
         disabled={totalSelected === 0 || overLimit || isBusy}
         onClick={onExport}
-        className="w-full rounded-lg px-4 py-3 font-mono text-xs font-bold bg-gradient-to-r from-cyan to-electric text-slate-950 hover:brightness-110 transition inline-flex items-center justify-center gap-2 disabled:opacity-40"
+        className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-xs font-medium text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
       >
         {isExporting ? (
-          <LoaderCircle className="size-4 animate-spin" />
+          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
         ) : (
-          <Download className="size-4" />
+          <Download className="size-4" aria-hidden="true" />
         )}
         <span>
           {isExporting
-            ? `EXPORTING ${format.toUpperCase()}...`
+            ? `Exporting ${format.toUpperCase()}…`
             : `Export & Download ${format.toUpperCase()}`}
         </span>
       </button>

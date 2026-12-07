@@ -20,7 +20,7 @@ import { RackCardActions } from './rack-card-actions';
 interface RackCardProps {
   rack: RoomMapRack;
   roomId: string;
-  roomName: string;
+  // roomName: string;
   isRoomRetired: boolean;
   isWalkwayEditMode: boolean;
   canManageAssets: boolean;
@@ -29,7 +29,7 @@ interface RackCardProps {
 export function RackCard({
   rack,
   roomId,
-  roomName,
+  // roomName,
   isRoomRetired,
   isWalkwayEditMode,
   canManageAssets,
@@ -44,9 +44,6 @@ export function RackCard({
   const setSelectedAssetId = useAssetStore((s) => s.setSelectedAssetId);
   const setSelectedNodeCode = useAssetStore((s) => s.setSelectedNodeCode);
   const setActivePanelType = useAssetStore((s) => s.setActivePanelType);
-  const setIsUnmappedDrawerOpen = useAssetStore(
-    (s) => s.setIsUnmappedDrawerOpen
-  );
   const setDraggedAsset = useAssetStore((s) => s.setDraggedAsset);
   const setDragOverGridCell = useAssetStore((s) => s.setDragOverGridCell);
   const setDragOverRackId = useAssetStore((s) => s.setDragOverRackId);
@@ -87,6 +84,10 @@ export function RackCard({
   const isDragOver = dragOverRackId === rack.rack_id;
   const isRotating = moveRackMutation.isPending || isResolvingRotate;
   const isInteractive = !isRoomRetired && !isWalkwayEditMode && canManageAssets;
+  const occupancyPercent =
+    displayCapacity > 0
+      ? Math.min(100, Math.round((nodes.length / displayCapacity) * 100))
+      : 0;
 
   const handleQuickRotate = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -222,36 +223,41 @@ export function RackCard({
         if (isWalkwayEditMode) return;
         if (isSelectedRack && !selectedAssetId && !selectedNodeCode) {
           setSelectedRackId(null);
-          setActivePanelType('room');
+          setActivePanelType(null);
         } else {
           setSelectedRackId(rack.rack_id);
           setSelectedAssetId(null);
           setSelectedNodeCode(null);
           setActivePanelType('rack');
-          setIsUnmappedDrawerOpen(false);
         }
       }}
-      className={`draggable-rack group/rack relative w-full rounded-2xl border p-3 flex flex-col justify-between transition-colors duration-150 ${
+      className={`draggable-rack group/rack relative flex w-full flex-col h-80 justify-between gap-2.5 rounded-lg p-3 transition-colors ${
         isWalkwayEditMode
-          ? 'cursor-not-allowed opacity-50 border-border/30 bg-surface-1/40'
+          ? 'cursor-not-allowed border border-border bg-surface-1/60 opacity-50'
           : isDragOver
-            ? 'cursor-pointer border-cyan bg-cyan/10'
+            ? 'cursor-pointer border-2 border-primary bg-primary/10'
             : isSelectedRack
-              ? 'cursor-pointer border-cyan/60 bg-accent/60 light:bg-primary/25 light:border-cyan/70 shadow-md'
-              : 'cursor-pointer border-cyan/20 bg-accent/30 light:bg-accent/80 hover:border-cyan/50'
+              ? 'cursor-pointer border-2 border-primary bg-surface-1 shadow-sm'
+              : 'cursor-pointer border border-border bg-surface-1 hover:border-primary/60'
       }`}
     >
-      <div>
-        <div className="flex items-start justify-between mb-3 gap-2 select-none">
+      <div className="space-y-2.5">
+        <div className="flex items-start justify-between gap-2 select-none">
           <div className="min-w-0">
-            <div className="text-[11px] font-bold text-foreground truncate uppercase">
-              {displayName}
-            </div>
-            <div className="text-[9px] font-mono tabular-nums text-muted-foreground light:text-foreground/80">
-              Capacity:{' '}
-              <span className="text-cyan-ice font-bold">
-                {nodes.length}/{displayCapacity}U
+            <div className="flex items-center gap-1.5">
+              <Server
+                className="size-3.5 shrink-0 text-entity-rack"
+                aria-hidden="true"
+              />
+              <span className="truncate max-w-25 text-[13px] font-semibold text-foreground">
+                {displayName}
               </span>
+            </div>
+            <div className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+              <span className="font-semibold text-entity-rack">
+                {nodes.length}
+              </span>
+              /{displayCapacity}U
             </div>
           </div>
 
@@ -275,8 +281,24 @@ export function RackCard({
                 }
               />
             )}
-            <Server className="size-3.5 text-cyan-ice/75" />
           </div>
+        </div>
+
+        {/* CAD U-slot Elevation Occupancy Bar */}
+        <div
+          className="h-1.5 w-full overflow-hidden rounded-sm border border-border bg-surface-2"
+          role="progressbar"
+          aria-valuenow={occupancyPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={`${displayName} U-slot occupancy`}
+        >
+          <div
+            className="h-full bg-entity-rack transition-[width] duration-200"
+            style={{
+              width: `${nodes.length > 0 ? Math.max(6, occupancyPercent) : 0}%`,
+            }}
+          />
         </div>
 
         <RackNodeList
@@ -290,13 +312,12 @@ export function RackCard({
             if (isSelected) {
               setSelectedAssetId(null);
               setSelectedNodeCode(null);
-              setActivePanelType('rack');
+              setActivePanelType(null);
             } else {
               setSelectedRackId(rack.rack_id);
               setSelectedAssetId(nodeId);
               setSelectedNodeCode(nodeId);
               setActivePanelType('node');
-              setIsUnmappedDrawerOpen(false);
             }
           }}
           onDragNodeStart={handleNodeDragStart}
@@ -304,11 +325,9 @@ export function RackCard({
         />
       </div>
 
-      <div className="font-mono mt-3 border-t border-border/20 pt-2 flex items-center justify-between gap-2 select-none">
-        <span className="truncate text-[8.5px] text-muted-foreground/80">
-          {rack.location_label} · {roomName}
-        </span>
-        <span className="shrink-0 rounded border border-cyan/25 bg-cyan/5 px-1.5 py-0.5 text-[8px] font-bold tabular-nums text-cyan-ice">
+      <div className="flex items-center justify-between gap-2 border-t border-border pt-2 text-xs tabular-nums text-muted-foreground select-none">
+        <span className="truncate">{rack.location_label}</span>
+        <span className="shrink-0 rounded border border-border bg-surface-2 px-1.5 py-0.5 text-xs font-medium text-foreground">
           {RACK_ROTATION_LABEL[rack.rotation]}
         </span>
       </div>

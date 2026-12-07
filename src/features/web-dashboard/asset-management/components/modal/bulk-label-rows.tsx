@@ -22,29 +22,32 @@ export function BulkRackRow({
   onAssignQr: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 py-2 px-1.5 hover:bg-cyan/5 rounded transition-colors">
-      <label className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
+    <div className="flex items-center justify-between gap-2 rounded px-2 py-2 transition-colors hover:bg-surface-2">
+      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
         <input
           type="checkbox"
           aria-label={`Select rack ${rack.name}`}
           checked={isChecked}
           disabled={!isChecked && atLimit}
           onChange={onToggle}
-          className="accent-cyan size-3.5 shrink-0"
+          className="size-4 shrink-0 accent-primary"
         />
-        <Server className="size-3.5 text-cyan-ice shrink-0" />
+        <Server
+          className="size-4 shrink-0 text-entity-rack"
+          aria-hidden="true"
+        />
         <div className="min-w-0 flex-1">
-          <div className="font-mono text-xs font-semibold text-foreground truncate">
+          <div className="truncate font-mono text-xs font-semibold text-foreground">
             {rack.name}
           </div>
-          <div className="font-mono text-[10px] text-muted-foreground tabular-nums truncate">
+          <div className="truncate font-mono text-xs tabular-nums text-muted-foreground">
             {rack.u_capacity}U · {rack.location_label ?? 'Unplaced'}
           </div>
         </div>
       </label>
 
       {hasSessionQr ? (
-        <span className="shrink-0 rounded border border-emerald-500/35 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9px] font-bold text-emerald-400">
+        <span className="shrink-0 rounded border border-neon-green/35 bg-neon-green/10 px-2 py-1 text-xs font-semibold text-neon-green">
           QR Ready
         </span>
       ) : (
@@ -53,12 +56,12 @@ export function BulkRackRow({
           aria-label={`Assign QR to ${rack.name}`}
           disabled={isAssigning}
           onClick={onAssignQr}
-          className="shrink-0 inline-flex items-center gap-1 rounded border border-border px-2 py-1 font-mono text-[9px] text-cyan-ice hover:border-cyan/50 transition disabled:opacity-40"
+          className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded border border-border px-2.5 py-1 text-xs text-primary transition-colors hover:border-primary/50 hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
         >
           {isAssigning ? (
-            <LoaderCircle className="size-3 animate-spin" />
+            <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
           ) : (
-            <QrCode className="size-3" />
+            <QrCode className="size-3" aria-hidden="true" />
           )}
           Assign QR
         </button>
@@ -88,32 +91,32 @@ export function BulkNodeRow({
 
   return (
     <div
-      className={`flex items-center justify-between gap-2 py-2 px-1.5 hover:bg-cyan/5 rounded transition-colors ${
+      className={`flex items-center justify-between gap-2 rounded px-2 py-2 transition-colors hover:bg-surface-2 ${
         isRetired ? 'opacity-65' : ''
       }`}
     >
-      <label className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
+      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
         <input
           type="checkbox"
           aria-label={`Select node ${node.name}`}
           checked={isChecked}
           disabled={!isChecked && atLimit}
           onChange={onToggle}
-          className="accent-cyan size-3.5 shrink-0"
+          className="size-4 shrink-0 accent-primary"
         />
-        <Cpu className="size-3.5 text-emerald-400 shrink-0" />
+        <Cpu className="size-4 shrink-0 text-entity-node" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-xs font-semibold text-foreground truncate">
-              {node.name}
-            </span>
             <span
-              className={`shrink-0 rounded border px-1 py-0.2 font-mono text-[8px] font-bold ${ASSET_LIFECYCLE_COLOR[node.lifecycle_state]}`}
+              className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-xs font-medium ${ASSET_LIFECYCLE_COLOR[node.lifecycle_state]}`}
             >
               {node.lifecycle_state}
             </span>
+            <span className="truncate font-mono text-xs font-semibold text-foreground">
+              {node.name}
+            </span>
           </div>
-          <div className="font-mono text-[10px] text-muted-foreground tabular-nums truncate">
+          <div className="truncate font-mono text-xs tabular-nums text-muted-foreground">
             {node.current_placement
               ? `Placed · U${node.current_placement.u_position}`
               : 'Unplaced'}
@@ -125,7 +128,7 @@ export function BulkNodeRow({
       </label>
 
       {hasSessionQr ? (
-        <span className="shrink-0 rounded border border-emerald-500/35 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9px] font-bold text-emerald-400">
+        <span className="shrink-0 rounded border border-neon-green/35 bg-neon-green/10 px-2 py-1 text-xs font-semibold text-neon-green">
           QR Ready
         </span>
       ) : (
@@ -134,12 +137,12 @@ export function BulkNodeRow({
           aria-label={`Assign QR to ${node.name}`}
           disabled={isAssigning || isRetired}
           onClick={onAssignQr}
-          className="shrink-0 inline-flex items-center gap-1 rounded border border-border px-2 py-1 font-mono text-[9px] text-emerald-400 hover:border-emerald-400/50 transition disabled:opacity-40"
+          className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded border border-border px-2.5 py-1 text-xs text-entity-node transition-colors hover:border-entity-node/50 hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
         >
           {isAssigning ? (
-            <LoaderCircle className="size-3 animate-spin" />
+            <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
           ) : (
-            <QrCode className="size-3" />
+            <QrCode className="size-3" aria-hidden="true" />
           )}
           Assign QR
         </button>

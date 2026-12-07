@@ -7,7 +7,7 @@ import {
   useSitesQuery,
 } from '@/hooks/asset/use-asset-topology-queries';
 
-import { Building2, Loader2 } from 'lucide-react';
+import { Building2 } from 'lucide-react';
 
 import AssetFormModal from '@/features/web-dashboard/asset-management/components/modal/asset-form-modal';
 import ConfirmRetireModal from '@/features/web-dashboard/asset-management/components/modal/confirm-activate-retire-modal';
@@ -43,52 +43,58 @@ export default function AssetOverviewtPage() {
   if (isLoading) {
     return (
       <div
-        className="flex-1 h-full w-full flex flex-col items-center justify-center gap-3 p-8"
+        className="blueprint-grid grid h-full w-full flex-1 grid-cols-1 gap-4 p-8 sm:grid-cols-2 lg:grid-cols-3"
         aria-busy="true"
+        aria-label="Loading data center"
       >
-        <Loader2 className="size-8 text-cyan animate-spin" />
-        <span className="font-mono text-xs text-muted-foreground">
-          Loading data center...
-        </span>
+        {Array.from({ length: 6 }).map((_, idx) => (
+          <div
+            key={idx}
+            className="h-44 rounded-lg border border-border bg-surface-1 animate-pulse"
+          />
+        ))}
       </div>
     );
   }
 
   if (isError) {
     return (
-      <div className="flex-1 h-full w-full flex flex-col items-center justify-center gap-4 text-center p-8">
-        <div>
-          <div className="text-sm font-mono font-semibold text-critical">
+      <div className="blueprint-grid flex h-full w-full flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+        <div className="max-w-sm rounded-lg border border-border bg-surface-1 p-6 space-y-3">
+          <div className="text-sm font-semibold text-critical">
             Could not load the data center
           </div>
-          <div className="text-xs font-mono text-muted-foreground/60 mt-1">
+          <p className="text-xs text-muted-foreground">
             Check your connection and try again.
-          </div>
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              dataCenterQuery.refetch();
+              sitesQuery.refetch();
+            }}
+            className="h-9 cursor-pointer rounded-md border border-critical/40 bg-critical/10 px-4 text-xs font-medium text-critical transition-colors hover:bg-critical/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Retry loading
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            dataCenterQuery.refetch();
-            sitesQuery.refetch();
-          }}
-          className="px-4 py-2 bg-white/5 border border-critical/40 rounded-lg text-xs label-mono text-foreground hover:border-critical/70 transition cursor-pointer"
-        >
-          Retry Loading
-        </button>
       </div>
     );
   }
 
   return (
-    <div className="flex gap-6 w-full flex-1 min-h-0 h-full overflow-hidden">
+    <div className="flex h-full w-full flex-1 min-h-0 overflow-hidden">
       {hasNoSites ? (
-        <div className="flex-1 flex items-center justify-center p-8">
+        <div className="blueprint-grid flex flex-1 items-center justify-center p-8">
           <div className="panel max-w-md space-y-4 p-8 text-center">
-            <Building2 className="mx-auto size-8 text-cyan-ice" />
-            <div className="title-display text-lg text-foreground">
+            <Building2
+              className="mx-auto size-8 text-primary"
+              aria-hidden="true"
+            />
+            <h2 className="text-lg font-semibold text-foreground text-balance">
               No sites registered
-            </div>
-            <p className="text-sm text-muted-foreground">
+            </h2>
+            <p className="text-sm text-muted-foreground text-pretty">
               Build the layout from the top: a site holds rooms, and each room
               holds the racks you place on its floor grid.
             </p>
@@ -98,7 +104,7 @@ export default function AssetOverviewtPage() {
                 onClick={() =>
                   setSiteModalState({ isOpen: true, mode: 'create' })
                 }
-                className="rounded-lg px-4 py-2 text-xs label-mono bg-cyan text-primary-foreground font-semibold hover:brightness-110 transition"
+                className="h-9 cursor-pointer rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Create first site
               </button>

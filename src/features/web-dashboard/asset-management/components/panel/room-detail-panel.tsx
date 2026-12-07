@@ -9,6 +9,7 @@ import CopyableUserId from '@/components/common/copyable-user-id';
 import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
 import { ROOM_STATUS_COLOR } from '../../lib/constant';
 import { formatRoomSize, mmToMetres } from '../../lib/utils/room-format';
+import { DetailSection } from './detail-section';
 import { RoomPlacedRacksSection } from './room-placed-racks-section';
 
 interface RoomDetailPanelProps {
@@ -21,6 +22,8 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
   const isWalkwayEditMode = useAssetStore((s) => s.isWalkwayEditMode);
   const setIsWalkwayEditMode = useAssetStore((s) => s.setIsWalkwayEditMode);
   const setSelectedRackId = useAssetStore((s) => s.setSelectedRackId);
+  const setSelectedAssetId = useAssetStore((s) => s.setSelectedAssetId);
+  const setSelectedNodeCode = useAssetStore((s) => s.setSelectedNodeCode);
   const setActivePanelType = useAssetStore((s) => s.setActivePanelType);
   const setRoomModalState = useAssetStore((s) => s.setRoomModalState);
   const setRetireRoomModalState = useAssetStore(
@@ -52,143 +55,159 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
       : 0;
 
   return (
-    <div className="absolute inset-y-0 right-0 z-30 flex w-full max-w-md justify-end pointer-events-none">
-      <div className="glass light:bg-muted/90 light:border-2 light:border-l-primary/50 relative h-full w-full max-w-md overflow-y-auto border-l border-cyan/20 p-6 pb-16 pointer-events-auto">
-        <div className="space-y-6">
-          {/* Header */}
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="label-mono light:text-primary light:font-bold text-[10px] text-cyan-ice uppercase tracking-wider">
-                ROOM PROFILE
-              </div>
-              {room ? (
-                <>
-                  <div className="mt-1 flex items-center gap-2">
-                    <div className="title-display text-lg text-foreground truncate">
-                      {room.name}
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-[3px] border px-1.5 py-0.5 text-[9px] font-bold ${ROOM_STATUS_COLOR[room.status]}`}
-                    >
-                      {room.status}
-                    </span>
-                  </div>
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <span className="font-mono text-xs text-muted-foreground/60 light:text-muted-foreground/80 light:font-semibold">
-                      ROOM ID{': '}
-                    </span>
-                    <CopyableUserId value={room.id} />
-                  </div>
-                </>
-              ) : (
-                <div className="mt-2 space-y-2" aria-busy="true">
-                  <div className="h-6 w-48 rounded bg-white/5 light:bg-black/5 animate-pulse" />
-                  <div className="h-4 w-40 rounded bg-white/5 light:bg-black/5 animate-pulse" />
+    <aside
+      aria-label="Room details"
+      className="fixed inset-y-0 right-0 z-30 flex h-full w-full max-w-[380px] flex-col overflow-hidden border-l border-border bg-background shadow-xl xl:static xl:z-auto xl:w-[380px] xl:shrink-0 xl:shadow-none"
+    >
+      {/* Sticky Entity Header */}
+      <div className="shrink-0 space-y-3.5 border-b border-border bg-surface-1 px-5 py-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-1 rounded border border-entity-room/30 bg-entity-room/10 px-1.5 py-0.5 font-mono text-xs font-semibold uppercase text-entity-room">
+              <Grid3x3 className="size-3" aria-hidden="true" />
+              Room
+            </span>
+            {room ? (
+              <>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <h2 className="truncate text-base font-semibold text-foreground text-balance">
+                    {room.name}
+                  </h2>
+                  <span
+                    className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-medium ${ROOM_STATUS_COLOR[room.status]}`}
+                  >
+                    {room.status}
+                  </span>
                 </div>
-              )}
-            </div>
-            <div className="flex items-center gap-1">
-              {canManageAssets && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setRoomModalState({
-                        isOpen: true,
-                        mode: 'edit',
-                        siteId: room?.site_id ?? selectedSiteId ?? '',
-                        roomId: selectedRoomId,
-                      })
-                    }
-                    disabled={!room || isRetired}
-                    aria-label="Edit room"
-                    title="Edit room"
-                    className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-cyan disabled:opacity-40"
-                  >
-                    <Pencil className="size-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      room &&
-                      setRetireRoomModalState({
-                        roomId: room.id,
-                        roomName: room.name,
-                        activeRackCount: capacity?.active_rack_count ?? 0,
-                      })
-                    }
-                    disabled={!room || !roomMap || isRetired}
-                    aria-label="Retire room"
-                    title="Retire room"
-                    className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-red-400 disabled:opacity-40"
-                  >
-                    <Archive className="size-4" />
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close panel"
-                className="rounded p-1 hover:bg-white/5 cursor-pointer"
-              >
-                <X className="size-4 text-muted-foreground" />
-              </button>
-            </div>
+                <div className="mt-1 flex items-center gap-1.5">
+                  <span className="text-xs text-muted-foreground">ID</span>
+                  <CopyableUserId value={room.id} />
+                </div>
+              </>
+            ) : (
+              <div className="mt-2 space-y-2" aria-busy="true">
+                <div className="h-5 w-44 animate-pulse rounded bg-surface-2" />
+                <div className="h-4 w-36 animate-pulse rounded bg-surface-2" />
+              </div>
+            )}
           </div>
 
-          {isRetired && (
-            <p className="rounded-lg border border-critical/30 bg-critical/5 p-3 text-xs text-critical">
-              This room is retired. It stays readable for history but cannot be
-              edited or receive racks.
-            </p>
-          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close panel"
+            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
 
-          {roomQuery.isError && (
-            <div className="rounded-lg border border-critical/30 bg-critical/5 p-3 text-xs text-critical">
-              Could not load this room.{' '}
-              <button
-                type="button"
-                onClick={() => roomQuery.refetch()}
-                className="underline underline-offset-2"
-              >
-                Retry
-              </button>
-            </div>
-          )}
-
-          {/* Stats */}
-          <div className="grid grid-cols-3 gap-2">
-            <Stat
-              icon={<Server className="size-3 text-emerald-400" />}
-              label="RACKS"
-              value={capacity ? capacity.active_rack_count.toString() : '–'}
-              themeConfig="light:bg-secondary"
-            />
-            <Stat
-              icon={<Grid3x3 className="size-3 text-cyan-ice" />}
-              label="FREE CELLS"
-              value={capacity ? capacity.free_rack_cells.toString() : '–'}
-              themeConfig="light:bg-secondary"
-            />
-            <Stat
-              icon={<Route className="size-3 text-amber" />}
-              label="WALKWAYS"
-              value={roomMap ? roomMap.walkway_cells.length.toString() : '–'}
-              themeConfig="light:bg-secondary"
-            />
+        {/* Action Strip */}
+        {canManageAssets && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setRoomModalState({
+                  isOpen: true,
+                  mode: 'edit',
+                  siteId: room?.site_id ?? selectedSiteId ?? '',
+                  roomId: selectedRoomId,
+                })
+              }
+              disabled={!room || isRetired}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+            >
+              <Pencil className="size-3.5" aria-hidden="true" />
+              <span>Edit</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsWalkwayEditMode(!isWalkwayEditMode)}
+              disabled={!room || isRetired}
+              aria-pressed={isWalkwayEditMode}
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${
+                isWalkwayEditMode
+                  ? 'border-amber/50 bg-amber/15 text-amber'
+                  : 'border-border bg-surface-2 text-foreground hover:border-primary/50'
+              }`}
+            >
+              <Route className="size-3.5" aria-hidden="true" />
+              <span>{isWalkwayEditMode ? 'Stop editing' : 'Walkways'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                room &&
+                setRetireRoomModalState({
+                  roomId: room.id,
+                  roomName: room.name,
+                  activeRackCount: capacity?.active_rack_count ?? 0,
+                })
+              }
+              disabled={!room || !roomMap || isRetired}
+              className="ml-auto inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-critical/35 bg-critical/10 px-2.5 text-xs font-medium text-critical transition-colors hover:bg-critical/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+            >
+              <Archive className="size-3.5" aria-hidden="true" />
+              <span>Retire</span>
+            </button>
           </div>
+        )}
+      </div>
 
-          {/* Floor capacity */}
-          <div className="panel light:bg-secondary p-3 space-y-3">
-            <div className="flex items-center justify-between font-bold text-xs text-muted-foreground">
-              <span>FLOOR USAGE</span>
-              <span className="text-cyan text-sm tabular-nums">
-                {usagePercent}%
-              </span>
-            </div>
+      {/* Scrollable Recessed Body */}
+      <div className="custom-scrollbar flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
+        {isRetired && (
+          <p className="rounded-lg border border-critical/30 bg-critical/10 p-3 text-xs leading-relaxed text-critical">
+            This room is retired. It stays readable for history but cannot be
+            edited or receive racks.
+          </p>
+        )}
+
+        {roomQuery.isError && (
+          <div className="rounded-lg border border-critical/30 bg-critical/10 p-3 text-xs text-critical">
+            Could not load this room.{' '}
+            <button
+              type="button"
+              onClick={() => roomQuery.refetch()}
+              className="font-medium underline underline-offset-2"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* Stats */}
+        <div className="grid grid-cols-3 gap-2">
+          <Stat
+            icon={<Server className="size-3.5 text-entity-rack" />}
+            label="Racks"
+            value={capacity ? capacity.active_rack_count.toString() : '–'}
+          />
+          <Stat
+            icon={<Grid3x3 className="size-3.5 text-entity-room" />}
+            label="Free cells"
+            value={capacity ? capacity.free_rack_cells.toString() : '–'}
+          />
+          <Stat
+            icon={<Route className="size-3.5 text-amber" />}
+            label="Walkways"
+            value={roomMap ? roomMap.walkway_cells.length.toString() : '–'}
+          />
+        </div>
+
+        {/* Floor usage CAD Module */}
+        <DetailSection
+          title="Floor usage"
+          rightSlot={
+            <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
+              {usagePercent}%
+            </span>
+          }
+        >
+          <div className="space-y-2 p-3.5">
             <div
-              className="h-1.5 w-full bg-[#0B1020] rounded-full overflow-hidden border border-[#25304A]"
+              className="h-2 w-full overflow-hidden rounded-full border border-border bg-surface-2"
               role="progressbar"
               aria-valuenow={usagePercent}
               aria-valuemin={0}
@@ -196,24 +215,23 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
               aria-label="Floor usage"
             >
               <div
-                className="h-full bg-cyan rounded-full transition-all duration-300"
+                className="h-full rounded-full bg-entity-rack transition-[width] duration-200"
                 style={{ width: `${usagePercent}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-[10px] tabular-nums text-muted-foreground/85 light:font-semibold light:text-muted-foreground">
+            <div className="flex items-center justify-between font-mono text-xs tabular-nums text-muted-foreground">
               <span>
                 {capacity?.active_rack_count ?? 0} /{' '}
                 {capacity?.rack_capacity_cells ?? 0} rack cells
               </span>
-              <span>Layout rev. {roomMap?.layout_revision ?? '–'}</span>
+              <span>Rev. {roomMap?.layout_revision ?? '–'}</span>
             </div>
           </div>
+        </DetailSection>
 
-          {/* Specs */}
-          <div className="panel light:bg-secondary p-3 space-y-2.5">
-            <div className="font-bold text-xs text-cyan-ice uppercase py-1">
-              DIMENSIONS & GRID
-            </div>
+        {/* Dimensions & Grid Spec Module */}
+        <DetailSection title="Dimensions & grid">
+          <dl className="divide-y divide-border">
             <SpecRow
               label="Room size"
               value={
@@ -242,56 +260,31 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
               label="Origin"
               value={roomMap ? roomMap.grid.origin : '–'}
             />
-          </div>
+          </dl>
+        </DetailSection>
 
-          {/* Walkway editing toggle */}
-          {canManageAssets && (
-            <div className="flex items-center justify-between gap-3 panel light:bg-secondary p-3">
-              <div className="text-xs">
-                <div className="font-semibold text-foreground">Walkways</div>
-                <div className="text-[11px] text-muted-foreground">
-                  Edit mode is {isWalkwayEditMode ? 'on' : 'off'}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsWalkwayEditMode(!isWalkwayEditMode)}
-                disabled={!room || isRetired}
-                aria-pressed={isWalkwayEditMode}
-                className={`rounded-lg border px-3 py-1.5 font-mono text-xs transition-colors duration-150 disabled:opacity-40 ${
-                  isWalkwayEditMode
-                    ? 'border-cyan/50 bg-cyan/10 text-cyan'
-                    : 'border-border text-foreground hover:border-cyan/40'
-                }`}
-              >
-                {isWalkwayEditMode ? 'Stop editing' : 'Edit walkways'}
-              </button>
-            </div>
-          )}
-
-          <RoomPlacedRacksSection
-            racks={roomMap?.racks ?? []}
-            isLoading={isMapLoading}
-            onSelectRack={(rackId) => {
-              setSelectedRackId(rackId);
-              setActivePanelType('rack');
-            }}
-          />
-        </div>
+        <RoomPlacedRacksSection
+          racks={roomMap?.racks ?? []}
+          isLoading={isMapLoading}
+          onSelectRack={(rackId) => {
+            setSelectedAssetId(null);
+            setSelectedNodeCode(null);
+            setSelectedRackId(rackId);
+            setActivePanelType('rack');
+          }}
+        />
       </div>
-    </div>
+    </aside>
   );
 }
 
 function SpecRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="text-[11px] label-mono uppercase text-muted-foreground">
-        {label}
-      </div>
-      <div className="text-xs font-semibold tabular-nums text-foreground/80 text-right">
+    <div className="flex items-center justify-between gap-4 px-3.5 py-2.5 text-xs">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right font-mono font-medium tabular-nums text-foreground">
         {value}
-      </div>
+      </dd>
     </div>
   );
 }

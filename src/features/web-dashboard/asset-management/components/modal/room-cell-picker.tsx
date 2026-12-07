@@ -43,13 +43,13 @@ export function RoomCellPicker({
   if (isLoading) {
     return (
       <div
-        className="grid grid-cols-4 gap-1.5 rounded-lg border border-border/50 bg-background/40 p-3"
+        className="grid grid-cols-4 gap-1.5 rounded-md border border-border bg-surface-2/60 p-3"
         aria-busy="true"
       >
         {Array.from({ length: 8 }).map((_, idx) => (
           <div
             key={idx}
-            className="h-11 rounded-md bg-white/5 light:bg-black/5 animate-pulse"
+            className="h-11 rounded-md bg-surface-2 animate-pulse"
           />
         ))}
       </div>
@@ -58,7 +58,7 @@ export function RoomCellPicker({
 
   if (!roomMap) {
     return (
-      <div className="rounded-lg border border-border/50 bg-background/40 p-4 text-center font-mono text-xs text-muted-foreground">
+      <div className="rounded-md border border-border bg-surface-2/60 p-4 text-center text-xs text-muted-foreground">
         Select an active room to view available floor cells.
       </div>
     );
@@ -66,7 +66,7 @@ export function RoomCellPicker({
 
   if (roomMap.status === 'RETIRED') {
     return (
-      <div className="rounded-lg border border-critical/30 bg-critical/5 p-3 text-xs text-critical">
+      <div className="rounded-md border border-critical/30 bg-critical/10 p-3 text-xs text-critical">
         Retired rooms cannot receive rack placements.
       </div>
     );
@@ -75,7 +75,7 @@ export function RoomCellPicker({
   const { columns, rows: totalRows } = roomMap.grid;
   if (columns <= 0 || totalRows <= 0) {
     return (
-      <div className="rounded-lg border border-amber/30 bg-amber/5 p-3 text-xs text-amber">
+      <div className="rounded-md border border-amber/30 bg-amber/10 p-3 text-xs text-amber">
         This room has zero floor grid cells. Resize the room before placing
         racks.
       </div>
@@ -84,11 +84,11 @@ export function RoomCellPicker({
 
   return (
     <div className="space-y-2">
-      <div className="max-h-56 overflow-auto rounded-lg border border-[#25304A] bg-background/50 p-3 custom-scrollbar">
+      <div className="max-h-56 overflow-auto rounded-md border border-border bg-surface-2/60 p-3 custom-scrollbar">
         <div
           className="grid gap-1.5"
           style={{
-            gridTemplateColumns: `repeat(${columns}, minmax(64px, 1fr))`,
+            gridTemplateColumns: `repeat(${columns}, minmax(68px, 1fr))`,
           }}
         >
           {rows.map((rowIdx) =>
@@ -117,31 +117,31 @@ export function RoomCellPicker({
                   disabled={disabled}
                   title={title}
                   onClick={() => onSelectCell({ column: colIdx, row: rowIdx })}
-                  className={`flex h-11 flex-col items-center justify-center rounded-md border px-1.5 font-mono text-[10px] tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-cyan ${
+                  className={`flex h-12 cursor-pointer flex-col items-center justify-center rounded-md border px-1.5 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     isSelected
-                      ? 'border-cyan bg-cyan/15 text-cyan font-bold'
+                      ? 'border-primary bg-primary/15 font-semibold text-primary'
                       : isWalkway
-                        ? 'cursor-not-allowed border-amber/25 bg-amber/5 text-amber/70'
+                        ? 'walkway-hatch cursor-not-allowed border-amber/30 text-amber'
                         : isOccupiedByOther
-                          ? 'cursor-not-allowed border-border/50 bg-surface-2/70 text-muted-foreground/60'
+                          ? 'cursor-not-allowed border-border bg-surface-2 text-muted-foreground opacity-65'
                           : isCurrentRack
-                            ? 'border-emerald-400/50 bg-emerald-500/10 text-emerald-400 hover:border-cyan/60'
-                            : 'border-border bg-surface-1 text-foreground/80 hover:border-cyan/50 hover:bg-cyan/10'
+                            ? 'border-entity-rack/50 bg-entity-rack/10 text-entity-rack hover:border-primary'
+                            : 'border-border bg-surface-1 text-foreground hover:border-primary/60 hover:bg-primary/5'
                   }`}
                 >
                   <span>{label}</span>
                   {isWalkway && (
-                    <span className="text-[8px] uppercase text-amber/80">
-                      Walk
+                    <span className="font-sans text-xs leading-tight text-amber">
+                      Walkway
                     </span>
                   )}
                   {isOccupiedByOther && occupant && (
-                    <span className="max-w-full truncate text-[8px] text-muted-foreground">
+                    <span className="max-w-full truncate font-sans text-xs leading-tight text-muted-foreground">
                       {occupant.name}
                     </span>
                   )}
                   {isCurrentRack && !isSelected && (
-                    <span className="text-[8px] uppercase text-emerald-400">
+                    <span className="font-sans text-xs leading-tight text-entity-rack">
                       Current
                     </span>
                   )}
@@ -151,7 +151,7 @@ export function RoomCellPicker({
           )}
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums text-muted-foreground">
         <span>Origin: lower-left (C0·R0)</span>
         <span>
           Free cells: {roomMap.capacity.free_rack_cells} /{' '}

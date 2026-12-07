@@ -23,38 +23,35 @@ export default function TopBar() {
   const { time, date } = useCurrentTime();
 
   return (
-    <header className="glass sticky top-0 z-30 flex h-15 items-center justify-between border-b border-sidebar-border px-4 sm:px-6">
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-border bg-surface-1 px-4 sm:px-6">
       <div className="flex items-center gap-6">
         <Link
           href="/"
-          className="flex items-center gap-3 transition hover:opacity-90"
+          className="flex items-center gap-3 rounded-md transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <div className="relative grid size-9 place-items-center rounded-md border border-cyan/40 bg-surface-2">
-            <Hexagon className="size-5 text-cyan" />
-            <span className="pointer-events-none absolute inset-0 rounded-md shadow-[0_0_18px_rgba(0,217,255,0.45)]" />
+          <div className="grid size-8 place-items-center rounded-md border border-border bg-surface-2">
+            <Hexagon className="size-4 text-primary" aria-hidden="true" />
           </div>
 
           <div className="leading-tight">
-            <div className="title-display text-[15px] text-cyan text-glow-cyan">
+            <div className="text-sm font-semibold tracking-tight text-foreground">
               AR-IMMS
             </div>
-            <div className="label-mono text-[9px] text-cyan-ice/70 light:text-foreground/70">
-              Command Center · V1.0.0
-            </div>
+            <div className="text-xs text-muted-foreground">Command Center</div>
           </div>
         </Link>
       </div>
 
       <div className="flex items-center gap-4">
         <div className="hidden flex-col items-end leading-tight md:flex">
-          <div className="font-mono text-sm tabular-nums text-cyan text-glow-cyan light:font-bold">
+          <div className="font-mono text-xs font-medium tabular-nums text-foreground">
             {time}{' '}
-            <span className="ml-1 text-[10px] text-muted-foreground">
+            <span className="ml-1 font-sans text-xs text-muted-foreground">
               Viet Nam
             </span>
           </div>
-          <div className="label-mono text-[10px] tabular-nums text-muted-foreground light:text-foreground/65">
-            {date} · SYNCED
+          <div className="font-mono text-xs tabular-nums text-muted-foreground">
+            {date} · Synced
           </div>
         </div>
 

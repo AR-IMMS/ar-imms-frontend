@@ -118,7 +118,7 @@ export default function ConfirmMoveAsset() {
     assetType === 'rack'
       ? targetCoords.isUnplace
         ? [
-            { label: 'ROOM', value: 'UNPLACED (Drawer)' },
+            { label: 'ROOM', value: 'UNPLACED' },
             { label: 'CELL', value: '—' },
             { label: 'ROTATION', value: '—' },
           ]
@@ -149,7 +149,7 @@ export default function ConfirmMoveAsset() {
           ]
       : targetCoords.isUnmap
         ? [
-            { label: 'RACK', value: 'UNMAPPED (Drawer)' },
+            { label: 'RACK', value: 'UNMAPPED' },
             { label: 'U-SLOT', value: '—' },
           ]
         : [
@@ -179,70 +179,69 @@ export default function ConfirmMoveAsset() {
       <div className="p-6">
         {isLoading ? (
           <div className="grid grid-cols-7 items-center gap-2" aria-busy="true">
-            <div className="col-span-3 h-28 rounded-lg bg-white/5 light:bg-black/5 animate-pulse" />
+            <div className="col-span-3 h-28 animate-pulse rounded-lg bg-surface-2" />
             <div className="col-span-1" />
-            <div className="col-span-3 h-28 rounded-lg bg-white/5 light:bg-black/5 animate-pulse" />
+            <div className="col-span-3 h-28 animate-pulse rounded-lg bg-surface-2" />
           </div>
         ) : (
-          <div className="grid grid-cols-7 items-center">
-            <div className="col-span-3 border border-[#25304A]/50 bg-[#111827] rounded-lg p-4 space-y-3">
-              <div className="font-mono text-xs text-muted-foreground light:font-bold border-b border-[#25304A]/50 pb-1">
-                CURRENT
+          <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-7 sm:gap-0">
+            <div className="space-y-3 rounded-lg border border-border bg-surface-1 p-4 sm:col-span-3">
+              <div className="border-b border-border pb-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Current
               </div>
-              <div className="space-y-1.5 font-mono text-xs">
+              <dl className="space-y-1.5 text-xs">
                 {currentRows.map((row) => (
                   <div key={row.label} className="flex justify-between gap-2">
-                    <span className="text-muted-foreground/70 light:font-bold">
-                      {row.label}:
-                    </span>
-                    <span className="text-foreground font-bold truncate tabular-nums">
+                    <dt className="text-muted-foreground">{row.label}:</dt>
+                    <dd className="truncate font-semibold tabular-nums text-foreground">
                       {row.value}
-                    </span>
+                    </dd>
                   </div>
                 ))}
-              </div>
+              </dl>
             </div>
 
-            <div className="col-span-1 flex justify-center text-cyan">
-              <ArrowRight className="size-5" />
+            <div className="flex justify-center text-primary sm:col-span-1">
+              <ArrowRight
+                className="size-5 rotate-90 sm:rotate-0"
+                aria-hidden="true"
+              />
             </div>
 
-            <div className="col-span-3 border border-cyan/20 bg-[#111827] rounded-lg p-4 space-y-3">
-              <div className="font-mono text-xs text-cyan light:font-bold uppercase border-b border-cyan/20 pb-1">
-                TARGET
+            <div className="space-y-3 rounded-lg border border-primary/35 bg-primary/5 p-4 sm:col-span-3">
+              <div className="border-b border-primary/25 pb-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-primary">
+                Target
               </div>
-              <div className="space-y-1.5 font-mono text-xs">
+              <dl className="space-y-1.5 text-xs">
                 {targetRows.map((row) => (
                   <div key={row.label} className="flex justify-between gap-2">
-                    <span className="text-muted-foreground/70 light:font-bold">
-                      {row.label}:
-                    </span>
-                    <span className="text-cyan font-bold truncate tabular-nums">
+                    <dt className="text-muted-foreground">{row.label}:</dt>
+                    <dd className="truncate font-semibold tabular-nums text-primary">
                       {row.value}
-                    </span>
+                    </dd>
                   </div>
                 ))}
-              </div>
+              </dl>
             </div>
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-3 border-t border-[#25304A] pt-4 mt-6">
+        <div className="mt-6 flex items-center justify-center gap-2.5 border-t border-border pt-4">
           <button
             type="button"
             disabled={isSubmitting}
             onClick={handleClose}
-            className="px-4 py-2 text-xs font-mono rounded-lg border border-border/30 text-muted-foreground hover:text-foreground hover:bg-white/5 transition disabled:opacity-40"
+            className="min-h-9 rounded-lg border border-border px-4 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            CANCEL
+            Cancel
           </button>
           <button
             type="button"
             disabled={isLoading || isSubmitting}
             onClick={handleConfirm}
-            className="px-4 py-2 text-xs font-mono rounded-lg bg-cyan text-primary-foreground font-semibold hover:brightness-110 transition disabled:opacity-40"
+            className="min-h-9 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            {isSubmitting ? 'CONFIRMING...' : 'CONFIRM MOVEMENT'}
+            {isSubmitting ? 'Confirming…' : 'Confirm Movement'}
           </button>
         </div>
       </div>

@@ -83,45 +83,49 @@ export function WalkwayEditToolbar({
     <div
       role="region"
       aria-label="Walkway layout editor"
-      className="glass absolute top-14 left-1/2 z-30 flex -translate-x-1/2 flex-wrap items-center gap-3 rounded-xl border border-amber/40 bg-background/90 px-4 py-2.5 shadow-lg backdrop-blur-md"
+      className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-amber/30 bg-amber/10 px-4 py-2"
     >
-      <div className="flex items-center gap-2 font-mono text-xs">
-        <Route className="size-4 text-amber shrink-0" />
-        <span className="font-semibold text-foreground">Walkway Edit</span>
-        <span className="rounded border border-amber/30 bg-amber/10 px-1.5 py-0.5 text-[10px] tabular-nums text-amber">
+      <div className="flex items-center gap-2 text-xs">
+        <Route className="size-4 shrink-0 text-amber" aria-hidden="true" />
+        <span className="font-semibold text-foreground">Walkway edit mode</span>
+        <span className="rounded border border-amber/35 bg-surface-1 px-2 py-0.5 font-mono text-xs tabular-nums text-amber">
           {activeWalkwayCells.length} cell
           {activeWalkwayCells.length === 1 ? '' : 's'}
         </span>
-        {isDirty && <span className="text-[10px] text-cyan-ice">Unsaved</span>}
+        {isDirty && (
+          <span className="text-xs font-medium text-primary">
+            Unsaved changes
+          </span>
+        )}
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={handleClear}
           disabled={isPending || activeWalkwayCells.length === 0}
-          className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground transition-colors duration-150 hover:border-amber/40 hover:text-foreground disabled:opacity-40"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-amber/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
         >
-          <Eraser className="size-3.5" />
-          Clear
+          <Eraser className="size-3.5" aria-hidden="true" />
+          <span>Clear</span>
         </button>
         <button
           type="button"
           onClick={handleCancel}
           disabled={isPending}
-          className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground transition-colors duration-150 hover:bg-white/5 hover:text-foreground disabled:opacity-40"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
         >
-          <X className="size-3.5" />
-          Cancel
+          <X className="size-3.5" aria-hidden="true" />
+          <span>Cancel</span>
         </button>
         <button
           type="button"
           onClick={handleSave}
           disabled={isPending}
-          className="inline-flex items-center gap-1 rounded-lg bg-cyan px-3 py-1.5 font-mono text-[11px] font-semibold text-primary-foreground transition-colors duration-150 hover:brightness-110 disabled:opacity-40"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
         >
-          <Check className="size-3.5" />
-          {isPending ? 'Saving...' : 'Save walkways'}
+          <Check className="size-3.5" aria-hidden="true" />
+          <span>{isPending ? 'Saving…' : 'Save walkways'}</span>
         </button>
       </div>
     </div>

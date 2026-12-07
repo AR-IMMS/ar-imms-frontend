@@ -95,11 +95,11 @@ export function TicketNotificationCenter() {
         <button
           type="button"
           aria-label={`Ticket notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
-          className="relative grid size-9 place-items-center rounded-lg border border-border bg-surface-1 text-muted-foreground transition hover:border-cyan/40 hover:text-cyan focus:outline-none focus:ring-2 focus:ring-cyan/20"
+          className="relative grid size-9 place-items-center rounded-md border border-border bg-surface-1 text-muted-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Bell className="size-4" />
+          <Bell className="size-4" aria-hidden="true" />
           {unreadCount ? (
-            <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full border-2 border-background bg-critical px-1 font-mono text-[8px] font-bold leading-none text-white">
+            <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full border-2 border-surface-1 bg-critical px-1 font-mono text-xs font-bold leading-none tabular-nums text-white">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           ) : null}
@@ -110,14 +110,14 @@ export function TicketNotificationCenter() {
         <DropdownMenu.Content
           align="end"
           sideOffset={10}
-          className="z-50 w-[min(380px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-2xl outline-none"
+          className="z-50 w-[min(380px,calc(100vw-24px))] overflow-hidden rounded-lg border border-border bg-surface-1 shadow-xl outline-none overscroll-contain"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
             <div>
-              <div className="text-sm font-bold text-foreground">
+              <div className="text-sm font-semibold text-foreground">
                 Notifications
               </div>
-              <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+              <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                 {unreadCount
                   ? `${unreadCount} unread workflow updates`
                   : "You're up to date"}
@@ -131,26 +131,27 @@ export function TicketNotificationCenter() {
                 <button
                   type="button"
                   onClick={markAllRead}
-                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[10px] font-semibold text-cyan transition hover:bg-cyan/10"
+                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <CheckCheck className="size-3.5" /> Mark all read
+                  <CheckCheck className="size-3.5" aria-hidden="true" /> Mark
+                  all read
                 </button>
               ) : null}
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="rounded-md p-1.5 text-muted-foreground transition hover:bg-white/5 hover:text-foreground"
+                className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label="Close notifications"
               >
-                <X className="size-4" />
+                <X className="size-4" aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          <div className="max-h-[min(520px,70vh)] overflow-y-auto p-2">
+          <div className="max-h-[min(520px,70vh)] overflow-y-auto p-2 custom-scrollbar">
             {ticketsQuery.isLoading ? (
               <div className="px-3 py-10 text-center text-xs text-muted-foreground">
-                Syncing ticket activity...
+                Syncing ticket activity…
               </div>
             ) : notifications.length ? (
               notifications.map((item) => (
@@ -158,25 +159,25 @@ export function TicketNotificationCenter() {
                   type="button"
                   key={item.id}
                   onClick={() => openTicket(item)}
-                  className={`flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-cyan/5 ${readIds.has(item.id) ? 'opacity-65' : 'bg-cyan/5'}`}
+                  className={`flex w-full items-start gap-3 rounded-md px-3 py-2.5 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${readIds.has(item.id) ? 'opacity-70' : 'bg-primary/5'}`}
                 >
                   <NotificationIcon tone={item.tone} title={item.title} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-3">
-                      <span className="truncate text-xs font-bold text-foreground">
+                      <span className="truncate text-xs font-semibold text-foreground">
                         {item.title}
                       </span>
                       {!readIds.has(item.id) ? (
-                        <span className="size-2 shrink-0 rounded-full bg-cyan" />
+                        <span className="size-2 shrink-0 rounded-full bg-primary" />
                       ) : null}
                     </span>
-                    <span className="mt-1 block truncate font-mono text-[10px] font-semibold text-cyan-ice">
+                    <span className="mt-0.5 block truncate font-mono text-xs font-medium text-primary">
                       {item.ticketCode}
                     </span>
-                    <span className="mt-1 line-clamp-2 block text-xs leading-5 text-muted-foreground">
+                    <span className="mt-1 line-clamp-2 block text-xs leading-relaxed text-muted-foreground">
                       {item.body}
                     </span>
-                    <span className="mt-1.5 block font-mono text-[9px] text-muted-foreground">
+                    <span className="mt-1 block text-xs tabular-nums text-muted-foreground">
                       {formatRelativeTime(item.createdAt)}
                     </span>
                   </span>
@@ -184,7 +185,10 @@ export function TicketNotificationCenter() {
               ))
             ) : (
               <div className="grid place-items-center gap-2 px-4 py-12 text-center">
-                <TicketCheck className="size-7 text-neon-green" />
+                <TicketCheck
+                  className="size-7 text-neon-green"
+                  aria-hidden="true"
+                />
                 <div className="text-sm font-semibold text-foreground">
                   No ticket updates yet
                 </div>

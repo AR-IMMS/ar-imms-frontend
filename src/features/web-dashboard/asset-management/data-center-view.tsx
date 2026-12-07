@@ -32,7 +32,6 @@ export function TopologyPage() {
     draftWalkwayCells,
     draggedAsset,
     dragOverGridCell,
-    setSelectedSiteId,
     setSelectedRackId,
     setSelectedAssetId,
     setSelectedNodeCode,
@@ -44,7 +43,6 @@ export function TopologyPage() {
     setConfirmMoveModalState,
     setCreateEditRackModal,
     setRoomModalState,
-    resetSelection,
   } = useAssetStore();
 
   const { canManageAssets } = useAssetPermissions();
@@ -93,7 +91,7 @@ export function TopologyPage() {
           onClose={() => {
             setSelectedAssetId(null);
             setSelectedNodeCode(null);
-            setActivePanelType(selectedRackId ? 'rack' : null);
+            setActivePanelType(null);
           }}
         />
       );
@@ -105,7 +103,7 @@ export function TopologyPage() {
             setSelectedAssetId(null);
             setSelectedNodeCode(null);
             setSelectedRackId(null);
-            setActivePanelType(selectedRoomId ? 'room' : null);
+            setActivePanelType(null);
           }}
         />
       );
@@ -114,14 +112,19 @@ export function TopologyPage() {
       return (
         <RoomDetailPanel
           onClose={() => {
-            if (selectedSiteId) setSelectedSiteId(selectedSiteId);
-            else resetSelection();
+            setActivePanelType(null);
           }}
         />
       );
     }
     if (activePanelType === 'site' && selectedSiteId) {
-      return <SiteDetailPanel onClose={resetSelection} />;
+      return (
+        <SiteDetailPanel
+          onClose={() => {
+            setActivePanelType(null);
+          }}
+        />
+      );
     }
     return null;
   }, [
@@ -135,8 +138,6 @@ export function TopologyPage() {
     setSelectedNodeCode,
     setSelectedRackId,
     setActivePanelType,
-    setSelectedSiteId,
-    resetSelection,
   ]);
 
   const handleToggleWalkwayCell = (column: number, row: number) => {
@@ -223,48 +224,42 @@ export function TopologyPage() {
   };
 
   return (
-    <div className="w-full h-full flex-1 min-h-0 flex overflow-hidden rounded-2xl border border-border/10 relative">
-      <div
-        className={`flex-1 relative min-w-0 transition-all flex flex-col ${
-          activePanelType ? 'pr-112' : ''
-        }`}
-      >
-        <div className="flex-1 min-h-0 relative">
-          <RoomCanvasViewport
-            transformRef={transformComponentRef}
-            selectedSiteId={selectedSiteId}
-            selectedRoomId={selectedRoomId}
-            roomName={roomName}
-            roomMap={roomMap}
-            isMapLoading={isMapLoading}
-            isMapError={isMapError}
-            activeWalkwayCells={activeWalkwayCells}
-            isWalkwayEditMode={isWalkwayEditMode}
-            canManageAssets={canManageAssets}
-            canDropRack={canManageAssets && draggedAsset?.type === 'rack'}
-            dragOverGridCell={dragOverGridCell}
-            onRetryMap={() => refetchMap()}
-            onEditRoomDimensions={() =>
-              canManageAssets &&
-              roomMap &&
-              setRoomModalState({
-                isOpen: true,
-                mode: 'edit',
-                siteId: roomQuery.data?.data.site_id ?? selectedSiteId ?? '',
-                roomId: roomMap.id,
-              })
-            }
-            onToggleWalkwayMode={() => {
-              if (!canManageAssets) return;
-              setIsWalkwayEditMode(!isWalkwayEditMode);
-            }}
-            onToggleWalkwayCell={handleToggleWalkwayCell}
-            onCreateRackAtCell={handleCreateRackAtCell}
-            onRackDragOver={handleRackDragOver}
-            onRackDragLeave={handleRackDragLeave}
-            onRackDrop={handleRackDrop}
-          />
-        </div>
+    <div className="relative flex h-full w-full flex-1 min-h-0 overflow-hidden">
+      <div className="relative flex flex-1 min-w-0 flex-col overflow-hidden">
+        <RoomCanvasViewport
+          transformRef={transformComponentRef}
+          selectedSiteId={selectedSiteId}
+          selectedRoomId={selectedRoomId}
+          roomName={roomName}
+          roomMap={roomMap}
+          isMapLoading={isMapLoading}
+          isMapError={isMapError}
+          activeWalkwayCells={activeWalkwayCells}
+          isWalkwayEditMode={isWalkwayEditMode}
+          canManageAssets={canManageAssets}
+          canDropRack={canManageAssets && draggedAsset?.type === 'rack'}
+          dragOverGridCell={dragOverGridCell}
+          onRetryMap={() => refetchMap()}
+          onEditRoomDimensions={() =>
+            canManageAssets &&
+            roomMap &&
+            setRoomModalState({
+              isOpen: true,
+              mode: 'edit',
+              siteId: roomQuery.data?.data.site_id ?? selectedSiteId ?? '',
+              roomId: roomMap.id,
+            })
+          }
+          onToggleWalkwayMode={() => {
+            if (!canManageAssets) return;
+            setIsWalkwayEditMode(!isWalkwayEditMode);
+          }}
+          onToggleWalkwayCell={handleToggleWalkwayCell}
+          onCreateRackAtCell={handleCreateRackAtCell}
+          onRackDragOver={handleRackDragOver}
+          onRackDragLeave={handleRackDragLeave}
+          onRackDrop={handleRackDrop}
+        />
       </div>
 
       {activePanel}

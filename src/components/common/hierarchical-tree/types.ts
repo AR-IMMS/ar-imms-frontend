@@ -17,4 +17,8 @@ export interface HierarchicalTreeProps {
   emptyStateText?: string;
   /** Shows create/edit controls for Sites and Rooms (Asset Management only). */
   enableTopologyActions?: boolean;
+  /** Hides the floating collapse toggle when hosted inside a docked rail header. */
+  hideCollapseButton?: boolean;
+  /** Clears asset selection store when unmounting (default true for route isolation). */
+  resetOnUnmount?: boolean;
 }

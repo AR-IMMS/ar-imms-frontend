@@ -167,31 +167,36 @@ export default function AssetQrModal({
       isPending={isPending}
       maxWidth="max-w-2xl"
     >
-      <div className="grid gap-6 overflow-y-auto p-6 md:grid-cols-[240px_1fr]">
+      <div className="custom-scrollbar grid gap-6 overflow-y-auto p-6 md:grid-cols-[240px_1fr]">
         <QrPreviewCard qrValue={qrValue} qrDataUrl={qrDataUrl} />
 
         <div className="space-y-4">
-          <div className="panel light:bg-secondary p-3.5 space-y-2 text-xs font-mono">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-muted-foreground uppercase">Target</span>
-              <span className="rounded border border-cyan/30 bg-cyan/10 px-2 py-0.5 text-[10px] font-bold text-cyan-ice uppercase">
+          <dl className="divide-y divide-border rounded-lg border border-border bg-surface-1 text-xs">
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+              <dt className="font-bold text-muted-foreground">Target</dt>
+              <dd className="rounded border border-entity-rack/30 bg-entity-rack/10 px-2 py-0.5 font-mono font-semibold uppercase text-entity-rack">
                 {target.type}
-              </span>
+              </dd>
             </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">Name</span>
-              <span className="font-semibold text-foreground truncate">
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <dt className="font-bold text-muted-foreground">Name</dt>
+              <dd className="truncate font-mono font-semibold text-foreground">
                 {target.name}
-              </span>
+              </dd>
             </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">ID</span>
-              <CopyableUserId value={target.id} />
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <dt className="text-muted-foreground font-bold">ID</dt>
+              <dd>
+                <CopyableUserId value={target.id} />
+              </dd>
             </div>
-          </div>
+          </dl>
 
-          <div className="rounded-xl border border-amber/30 bg-amber/5 p-3.5 flex items-start gap-2.5 text-[11px] text-foreground/85">
-            <AlertTriangle className="size-4 shrink-0 text-amber mt-0.5" />
+          <div className="flex items-start gap-2.5 rounded-lg border border-amber/30 bg-amber/10 p-3.5 text-xs text-foreground">
+            <AlertTriangle
+              className="mt-0.5 size-4 shrink-0 text-amber"
+              aria-hidden="true"
+            />
             <span>
               Server assigns an immutable token encoding the raw QR value.
               Generating again automatically replaces and deactivates any
@@ -200,7 +205,7 @@ export default function AssetQrModal({
           </div>
 
           {target.isRetired && (
-            <div className="rounded-xl border border-critical/30 bg-critical/5 p-3 text-[11px] text-critical">
+            <div className="rounded-lg border border-critical/30 bg-critical/10 p-3 text-xs text-critical">
               Retired nodes cannot be assigned a new QR mapping.
             </div>
           )}
@@ -210,42 +215,43 @@ export default function AssetQrModal({
               type="button"
               disabled={isPending || Boolean(target.isRetired)}
               onClick={handleAssign}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan px-4 py-2 text-xs font-mono font-semibold text-slate-950 transition hover:brightness-110 disabled:opacity-40"
+              className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
             >
               {isAssignPending ? (
-                <LoaderCircle className="size-3.5 animate-spin" />
+                <LoaderCircle
+                  className="size-3.5 animate-spin"
+                  aria-hidden="true"
+                />
               ) : qrValue ? (
-                <RefreshCw className="size-3.5" />
+                <RefreshCw className="size-3.5" aria-hidden="true" />
               ) : (
-                <QrCode className="size-3.5" />
+                <QrCode className="size-3.5" aria-hidden="true" />
               )}
               {isAssignPending
-                ? 'ASSIGNING...'
+                ? 'Assigning…'
                 : qrValue
                   ? 'Replace QR'
                   : 'Generate QR'}
             </button>
 
             {confirmDeactivate ? (
-              <div className="flex items-center gap-2 rounded-lg border border-critical/40 bg-critical/10 px-2.5 py-1.5">
-                <span className="font-mono text-[10px] text-critical">
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-critical/40 bg-critical/10 px-3 py-1.5">
+                <span className="text-xs font-medium text-critical">
                   Invalidate active QR?
                 </span>
                 <button
                   type="button"
                   disabled={isPending}
                   onClick={handleDeactivate}
-                  className="rounded bg-red-500 px-2.5 py-1 font-mono text-[10px] font-semibold text-white hover:brightness-110 disabled:opacity-40"
+                  className="rounded-md bg-critical px-2.5 py-1 text-xs font-medium text-white transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
                 >
-                  {isDeactivatePending
-                    ? 'DEACTIVATING...'
-                    : 'Confirm Deactivate'}
+                  {isDeactivatePending ? 'Deactivating…' : 'Confirm Deactivate'}
                 </button>
                 <button
                   type="button"
                   disabled={isPending}
                   onClick={() => setConfirmDeactivate(false)}
-                  className="font-mono text-[10px] text-muted-foreground hover:text-foreground"
+                  className="rounded px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Cancel
                 </button>
@@ -255,9 +261,9 @@ export default function AssetQrModal({
                 type="button"
                 disabled={isPending}
                 onClick={() => setConfirmDeactivate(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-critical/35 px-3 py-2 text-xs font-mono text-critical transition hover:bg-critical/10 disabled:opacity-40"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-critical/40 px-3 py-2 text-xs font-medium text-critical transition-colors hover:bg-critical/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
               >
-                <Trash2 className="size-3.5" />
+                <Trash2 className="size-3.5" aria-hidden="true" />
                 Deactivate QR
               </button>
             )}
@@ -277,8 +283,11 @@ export default function AssetQrModal({
             onExportLabel={handleExportLabel}
           />
 
-          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-[10px] text-foreground/75">
-            <ShieldCheck className="size-4 shrink-0 text-emerald-400" />
+          <div className="flex items-center gap-2 rounded-lg border border-neon-green/30 bg-neon-green/10 p-3 text-xs text-foreground">
+            <ShieldCheck
+              className="size-4 shrink-0 text-neon-green"
+              aria-hidden="true"
+            />
             Encodes the raw server QR value only — no tokens or asset IP data.
           </div>
         </div>

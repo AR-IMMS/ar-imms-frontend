@@ -1,7 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowLeftRight, Pencil, Power, QrCode, Unlink, X } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Cpu,
+  Pencil,
+  Power,
+  QrCode,
+  Unlink,
+  X,
+} from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import {
   useAssetListQuery,
@@ -83,207 +91,212 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
   const isPlaced = !!currentPlacement;
   const locationSummary = currentPlacement
     ? `${roomQuery.data?.data.name ?? 'Room'} · ${rack?.name ?? rackId} · U${currentPlacement.u_position}`
-    : 'Unplaced (in drawer)';
+    : 'N/A';
 
   return (
     <>
-      <div className="absolute inset-y-0 right-0 z-30 flex w-full max-w-md justify-end pointer-events-none">
-        <div className="glass light:bg-muted/90 light:border-2 light:border-l-primary/50 relative h-full w-full max-w-md overflow-y-auto border-l border-cyan/20 p-5 pb-16 pointer-events-auto">
-          <div className="space-y-6">
-            {/* Header */}
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="label-mono light:text-primary light:font-bold text-[10px] text-cyan-ice uppercase tracking-wider">
-                  NODE DETAIL PROFILE
-                </div>
-                {asset ? (
-                  <>
-                    <div className="mt-1 flex items-center gap-2">
-                      <div className="title-display text-lg text-foreground truncate">
-                        {asset.name}
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-[3px] border px-1.5 py-0.5 text-[9px] font-bold ${ASSET_LIFECYCLE_COLOR[asset.lifecycle_state]}`}
-                      >
-                        {asset.lifecycle_state}
-                      </span>
-                    </div>
-                    <div className="mt-1 flex items-center gap-1.5">
-                      <span className="font-mono text-xs text-muted-foreground/60">
-                        NODE ID:
-                      </span>
-                      <CopyableUserId value={asset.id} />
-                    </div>
-                  </>
-                ) : (
-                  <div className="mt-2 space-y-2" aria-busy="true">
-                    <div className="h-6 w-44 rounded bg-white/5 light:bg-black/5 animate-pulse" />
-                    <div className="h-4 w-36 rounded bg-white/5 light:bg-black/5 animate-pulse" />
-                  </div>
-                )}
-              </div>
+      <aside
+        aria-label="Node details"
+        className="fixed inset-y-0 right-0 z-30 flex h-full w-full max-w-[380px] flex-col overflow-hidden border-l border-border bg-background shadow-xl xl:static xl:z-auto xl:w-[380px] xl:shrink-0 xl:shadow-none"
+      >
+        {/* Sticky Entity Header */}
+        <div className="shrink-0 space-y-3.5 border-b border-border bg-surface-1 px-5 py-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <span className="inline-flex items-center gap-1 rounded border border-entity-node/30 bg-entity-node/10 px-1.5 py-0.5 font-mono text-xs font-semibold uppercase text-entity-node">
+                <Cpu className="size-3" aria-hidden="true" />
+                Node
+              </span>
 
-              <div className="flex items-center gap-1">
-                {canManageAssets && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={!asset}
-                      onClick={() => setIsQrOpen(true)}
-                      aria-label="Manage node QR"
-                      title="Manage node QR"
-                      className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-cyan disabled:opacity-40"
-                    >
-                      <QrCode className="size-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!asset || isRetired}
-                      onClick={() =>
-                        asset &&
-                        setAssetModalState({
-                          isOpen: true,
-                          mode: 'edit',
-                          assetId: asset.id,
-                        })
-                      }
-                      aria-label="Edit node"
-                      title="Edit node"
-                      className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-cyan disabled:opacity-35"
-                    >
-                      <Pencil className="size-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!asset || isRetired || Boolean(pendingOp)}
-                      onClick={() =>
-                        asset &&
-                        setAssignNodeModalState({
-                          nodeId: asset.id,
-                          rackId: currentPlacement?.rack_id ?? '',
-                          isMove: isPlaced,
-                          currentPlacement: currentPlacement
-                            ? {
-                                rackId: currentPlacement.rack_id,
-                                uPosition: currentPlacement.u_position,
-                              }
-                            : null,
-                        })
-                      }
-                      aria-label="Place or move node"
-                      title={
-                        pendingOp
-                          ? 'Resolve pending Fleet gate operation first'
-                          : isPlaced
-                            ? 'Move to another rack/slot'
-                            : 'Place in rack'
-                      }
-                      className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-cyan disabled:opacity-35"
-                    >
-                      <ArrowLeftRight className="size-4" />
-                    </button>
-                    {isPlaced && asset && (
-                      <button
-                        type="button"
-                        disabled={Boolean(pendingOp)}
-                        onClick={() =>
-                          setLifecycleModalState({
-                            entityType: 'node',
-                            entityId: asset.id,
-                            action: 'unmap-node',
-                            displayName: asset.name,
-                            isPlaced: true,
-                          })
+              {asset ? (
+                <>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <h2 className="truncate text-base font-semibold text-foreground text-balance">
+                      {asset.name}
+                    </h2>
+                    {/* <span
+                    className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-medium ${ASSET_LIFECYCLE_COLOR[asset.lifecycle_state]}`}
+                  >
+                    {asset.lifecycle_state}
+                  </span> */}
+                  </div>
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <span className="text-xs text-muted-foreground">ID</span>
+                    <CopyableUserId value={asset.id} />
+                  </div>
+                </>
+              ) : (
+                <div className="mt-2 space-y-2" aria-busy="true">
+                  <div className="h-5 w-44 animate-pulse rounded bg-surface-2" />
+                  <div className="h-4 w-36 animate-pulse rounded bg-surface-2" />
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close node panel"
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Action Strip */}
+          {canManageAssets && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={!asset}
+                onClick={() => setIsQrOpen(true)}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+              >
+                <QrCode className="size-3.5" aria-hidden="true" />
+                {/* <span>QR</span> */}
+              </button>
+              <button
+                type="button"
+                disabled={!asset || isRetired}
+                onClick={() =>
+                  asset &&
+                  setAssetModalState({
+                    isOpen: true,
+                    mode: 'edit',
+                    assetId: asset.id,
+                  })
+                }
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+              >
+                <Pencil className="size-3.5" aria-hidden="true" />
+                {/* <span>Edit</span> */}
+              </button>
+              <button
+                type="button"
+                disabled={!asset || isRetired || Boolean(pendingOp)}
+                onClick={() =>
+                  asset &&
+                  setAssignNodeModalState({
+                    nodeId: asset.id,
+                    rackId: currentPlacement?.rack_id ?? '',
+                    isMove: isPlaced,
+                    currentPlacement: currentPlacement
+                      ? {
+                          rackId: currentPlacement.rack_id,
+                          uPosition: currentPlacement.u_position,
                         }
-                        aria-label="Unmap node"
-                        title={
-                          pendingOp
-                            ? 'Resolve pending Fleet gate operation first'
-                            : 'Unmap node to drawer'
-                        }
-                        className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-amber disabled:opacity-35"
-                      >
-                        <Unlink className="size-4" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={!asset || isRetired || Boolean(pendingOp)}
-                      onClick={() =>
-                        asset &&
-                        setLifecycleModalState({
-                          entityType: 'node',
-                          entityId: asset.id,
-                          action: 'retire-node',
-                          displayName: asset.name,
-                          isPlaced,
-                        })
-                      }
-                      aria-label="Retire node"
-                      title={
-                        pendingOp
-                          ? 'Resolve pending Fleet gate operation first'
-                          : 'Retire node'
-                      }
-                      className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-red-400 disabled:opacity-35"
-                    >
-                      <Power className="size-4 text-red-400" />
-                    </button>
-                  </>
+                      : null,
+                  })
+                }
+                title={
+                  pendingOp
+                    ? 'Resolve pending Fleet gate operation first'
+                    : isPlaced
+                      ? 'Move to another rack/slot'
+                      : 'Place in rack'
+                }
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+              >
+                <ArrowLeftRight className="size-3.5" aria-hidden="true" />
+                {/* <span>{isPlaced ? 'Move' : 'Place'}</span> */}
+              </button>
+
+              <div className="ml-auto flex items-center gap-1.5">
+                {isPlaced && asset && (
+                  <button
+                    type="button"
+                    disabled={Boolean(pendingOp)}
+                    onClick={() =>
+                      setLifecycleModalState({
+                        entityType: 'node',
+                        entityId: asset.id,
+                        action: 'unmap-node',
+                        displayName: asset.name,
+                        isPlaced: true,
+                      })
+                    }
+                    title={
+                      pendingOp
+                        ? 'Resolve pending Fleet gate operation first'
+                        : 'Unmap node to Unmapped'
+                    }
+                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-amber/35 bg-amber/10 px-2.5 text-xs font-medium text-amber transition-colors hover:bg-amber/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                  >
+                    <Unlink className="size-3.5" aria-hidden="true" />
+                    <span>Unmap</span>
+                  </button>
                 )}
                 <button
                   type="button"
-                  onClick={onClose}
-                  aria-label="Close node panel"
-                  className="rounded p-1 hover:bg-white/5 cursor-pointer"
+                  disabled={!asset || isRetired || Boolean(pendingOp)}
+                  onClick={() =>
+                    asset &&
+                    setLifecycleModalState({
+                      entityType: 'node',
+                      entityId: asset.id,
+                      action: 'retire-node',
+                      displayName: asset.name,
+                      isPlaced,
+                    })
+                  }
+                  title={
+                    pendingOp
+                      ? 'Resolve pending Fleet gate operation first'
+                      : 'Retire node'
+                  }
+                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-critical/35 bg-critical/10 px-2.5 text-xs font-medium text-critical transition-colors hover:bg-critical/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
                 >
-                  <X className="size-4 text-muted-foreground" />
+                  <Power className="size-3.5" aria-hidden="true" />
+                  <span>Retire</span>
                 </button>
               </div>
             </div>
-
-            {assetQuery.isError && (
-              <div className="rounded-lg border border-critical/30 bg-critical/5 p-3 text-xs text-critical">
-                Could not load node details.{' '}
-                <button
-                  type="button"
-                  onClick={() => assetQuery.refetch()}
-                  className="underline underline-offset-2"
-                >
-                  Retry
-                </button>
-              </div>
-            )}
-
-            {canManageAssets && pendingOp && (
-              <NodePendingOperationBanner
-                operation={pendingOp}
-                onOpenPendingOps={() => setPendingLifecycleOpsOpen(true)}
-              />
-            )}
-
-            <NodeOverviewSection
-              rackId={rackId}
-              assetType={asset?.asset_type ?? 'NODE'}
-              locationSummary={locationSummary}
-              lifecycleState={asset?.lifecycle_state ?? null}
-              isPlaced={isPlaced}
-            />
-
-            <NodeHardwareSection
-              modelId={fullAsset?.model_id ?? null}
-              manufacturerSerialNumber={
-                fullAsset?.manufacturer_serial_number ?? null
-              }
-            />
-
-            <NodePlacementHistory
-              entries={historyQuery.data?.data ?? []}
-              isLoading={historyQuery.isLoading}
-            />
-          </div>
+          )}
         </div>
-      </div>
+
+        {/* Scrollable Recessed Body */}
+        <div className="custom-scrollbar flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
+          {assetQuery.isError && (
+            <div className="rounded-lg border border-critical/30 bg-critical/10 p-3 text-xs text-critical">
+              Could not load node details.{' '}
+              <button
+                type="button"
+                onClick={() => assetQuery.refetch()}
+                className="font-medium underline underline-offset-2"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {canManageAssets && pendingOp && (
+            <NodePendingOperationBanner
+              operation={pendingOp}
+              onOpenPendingOps={() => setPendingLifecycleOpsOpen(true)}
+            />
+          )}
+
+          <NodeOverviewSection
+            rackId={rackId}
+            assetType={asset?.asset_type ?? 'NODE'}
+            locationSummary={locationSummary}
+            lifecycleState={asset?.lifecycle_state ?? null}
+            isPlaced={isPlaced}
+          />
+
+          <NodeHardwareSection
+            modelId={fullAsset?.model_id ?? null}
+            manufacturerSerialNumber={
+              fullAsset?.manufacturer_serial_number ?? null
+            }
+          />
+
+          <NodePlacementHistory
+            entries={historyQuery.data?.data ?? []}
+            isLoading={historyQuery.isLoading}
+          />
+        </div>
+      </aside>
 
       {canManageAssets && isQrOpen && asset && (
         <AssetQrModal

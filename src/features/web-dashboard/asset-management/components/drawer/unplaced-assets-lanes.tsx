@@ -52,32 +52,30 @@ export function UnplacedAssetsLanes({
   const showNodesLane = activeTab === 'all' || activeTab === 'nodes';
 
   return (
-    <div
-      className={`h-53 bg-background/50 light:bg-muted px-5 py-3 grid gap-4 ${
-        activeTab === 'all'
-          ? 'grid-cols-1 lg:grid-cols-[minmax(0,1fr)_1px_minmax(0,1.35fr)]'
-          : 'grid-cols-1'
-      }`}
-    >
+    <div className="flex-1 space-y-5 overflow-y-auto p-3 custom-scrollbar">
       {showRacksLane && (
-        <section
-          aria-label="Unplaced Racks"
-          className="min-w-0 flex flex-col gap-2"
-        >
-          <div className="flex items-center justify-between font-mono text-[10px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-cyan-ice">
-              <Server className="size-3" />
-              UNPLACED RACKS ({unplacedRacks.length})
+        <section aria-label="Unplaced Racks" className="space-y-2">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+              <Server
+                className="size-3.5 text-entity-rack"
+                aria-hidden="true"
+              />
+              <span>Unplaced racks</span>
+              <span className="font-mono tabular-nums text-muted-foreground">
+                ({unplacedRacks.length})
+              </span>
             </span>
-            <span>
-              {canManageAssets ? 'Drag onto floor grid' : 'Read-only view'}
+            <span className="text-xs text-muted-foreground">
+              {canManageAssets ? 'Drag to grid' : 'Read-only'}
             </span>
           </div>
-          <div className="flex-1 overflow-x-auto overflow-y-hidden flex items-center gap-3 custom-scrollbar-h pb-1">
+
+          <div className="space-y-2">
             {isRacksLoading ? (
-              <div className="h-32 w-64 shrink-0 rounded-xl bg-white/5 light:bg-black/5 animate-pulse" />
+              <div className="h-20 w-full rounded-lg bg-surface-2 animate-pulse" />
             ) : unplacedRacks.length === 0 ? (
-              <p className="text-xs font-mono text-muted-foreground/60">
+              <p className="rounded-md border border-dashed border-border p-3 text-xs text-muted-foreground">
                 All racks are placed on rooms.
               </p>
             ) : (
@@ -98,29 +96,26 @@ export function UnplacedAssetsLanes({
         </section>
       )}
 
-      {activeTab === 'all' && (
-        <div className="hidden lg:block bg-border/40 h-full" />
-      )}
-
       {showNodesLane && (
-        <section
-          aria-label="Unplaced Nodes"
-          className="min-w-0 flex flex-col gap-2"
-        >
-          <div className="flex items-center justify-between font-mono text-[10px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400">
-              <Cpu className="size-3" />
-              UNPLACED NODES ({visibleNodes.length})
+        <section aria-label="Unplaced Nodes" className="space-y-2">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+              <Cpu className="size-3.5 text-entity-node" aria-hidden="true" />
+              <span>Unplaced nodes</span>
+              <span className="font-mono tabular-nums text-muted-foreground">
+                ({visibleNodes.length})
+              </span>
             </span>
-            <span>
-              {canManageAssets ? 'Drag onto a Rack card' : 'Read-only view'}
+            <span className="text-xs text-muted-foreground">
+              {canManageAssets ? 'Drag to rack' : 'Read-only'}
             </span>
           </div>
-          <div className="flex-1 overflow-x-auto overflow-y-hidden flex items-center gap-3 custom-scrollbar-h pb-1">
+
+          <div className="space-y-2">
             {isNodesLoading ? (
-              <div className="h-32 w-64 shrink-0 rounded-xl bg-white/5 light:bg-black/5 animate-pulse" />
+              <div className="h-20 w-full rounded-lg bg-surface-2 animate-pulse" />
             ) : visibleNodes.length === 0 ? (
-              <p className="text-xs font-mono text-muted-foreground/60">
+              <p className="rounded-md border border-dashed border-border p-3 text-xs text-muted-foreground">
                 No unplaced nodes.
               </p>
             ) : (
@@ -142,13 +137,16 @@ export function UnplacedAssetsLanes({
                     type="button"
                     disabled={isFetchingMoreNodes}
                     onClick={onLoadMoreNodes}
-                    className="h-32 w-40 shrink-0 rounded-xl border border-dashed border-cyan/35 bg-surface-1/60 px-3 flex flex-col items-center justify-center gap-2 font-mono text-xs text-cyan-ice hover:bg-cyan/10 transition disabled:opacity-40"
+                    className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border bg-surface-2/60 px-3 text-xs font-medium text-primary transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
                   >
                     {isFetchingMoreNodes && (
-                      <LoaderCircle className="size-4 animate-spin" />
+                      <LoaderCircle
+                        className="size-3.5 animate-spin"
+                        aria-hidden="true"
+                      />
                     )}
                     <span>
-                      {isFetchingMoreNodes ? 'Loading...' : 'Load more'}
+                      {isFetchingMoreNodes ? 'Loading…' : 'Load more'}
                     </span>
                   </button>
                 )}

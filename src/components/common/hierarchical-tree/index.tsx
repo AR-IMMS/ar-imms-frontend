@@ -21,11 +21,13 @@ import { SiteItem } from './SiteItem';
 
 export default function HierarchicalTree({
   maxLevel = 'node',
-  searchPlaceholder = 'Search...',
+  searchPlaceholder = 'Search…',
   containerClassName = 'relative h-full flex flex-col select-none',
   panelClassName = '',
   emptyStateText = 'No assets match filters',
   enableTopologyActions = false,
+  hideCollapseButton = false,
+  resetOnUnmount = true,
 }: HierarchicalTreeProps) {
   const {
     isTopologyTreeCollapsed,
@@ -49,12 +51,13 @@ export default function HierarchicalTree({
   const [openNodes, setOpenNodes] = useState<Record<string, boolean>>({});
   const query = search.trim().toLowerCase();
 
-  // Clear selections when switching features (unmounting)
+  // Clear selections when switching features (unmounting), unless managed by host route
   useEffect(() => {
+    if (!resetOnUnmount) return;
     return () => {
       resetSelection();
     };
-  }, [resetSelection]);
+  }, [resetOnUnmount, resetSelection]);
 
   const handleToggle = useCallback((key: string, currentlyOpen: boolean) => {
     setOpenNodes((prev) => ({ ...prev, [key]: !currentlyOpen }));
@@ -80,16 +83,13 @@ export default function HierarchicalTree({
     return (
       <div className={containerClassName}>
         <div
-          className={`panel p-4 space-y-4 h-full flex flex-col overflow-hidden animate-pulse ${panelClassName}`}
+          className={`flex h-full flex-col gap-3 overflow-hidden rounded-lg border border-border bg-surface-1 p-3 animate-pulse ${panelClassName}`}
         >
-          <div className="h-9 rounded-md bg-white/5 light:bg-black/5 border border-border/20 shrink-0" />
-          <div className="h-4 w-24 bg-white/5 light:bg-black/5 rounded" />
+          <div className="h-9 shrink-0 rounded-md border border-border bg-surface-2" />
+          <div className="h-4 w-28 rounded bg-surface-2" />
           <div className="flex-1 space-y-2">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-7 bg-white/5 light:bg-black/5 rounded w-full"
-              />
+              <div key={i} className="h-8 w-full rounded-md bg-surface-2" />
             ))}
           </div>
         </div>
@@ -101,16 +101,19 @@ export default function HierarchicalTree({
     <div className={containerClassName}>
       {/* Sidebar Panel */}
       <div
-        className={`panel p-4 space-y-3 h-full flex flex-col overflow-hidden transition-all duration-300 ${panelClassName} ${
-          isTopologyTreeCollapsed
-            ? 'w-0 p-0 border-none opacity-0 pointer-events-none scale-95 -translate-x-4'
-            : 'opacity-100 scale-100 translate-x-0'
+        className={`flex h-full flex-col gap-3 overflow-hidden rounded-lg border border-border bg-surface-1 p-3 transition-[opacity,transform] duration-200 ${panelClassName} ${
+          !hideCollapseButton && isTopologyTreeCollapsed
+            ? 'pointer-events-none w-0 -translate-x-4 scale-95 border-none p-0 opacity-0'
+            : 'translate-x-0 scale-100 opacity-100'
         }`}
       >
         {/* Data Center header */}
-        <div className="flex items-center justify-between gap-2 shrink-0">
+        <div className="flex shrink-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <Building2 className="size-3.5 shrink-0 text-cyan-ice" />
+            <Building2
+              className="size-4 shrink-0 text-primary"
+              aria-hidden="true"
+            />
             <span
               className="truncate text-xs font-semibold text-foreground"
               title={dataCenter?.name}
@@ -126,40 +129,46 @@ export default function HierarchicalTree({
               }
               aria-label="New site"
               title="New site"
-              className="shrink-0 rounded border border-border bg-surface-1 p-1 text-muted-foreground transition-colors duration-150 hover:border-cyan/30 hover:text-cyan-ice focus-visible:outline-2 focus-visible:outline-cyan"
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Plus className="size-3.5" />
+              <Plus className="size-3.5" aria-hidden="true" />
             </button>
           )}
         </div>
 
         {/* Search */}
-        <div className="flex items-center gap-2 px-2 h-9 rounded-md bg-surface-1 border border-border shrink-0 focus-within:border-cyan/40">
-          <Search className="size-3.5 text-muted-foreground" />
+        <div className="flex h-9 shrink-0 items-center gap-2 rounded-md border border-border bg-surface-2 px-2.5 focus-within:ring-2 focus-within:ring-ring">
+          <Search
+            className="size-3.5 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
           <input
+            type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={searchPlaceholder}
             aria-label="Search topology"
-            className="flex-1 bg-transparent outline-none text-xs font-mono placeholder:text-muted-foreground/60"
+            autoComplete="off"
+            spellCheck={false}
+            className="w-full min-w-0 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
         </div>
 
         {/* Tree List */}
-        <div className="pb-5 flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar space-y-1 font-mono text-xs pr-1">
+        <div className="flex-1 space-y-1 overflow-x-hidden overflow-y-auto pb-4 pr-1 text-xs custom-scrollbar">
           {sitesQuery.isError ? (
-            <div className="space-y-2 py-6 text-center text-[11px] text-muted-foreground">
+            <div className="space-y-2 py-6 text-center text-xs text-muted-foreground">
               <p>Could not load sites.</p>
               <button
                 type="button"
                 onClick={() => sitesQuery.refetch()}
-                className="rounded border border-border px-2 py-1 hover:border-cyan/40 hover:text-cyan-ice"
+                className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Retry
               </button>
             </div>
           ) : sites.length === 0 ? (
-            <div className="space-y-2 py-8 text-center text-[11px] text-muted-foreground/70">
+            <div className="space-y-2 py-8 text-center text-xs text-muted-foreground">
               <p>{enableTopologyActions ? 'No sites yet' : emptyStateText}</p>
               {enableTopologyActions && (
                 <button
@@ -167,7 +176,7 @@ export default function HierarchicalTree({
                   onClick={() =>
                     setSiteModalState({ isOpen: true, mode: 'create' })
                   }
-                  className="rounded border border-cyan/30 px-2 py-1 text-cyan-ice transition-colors hover:bg-cyan/10"
+                  className="rounded-md border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Create first site
                 </button>
@@ -190,37 +199,41 @@ export default function HierarchicalTree({
         </div>
       </div>
 
-      {/* Floating Toggle Button */}
-      <button
-        type="button"
-        onClick={toggleTopologyTree}
-        className={`absolute top-1/2 -translate-y-1/2 z-30 flex items-center justify-center size-6 rounded-full bg-accent border border-accent-foreground/30 text-accent-foreground hover:border-cyan-400 hover:bg-cyan/30 transition duration-200 cursor-pointer ${
-          isTopologyTreeCollapsed ? '' : '-right-3'
-        }`}
-        title={
-          isTopologyTreeCollapsed
-            ? 'Expand Tree Sidebar'
-            : 'Collapse Tree Sidebar'
-        }
-        aria-label={
-          isTopologyTreeCollapsed
-            ? 'Expand tree sidebar'
-            : 'Collapse tree sidebar'
-        }
-      >
-        {isTopologyTreeCollapsed ? (
-          <ChevronRight className="size-3.5" />
-        ) : (
-          <ChevronLeft className="size-3.5" />
-        )}
-      </button>
+      {!hideCollapseButton && (
+        <>
+          <button
+            type="button"
+            onClick={toggleTopologyTree}
+            className={`absolute top-1/2 z-30 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border bg-surface-1 text-foreground shadow-sm transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              isTopologyTreeCollapsed ? '' : '-right-3.5'
+            }`}
+            title={
+              isTopologyTreeCollapsed
+                ? 'Expand Tree Sidebar'
+                : 'Collapse Tree Sidebar'
+            }
+            aria-label={
+              isTopologyTreeCollapsed
+                ? 'Expand tree sidebar'
+                : 'Collapse tree sidebar'
+            }
+          >
+            {isTopologyTreeCollapsed ? (
+              <ChevronRight className="size-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronLeft className="size-3.5" aria-hidden="true" />
+            )}
+          </button>
 
-      {/* Micro-trigger zone when collapsed */}
-      {isTopologyTreeCollapsed && (
-        <div
-          onClick={() => setTopologyTreeCollapsed(false)}
-          className="absolute inset-y-0 right-0 w-4 cursor-pointer"
-        />
+          {isTopologyTreeCollapsed && (
+            <button
+              type="button"
+              aria-label="Expand tree sidebar"
+              onClick={() => setTopologyTreeCollapsed(false)}
+              className="absolute inset-y-0 right-0 w-4 cursor-pointer"
+            />
+          )}
+        </>
       )}
     </div>
   );

@@ -14,19 +14,21 @@ export default function Stat({
   themeConfig?: string;
 }) {
   return (
-    <div className={`panel ${themeConfig || 'light:bg-muted'} p-3`}>
-      <div className="flex justify-between items-center h-4">
-        <div className="label-mono text-[9px] text-muted-foreground light:font-bold">
+    <div
+      className={`rounded-lg border border-border bg-surface-1 p-3 ${themeConfig ?? ''}`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="truncate text-xs font-medium text-muted-foreground">
           {label}
         </div>
         {icon ? (
-          <div className="flex items-center">{icon}</div>
-        ) : (
-          <div className="w-3 h-3 invisible" />
-        )}
+          <div className="flex shrink-0 items-center" aria-hidden="true">
+            {icon}
+          </div>
+        ) : null}
       </div>
       <div
-        className={`mt-1 text-sm ${mono ? 'font-mono' : ''} ${tone ?? 'text-foreground'}`}
+        className={`mt-1 truncate text-base font-semibold tabular-nums ${mono ? 'font-mono' : ''} ${tone ?? 'text-foreground'}`}
       >
         {value}
       </div>

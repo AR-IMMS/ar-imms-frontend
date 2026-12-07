@@ -23,7 +23,8 @@ export function useAssetListQuery(
 ) {
   return useQuery({
     queryKey: queryKeys.asset.assets.list(params),
-    queryFn: enabled ? () => assetService.listAssets(params) : skipToken,
+    queryFn: () => assetService.listAssets(params),
+    enabled,
     staleTime: DEFAULT_STALE_TIME,
     placeholderData: keepPreviousData,
   });
@@ -53,10 +54,8 @@ export function useAssetQuery(assetId: string, enabled = true) {
 
   return useQuery({
     queryKey: queryKeys.asset.assets.detail(normalizedAssetId),
-    queryFn:
-      enabled && normalizedAssetId
-        ? () => assetService.getAsset(normalizedAssetId)
-        : skipToken,
+    queryFn: () => assetService.getAsset(normalizedAssetId),
+    enabled: Boolean(enabled && normalizedAssetId),
     staleTime: DEFAULT_STALE_TIME,
   });
 }
@@ -66,10 +65,8 @@ export function useAssetPlacementHistoryQuery(assetId: string, enabled = true) {
 
   return useQuery({
     queryKey: queryKeys.asset.assets.placementHistory(normalizedAssetId),
-    queryFn:
-      enabled && normalizedAssetId
-        ? () => assetService.getAssetPlacementHistory(normalizedAssetId)
-        : skipToken,
+    queryFn: () => assetService.getAssetPlacementHistory(normalizedAssetId),
+    enabled: Boolean(enabled && normalizedAssetId),
     staleTime: DEFAULT_STALE_TIME,
   });
 }
@@ -93,7 +90,8 @@ export function useRackListQuery(
 ) {
   return useQuery({
     queryKey: queryKeys.asset.racks.list(params),
-    queryFn: enabled ? () => assetService.listRacks(params) : skipToken,
+    queryFn: () => assetService.listRacks(params),
+    enabled,
     staleTime: DEFAULT_STALE_TIME,
     placeholderData: keepPreviousData,
   });
@@ -104,10 +102,8 @@ export function useRackQuery(rackId: string, enabled = true) {
 
   return useQuery({
     queryKey: queryKeys.asset.racks.detail(normalizedRackId),
-    queryFn:
-      enabled && normalizedRackId
-        ? () => assetService.getRack(normalizedRackId)
-        : skipToken,
+    queryFn: () => assetService.getRack(normalizedRackId),
+    enabled: Boolean(enabled && normalizedRackId),
     staleTime: DEFAULT_STALE_TIME,
   });
 }
@@ -117,10 +113,8 @@ export function useRackLocationHistoryQuery(rackId: string, enabled = true) {
 
   return useQuery({
     queryKey: queryKeys.asset.racks.locationHistory(normalizedRackId),
-    queryFn:
-      enabled && normalizedRackId
-        ? () => assetService.getRackLocationHistory(normalizedRackId)
-        : skipToken,
+    queryFn: () => assetService.getRackLocationHistory(normalizedRackId),
+    enabled: Boolean(enabled && normalizedRackId),
     staleTime: DEFAULT_STALE_TIME,
   });
 }

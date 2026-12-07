@@ -54,20 +54,21 @@ export default function RetireRoomModal() {
       isPending={isPending}
       maxWidth="max-w-md"
     >
-      <div className="p-6 space-y-5">
+      <div className="space-y-5 p-6">
         <div
-          className={`flex items-start gap-3 rounded-lg border p-4 ${
+          className={`flex items-start gap-3 rounded-md border p-4 ${
             blocked
-              ? 'border-red-500/20 bg-red-500/10'
-              : 'border-amber/30 bg-amber/5'
+              ? 'border-critical/30 bg-critical/10'
+              : 'border-amber/30 bg-amber/10'
           }`}
         >
           <AlertTriangle
             className={`mt-0.5 size-5 shrink-0 ${
-              blocked ? 'text-red-500' : 'text-amber'
+              blocked ? 'text-critical' : 'text-amber'
             }`}
+            aria-hidden="true"
           />
-          <p className="text-xs leading-relaxed text-foreground/80">
+          <p className="text-xs leading-relaxed text-foreground">
             {blocked
               ? `This room still holds ${activeRackCount} rack${
                   activeRackCount === 1 ? '' : 's'
@@ -76,22 +77,22 @@ export default function RetireRoomModal() {
           </p>
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-[#25304A] pt-4">
+        <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
           <button
             type="button"
             onClick={handleClose}
             disabled={isPending}
-            className="px-4 py-2 text-xs font-mono rounded-lg border border-border/30 text-muted-foreground hover:text-foreground hover:bg-white/5 transition disabled:opacity-40"
+            className="h-9 cursor-pointer rounded-md border border-border bg-surface-1 px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            CANCEL
+            Cancel
           </button>
           <button
             type="button"
             onClick={handleConfirm}
             disabled={blocked || isPending}
-            className="px-4 py-2 text-xs font-mono rounded-lg bg-red-500 text-white font-semibold hover:brightness-110 transition disabled:opacity-40"
+            className="h-9 cursor-pointer rounded-md bg-critical px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            {isPending ? 'RETIRING...' : 'RETIRE ROOM'}
+            {isPending ? 'Retiring…' : 'Retire room'}
           </button>
         </div>
       </div>

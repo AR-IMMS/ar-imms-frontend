@@ -67,16 +67,19 @@ export function RoomCanvasViewport({
 }: RoomCanvasViewportProps) {
   if (!selectedRoomId) {
     return (
-      <div className="absolute inset-0 z-10 flex items-center justify-center p-8">
-        <div className="panel max-w-sm space-y-2 p-6 text-center">
-          <Layers className="mx-auto size-7 text-cyan-ice/80" />
-          <div className="title-display text-sm text-foreground">
+      <div className="blueprint-grid flex h-full w-full items-center justify-center p-8">
+        <div className="panel max-w-sm space-y-2.5 p-6 text-center">
+          <Layers
+            className="mx-auto size-7 text-entity-room"
+            aria-hidden="true"
+          />
+          <h2 className="text-sm font-semibold text-foreground text-balance">
             {selectedSiteId ? 'Select a room' : 'Nothing selected'}
-          </div>
-          <p className="text-xs text-muted-foreground leading-relaxed">
+          </h2>
+          <p className="text-xs leading-relaxed text-muted-foreground text-pretty">
             {selectedSiteId
-              ? 'Choose a room from the tree or Site panel to inspect its floor grid and place racks.'
-              : 'Pick a site or room from the tree to inspect it. Use the plus button above the tree to add a site.'}
+              ? 'Choose a room from the Topology tab or Site panel to inspect its floor grid and place racks.'
+              : 'Pick a site or room from the Topology tab to inspect it, or use + above the tree to add a site.'}
           </p>
         </div>
       </div>
@@ -86,13 +89,14 @@ export function RoomCanvasViewport({
   if (isMapLoading) {
     return (
       <div
-        className="grid h-full w-full grid-cols-3 gap-4 p-16"
+        className="blueprint-grid grid h-full w-full grid-cols-1 gap-4 p-10 sm:grid-cols-2 lg:grid-cols-3"
         aria-busy="true"
+        aria-label="Loading room map"
       >
         {Array.from({ length: 6 }).map((_, idx) => (
           <div
             key={idx}
-            className="rounded-2xl border border-border/20 bg-white/5 light:bg-black/5 animate-pulse"
+            className="h-48 rounded-lg border border-border bg-surface-1 animate-pulse"
           />
         ))}
       </div>
@@ -101,16 +105,19 @@ export function RoomCanvasViewport({
 
   if (isMapError || !roomMap) {
     return (
-      <div className="absolute inset-0 z-10 flex items-center justify-center p-8">
+      <div className="blueprint-grid flex h-full w-full items-center justify-center p-8">
         <div className="panel max-w-sm space-y-3 p-6 text-center">
-          <AlertTriangle className="mx-auto size-7 text-critical" />
-          <div className="title-display text-sm text-foreground">
+          <AlertTriangle
+            className="mx-auto size-7 text-critical"
+            aria-hidden="true"
+          />
+          <h2 className="text-sm font-semibold text-foreground">
             Could not load room map
-          </div>
+          </h2>
           <button
             type="button"
             onClick={onRetryMap}
-            className="rounded-lg border border-critical/40 px-3 py-1.5 font-mono text-xs text-foreground hover:border-critical/70 transition"
+            className="h-9 cursor-pointer rounded-md border border-critical/40 bg-critical/10 px-4 text-xs font-medium text-critical transition-colors hover:bg-critical/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Retry
           </button>
@@ -124,12 +131,12 @@ export function RoomCanvasViewport({
 
   if (hasEmptyGrid) {
     return (
-      <div className="absolute inset-0 z-10 flex items-center justify-center p-8">
+      <div className="blueprint-grid flex h-full w-full items-center justify-center p-8">
         <div className="panel max-w-md space-y-3 p-6 text-center">
-          <div className="title-display text-sm text-foreground">
+          <h2 className="text-sm font-semibold text-foreground">
             Zero floor grid cells
-          </div>
-          <p className="text-xs text-muted-foreground">
+          </h2>
+          <p className="text-xs leading-relaxed text-muted-foreground">
             Room dimensions ({roomMap.width_mm} × {roomMap.depth_mm} mm) are
             smaller than grid snap ({roomMap.grid_snap_mm} mm). Resize the room
             to place racks.
@@ -138,7 +145,7 @@ export function RoomCanvasViewport({
             <button
               type="button"
               onClick={onEditRoomDimensions}
-              className="rounded-lg bg-cyan px-3.5 py-2 font-mono text-xs font-semibold text-primary-foreground hover:brightness-110 transition"
+              className="h-9 cursor-pointer rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Edit room dimensions
             </button>
@@ -149,9 +156,12 @@ export function RoomCanvasViewport({
   }
 
   return (
-    <>
+    <div className="flex h-full w-full flex-1 flex-col overflow-hidden">
       {isRoomRetired && (
-        <div className="absolute top-14 left-1/2 z-30 -translate-x-1/2 rounded-lg border border-critical/40 bg-critical/10 px-4 py-2 font-mono text-xs text-critical backdrop-blur-md">
+        <div
+          role="status"
+          className="flex shrink-0 items-center justify-center border-b border-critical/30 bg-critical/10 px-4 py-2 text-xs font-medium text-critical"
+        >
           Retired room — floor map is read-only
         </div>
       )}
@@ -176,7 +186,7 @@ export function RoomCanvasViewport({
         }}
       >
         {({ zoomIn, zoomOut, resetTransform }) => (
-          <main className="flex-1 relative overflow-hidden select-none outline-none cursor-grab active:cursor-grabbing w-full h-full">
+          <div className="blueprint-grid relative flex-1 h-full w-full overflow-hidden select-none outline-none cursor-grab active:cursor-grabbing">
             <TransformComponent
               wrapperStyle={{
                 width: '100%',
@@ -201,42 +211,49 @@ export function RoomCanvasViewport({
               />
             </TransformComponent>
 
-            <div className="absolute top-4 right-4 z-20 flex flex-col gap-2">
-              <CanvasBtn onClick={() => zoomIn()} I={ZoomIn} label="Zoom In" />
+            <div className="no-pan absolute right-4 bottom-4 z-20 flex items-center gap-1 rounded-lg border border-border bg-surface-1 p-1 shadow-sm">
               <CanvasBtn
                 onClick={() => zoomOut()}
                 I={ZoomOut}
                 label="Zoom Out"
               />
+              <CanvasBtn onClick={() => zoomIn()} I={ZoomIn} label="Zoom In" />
               <CanvasBtn
                 onClick={() => resetTransform()}
                 I={RotateCcw}
                 label="Reset Zoom"
               />
               {!isRoomRetired && canManageAssets && (
-                <button
-                  type="button"
-                  onClick={onToggleWalkwayMode}
-                  aria-pressed={isWalkwayEditMode}
-                  aria-label="Toggle walkway edit mode"
-                  title={
-                    isWalkwayEditMode
-                      ? 'Exit walkway edit mode'
-                      : 'Edit walkways'
-                  }
-                  className={`glass flex h-10 w-10 items-center justify-center rounded-xl border transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-cyan ${
-                    isWalkwayEditMode
-                      ? 'border-amber bg-amber/20 text-amber'
-                      : 'border-cyan/20 bg-background/80 text-cyan-ice hover:border-cyan/50 hover:text-cyan'
-                  }`}
-                >
-                  <Route className="h-4 w-4" />
-                </button>
+                <>
+                  <span
+                    className="mx-0.5 h-5 w-px bg-border"
+                    aria-hidden="true"
+                  />
+                  <button
+                    type="button"
+                    onClick={onToggleWalkwayMode}
+                    aria-pressed={isWalkwayEditMode}
+                    aria-label="Toggle walkway edit mode"
+                    title={
+                      isWalkwayEditMode
+                        ? 'Exit walkway edit mode'
+                        : 'Edit walkways'
+                    }
+                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      isWalkwayEditMode
+                        ? 'border-amber/50 bg-amber/15 text-amber'
+                        : 'border-transparent bg-surface-1 text-foreground hover:border-border hover:bg-surface-2'
+                    }`}
+                  >
+                    <Route className="size-3.5" aria-hidden="true" />
+                    <span>Walkways</span>
+                  </button>
+                </>
               )}
             </div>
-          </main>
+          </div>
         )}
       </TransformWrapper>
-    </>
+    </div>
   );
 }

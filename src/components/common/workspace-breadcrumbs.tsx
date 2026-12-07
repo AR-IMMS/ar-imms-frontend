@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { cn } from '@/lib/utils';
 import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
 import {
   useRoomQuery,
@@ -63,7 +64,7 @@ export function WorkspaceBreadcrumbs({
     if (selectedSiteId) {
       list.push({
         id: selectedSiteId,
-        name: siteQuery.data?.data.name ?? 'Loading site...',
+        name: siteQuery.data?.data.name ?? 'Loading site…',
         type: 'site',
         isLoading: siteQuery.isLoading,
       });
@@ -74,7 +75,7 @@ export function WorkspaceBreadcrumbs({
     if (selectedRoomId) {
       list.push({
         id: selectedRoomId,
-        name: roomQuery.data?.data.name ?? 'Loading room...',
+        name: roomQuery.data?.data.name ?? 'Loading room…',
         type: 'room',
         isLoading: roomQuery.isLoading,
       });
@@ -85,7 +86,7 @@ export function WorkspaceBreadcrumbs({
     if (selectedRackId) {
       list.push({
         id: selectedRackId,
-        name: rackQuery.data?.data.name ?? 'Loading rack...',
+        name: rackQuery.data?.data.name ?? 'Loading rack…',
         type: 'rack',
         isLoading: rackQuery.isLoading,
       });
@@ -94,7 +95,7 @@ export function WorkspaceBreadcrumbs({
     if (nodeId && selectedRackId) {
       list.push({
         id: nodeId,
-        name: nodeQuery.data?.data.name ?? 'Loading node...',
+        name: nodeQuery.data?.data.name ?? 'Loading node…',
         type: 'node',
         isLoading: nodeQuery.isLoading,
       });
@@ -163,7 +164,12 @@ export function WorkspaceBreadcrumbs({
     const sizeClass = 'size-3.5 shrink-0';
 
     if (isLoading) {
-      return <Loader2 className={`${sizeClass} text-cyan animate-spin`} />;
+      return (
+        <Loader2
+          className={`${sizeClass} text-primary animate-spin`}
+          aria-hidden="true"
+        />
+      );
     }
 
     switch (type) {
@@ -171,40 +177,45 @@ export function WorkspaceBreadcrumbs({
         return (
           <MapPin
             className={`${sizeClass} ${
-              isActive ? 'text-purple-400' : 'text-purple-400/70'
+              isActive ? 'text-entity-site' : 'text-entity-site/75'
             }`}
+            aria-hidden="true"
           />
         );
       case 'room':
         return (
           <Layers
             className={`${sizeClass} ${
-              isActive ? 'text-cyan-400' : 'text-cyan-400/70'
+              isActive ? 'text-entity-room' : 'text-entity-room/75'
             }`}
+            aria-hidden="true"
           />
         );
       case 'rack':
         return (
           <Server
             className={`${sizeClass} ${
-              isActive ? 'text-emerald-400' : 'text-emerald-400/70'
+              isActive ? 'text-entity-rack' : 'text-entity-rack/75'
             }`}
+            aria-hidden="true"
           />
         );
       case 'node':
         return (
           <Cpu
             className={`${sizeClass} ${
-              isActive ? 'text-cyan-400' : 'text-slate-400'
+              isActive ? 'text-entity-node' : 'text-entity-node/75'
             }`}
+            aria-hidden="true"
           />
         );
       default:
         return (
           <Database
             className={`${sizeClass} ${
-              isActive ? 'text-cyan-400' : 'text-slate-400'
+              isActive ? 'text-primary' : 'text-muted-foreground'
             }`}
+            aria-hidden="true"
           />
         );
     }
@@ -215,16 +226,19 @@ export function WorkspaceBreadcrumbs({
   return (
     <nav
       aria-label="Workspace location"
-      className={`h-9 px-4 flex items-center gap-2 border border-border bg-accent/50 backdrop-blur-md rounded-lg shrink-0 font-mono text-xs select-none z-10 transition-all ${className}`}
+      className={cn(
+        'flex h-9 min-w-0 shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface-1 px-3 text-xs select-none',
+        className
+      )}
     >
       {/* Root Breadcrumb Item */}
       <button
         type="button"
         onClick={() => handleSegmentClick(-1)}
-        className={`flex items-center gap-1.5 transition-colors duration-150 ${
+        className={`flex shrink-0 items-center gap-1.5 rounded px-1.5 py-1 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
           isRootActive
-            ? 'text-cyan-ice font-bold cursor-default'
-            : 'text-slate-500 hover:text-cyan-ice cursor-pointer'
+            ? 'font-semibold text-foreground cursor-default'
+            : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground cursor-pointer'
         }`}
         disabled={isRootActive}
       >
@@ -238,19 +252,22 @@ export function WorkspaceBreadcrumbs({
         return (
           <div
             key={`${item.type}-${item.id}`}
-            className="flex items-center gap-2 min-w-0"
+            className="flex min-w-0 items-center gap-1"
           >
-            <ChevronRight className="size-3 text-muted-foreground shrink-0" />
+            <ChevronRight
+              className="size-3.5 shrink-0 text-muted-foreground/70"
+              aria-hidden="true"
+            />
             <button
               type="button"
               onClick={() => handleSegmentClick(index)}
               disabled={isLast || item.isLoading}
               aria-current={isLast ? 'page' : undefined}
-              className={`flex items-center gap-1.5 min-w-0 transition-colors duration-150 ${
+              className={`flex min-w-0 items-center gap-1.5 rounded px-1.5 py-1 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 isLast
-                  ? 'text-cyan-ice font-bold cursor-default'
-                  : 'text-slate-500 hover:text-cyan-ice cursor-pointer'
-              } ${item.isLoading ? 'animate-pulse opacity-75 cursor-wait' : ''}`}
+                  ? 'font-semibold text-foreground cursor-default'
+                  : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground cursor-pointer'
+              } ${item.isLoading ? 'opacity-70 cursor-wait' : ''}`}
             >
               {getIcon(item.type, isLast, item.isLoading)}
               <span className="truncate">{item.name}</span>

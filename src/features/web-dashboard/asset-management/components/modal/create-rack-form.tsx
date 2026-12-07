@@ -27,9 +27,8 @@ import { formatCellLabel } from '../../lib/utils/room-grid';
 import { RoomCellPicker } from './room-cell-picker';
 
 const INPUT_CLASS =
-  'w-full bg-background border border-[#25304A] text-foreground rounded-lg p-2.5 font-mono text-xs focus:outline-none focus:border-cyan disabled:opacity-60';
-const LABEL_CLASS =
-  'font-mono text-xs text-muted-foreground/80 light:text-muted-foreground light:font-bold uppercase';
+  'h-9 w-full rounded-md border border-border bg-surface-1 px-3 text-xs text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
+const LABEL_CLASS = 'block text-xs font-medium text-foreground';
 
 interface CreateRackFormProps {
   initialSiteId: string;
@@ -158,10 +157,10 @@ export function CreateRackForm({
     >
       <form
         onSubmit={handleSubmit}
-        className="flex-1 overflow-y-auto p-6 space-y-4"
+        className="flex-1 space-y-4 overflow-y-auto p-6 custom-scrollbar"
       >
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
             <label htmlFor="rack-site" className={LABEL_CLASS}>
               Site
             </label>
@@ -183,7 +182,7 @@ export function CreateRackForm({
               ))}
             </select>
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <label htmlFor="rack-room" className={LABEL_CLASS}>
               Room
             </label>
@@ -207,35 +206,40 @@ export function CreateRackForm({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
             <label htmlFor="rack-name" className={LABEL_CLASS}>
               Rack name
             </label>
             <input
               id="rack-name"
+              name="rackName"
               type="text"
               autoFocus
+              autoComplete="off"
+              spellCheck={false}
               disabled={isPending}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Rack-A01"
+              placeholder="e.g. Rack-A01…"
               className={INPUT_CLASS}
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <label htmlFor="rack-capacity" className={LABEL_CLASS}>
               Capacity (U)
             </label>
             <div className="flex items-center gap-1.5">
               <input
                 id="rack-capacity"
+                name="rackCapacity"
                 type="number"
+                inputMode="numeric"
                 min={1}
                 disabled={isPending}
                 value={uCapacity}
                 onChange={(e) => setUCapacity(e.target.value)}
-                className={`${INPUT_CLASS} tabular-nums`}
+                className={`${INPUT_CLASS} font-mono tabular-nums`}
               />
               {RACK_U_CAPACITY_PRESETS.map((preset) => (
                 <button
@@ -243,10 +247,10 @@ export function CreateRackForm({
                   type="button"
                   disabled={isPending}
                   onClick={() => setUCapacity(String(preset))}
-                  className={`shrink-0 rounded border px-2 py-2 font-mono text-[10px] tabular-nums transition-colors ${
+                  className={`h-9 shrink-0 cursor-pointer rounded-md border px-2.5 font-mono text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${
                     parsedCapacity === preset
-                      ? 'border-cyan bg-cyan/15 text-cyan'
-                      : 'border-border text-muted-foreground hover:border-cyan/40'
+                      ? 'border-primary bg-primary/10 font-semibold text-primary'
+                      : 'border-border bg-surface-1 text-muted-foreground hover:border-primary/40 hover:text-foreground'
                   }`}
                 >
                   {preset}U
@@ -259,7 +263,7 @@ export function CreateRackForm({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <span className={LABEL_CLASS}>Floor cell</span>
-            <span className="font-mono text-[11px] tabular-nums text-cyan-ice">
+            <span className="text-xs tabular-nums text-primary">
               {selectedCell
                 ? formatCellLabel(selectedCell.column, selectedCell.row)
                 : 'None selected'}
@@ -282,10 +286,10 @@ export function CreateRackForm({
                 type="button"
                 disabled={isPending}
                 onClick={() => setRotation(deg)}
-                className={`rounded-lg border py-2 font-mono text-xs tabular-nums transition-colors ${
+                className={`h-9 cursor-pointer rounded-md border font-mono text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${
                   rotation === deg
-                    ? 'border-cyan bg-cyan/15 text-cyan font-semibold'
-                    : 'border-border text-muted-foreground hover:border-cyan/40 hover:text-foreground'
+                    ? 'border-primary bg-primary/10 font-semibold text-primary'
+                    : 'border-border bg-surface-1 text-muted-foreground hover:border-primary/40 hover:text-foreground'
                 }`}
               >
                 {deg}°
@@ -295,24 +299,26 @@ export function CreateRackForm({
         </div>
 
         {error && name.length > 0 && (
-          <p className="text-[11px] text-critical">{error}</p>
+          <p className="text-xs text-critical" role="alert">
+            {error}
+          </p>
         )}
 
-        <div className="flex items-center justify-end gap-3 border-t border-[#25304A] pt-4">
+        <div className="flex items-center justify-center gap-2 border-t border-border pt-4">
           <button
             type="button"
             disabled={isPending}
             onClick={handleClose}
-            className="px-4 py-2 text-xs font-mono rounded-lg border border-border/30 text-muted-foreground hover:text-foreground hover:bg-white/5 transition"
+            className="h-9 cursor-pointer rounded-md border border-border bg-surface-1 px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            CANCEL
+            Cancel
           </button>
           <button
             type="submit"
             disabled={isPending || !!error}
-            className="px-4 py-2 text-xs font-mono rounded-lg bg-cyan text-primary-foreground font-semibold hover:brightness-110 transition disabled:opacity-40"
+            className="h-9 cursor-pointer rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            {isPending ? 'CREATING...' : 'CREATE RACK'}
+            {isPending ? 'Creating…' : 'Create rack'}
           </button>
         </div>
       </form>

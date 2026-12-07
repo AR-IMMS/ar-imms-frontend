@@ -43,14 +43,14 @@ export function NodeItem({ node, rackId }: NodeItemProps) {
     <button
       type="button"
       onClick={handleNodeClick}
-      className={`w-full flex items-center gap-2 px-2 py-1.5 rounded text-left min-w-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-cyan ${
+      className={`flex min-h-8 w-full min-w-0 items-center gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         isActive
-          ? 'bg-cyan/10 text-cyan border border-cyan/30 font-semibold light:bg-primary/30'
-          : 'text-foreground/60 hover:bg-white/3 hover:light:bg-primary/15 hover:text-foreground border border-transparent'
+          ? 'border-primary/30 bg-primary/10 font-semibold text-foreground'
+          : 'border-transparent text-muted-foreground hover:bg-surface-2 hover:text-foreground'
       }`}
     >
-      <Cpu className="size-3.5 text-cyan-ice shrink-0" />
-      <span className="truncate text-[11px] flex-1">{node.displayName}</span>
+      <Cpu className="size-3.5 shrink-0 text-entity-node" aria-hidden="true" />
+      <span className="flex-1 truncate">{node.displayName}</span>
     </button>
   );
 }

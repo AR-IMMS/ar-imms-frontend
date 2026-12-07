@@ -19,7 +19,7 @@ interface SiteItemProps {
 }
 
 const ACTION_BTN =
-  'rounded p-1 text-muted-foreground transition-colors duration-150 hover:text-cyan-ice focus-visible:outline-2 focus-visible:outline-cyan';
+  'inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export function SiteItem({
   site,
@@ -108,36 +108,39 @@ export function SiteItem({
 
   return (
     <div className="w-full">
-      <div className="group/site flex items-center w-full min-w-0">
+      <div className="group/site flex w-full min-w-0 items-center gap-0.5">
         <button
           type="button"
           onClick={() => onToggle(site.id, siteOpen)}
           aria-expanded={siteOpen}
           aria-label={`${siteOpen ? 'Collapse' : 'Expand'} ${site.name}`}
-          className="p-1 shrink-0 text-muted-foreground hover:text-cyan-ice"
+          className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {siteOpen ? (
-            <ChevronDown className="size-3" />
+            <ChevronDown className="size-3.5" aria-hidden="true" />
           ) : (
-            <ChevronRight className="size-3" />
+            <ChevronRight className="size-3.5" aria-hidden="true" />
           )}
         </button>
 
         <button
           type="button"
           onClick={handleSiteClick}
-          className={`flex-1 text-left px-2 py-1.5 rounded flex items-center gap-2 min-w-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-cyan ${
+          className={`flex min-h-8 flex-1 min-w-0 items-center gap-2 rounded-md border px-2 py-1.5 text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
             isActive
-              ? 'bg-cyan/10 text-cyan border border-cyan/30 font-semibold light:bg-primary/30 hover:light:bg-primary/40'
-              : 'text-foreground hover:bg-white/3 hover:light:bg-primary/15 border border-transparent'
+              ? 'border-primary/30 bg-primary/10 font-semibold text-foreground'
+              : 'border-transparent text-foreground hover:bg-surface-2'
           }`}
         >
-          <MapPin className="size-3.5 text-purple shrink-0" />
-          <span className="truncate flex-1 font-semibold">{site.name}</span>
+          <MapPin
+            className="size-3.5 shrink-0 text-entity-site"
+            aria-hidden="true"
+          />
+          <span className="flex-1 truncate font-medium">{site.name}</span>
         </button>
 
         {enableTopologyActions && (
-          <div className="ml-0.5 flex shrink-0 items-center opacity-0 transition-opacity duration-150 group-hover/site:opacity-100 group-focus-within/site:opacity-100">
+          <div className="ml-0.5 flex shrink-0 items-center opacity-0 transition-opacity duration-150 group-hover/site:opacity-100 group-focus-within/site:opacity-100 [@media(hover:none)]:opacity-100">
             <button
               type="button"
               onClick={() =>
@@ -151,7 +154,7 @@ export function SiteItem({
               title="Add room"
               className={ACTION_BTN}
             >
-              <Plus className="size-3" />
+              <Plus className="size-3.5" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -166,19 +169,19 @@ export function SiteItem({
               title="Edit site"
               className={ACTION_BTN}
             >
-              <Pencil className="size-3" />
+              <Pencil className="size-3.5" aria-hidden="true" />
             </button>
           </div>
         )}
       </div>
 
       {siteOpen && (
-        <div className="ml-2 border-l border-border/40 pl-2 space-y-0.5 mt-0.5">
+        <div className="ml-3 mt-0.5 space-y-0.5 border-l border-border pl-2.5">
           {roomsQuery.isLoading && (
-            <div className="h-6 rounded bg-white/5 light:bg-black/5 animate-pulse" />
+            <div className="h-7 rounded-md bg-surface-2 animate-pulse" />
           )}
           {roomsQuery.isSuccess && visibleRooms.length === 0 && (
-            <p className="px-2 py-1 text-[10px] text-muted-foreground/60">
+            <p className="px-2 py-1 text-xs text-muted-foreground">
               No rooms yet
             </p>
           )}

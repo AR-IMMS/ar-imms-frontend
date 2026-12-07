@@ -1,7 +1,15 @@
 'use client';
 
 import { useMemo } from 'react';
-import { X, Server, Layers, Rows3, Pencil, Plus } from 'lucide-react';
+import {
+  Building2,
+  X,
+  Server,
+  Layers,
+  Rows3,
+  Pencil,
+  Plus,
+} from 'lucide-react';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { useAssetPermissions } from '../../hooks/useAssetPermissions';
 import Stat from '@/components/common/stat';
@@ -13,6 +21,7 @@ import {
 import { useRackListQuery } from '@/hooks/asset/use-asset-queries';
 import { ROOM_STATUS_COLOR } from '../../lib/constant';
 import { formatRoomSize } from '../../lib/utils/room-format';
+import { DetailSection } from './detail-section';
 
 interface SiteDetailPanelProps {
   onClose: () => void;
@@ -53,101 +62,131 @@ export function SiteDetailPanel({ onClose }: SiteDetailPanelProps) {
   if (!selectedSiteId) return null;
 
   return (
-    <div className="absolute inset-y-0 right-0 z-30 flex w-full max-w-md justify-end pointer-events-none">
-      <div className="glass light:bg-muted/90 light:border-2 light:border-l-primary/50 relative h-full w-full max-w-md overflow-y-auto border-l border-cyan/20 p-6 pb-16 pointer-events-auto">
-        <div className="space-y-6">
-          {/* Header */}
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="label-mono light:text-primary light:font-bold text-[10px] text-cyan-ice uppercase tracking-wider">
-                SITE PROFILE
-              </div>
-              {site ? (
-                <>
-                  <div className="title-display mt-1 text-lg text-foreground truncate">
-                    {site.name}
-                  </div>
-                  <div className="mt-1 flex items-center gap-1.5">
-                    <span className="font-mono text-xs text-muted-foreground/60 light:text-muted-foreground/80 light:font-semibold">
-                      SITE ID{': '}
-                    </span>
-                    <CopyableUserId value={site.id} />
-                  </div>
-                </>
-              ) : (
-                <div className="mt-2 space-y-2" aria-busy="true">
-                  <div className="h-6 w-48 rounded bg-white/5 light:bg-black/5 animate-pulse" />
-                  <div className="h-4 w-40 rounded bg-white/5 light:bg-black/5 animate-pulse" />
+    <aside
+      aria-label="Site details"
+      className="fixed inset-y-0 right-0 z-30 flex h-full w-full max-w-[380px] flex-col overflow-hidden border-l border-border bg-background shadow-xl xl:static xl:z-auto xl:w-[380px] xl:shrink-0 xl:shadow-none"
+    >
+      {/* Sticky Entity Header */}
+      <div className="shrink-0 space-y-3.5 border-b border-border bg-surface-1 px-5 py-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-1 rounded border border-entity-site/30 bg-entity-site/10 px-1.5 py-0.5 font-mono text-xs font-semibold uppercase text-entity-site">
+              <Building2 className="size-3" aria-hidden="true" />
+              Site
+            </span>
+            {site ? (
+              <>
+                <h2 className="mt-1.5 truncate text-base font-semibold text-foreground text-balance">
+                  {site.name}
+                </h2>
+                <div className="mt-1 flex items-center gap-1.5">
+                  <span className="text-xs text-muted-foreground">ID</span>
+                  <CopyableUserId value={site.id} />
                 </div>
-              )}
-            </div>
-            <div className="flex items-center gap-1">
-              {canManageAssets && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSiteModalState({
-                      isOpen: true,
-                      mode: 'edit',
-                      siteId: selectedSiteId,
-                    })
-                  }
-                  disabled={!site}
-                  aria-label="Edit site"
-                  title="Edit site"
-                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-white/5 hover:text-cyan disabled:opacity-40"
-                >
-                  <Pencil className="size-4" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close panel"
-                className="rounded p-1 hover:bg-white/5 cursor-pointer"
-              >
-                <X className="size-4 text-muted-foreground" />
-              </button>
-            </div>
-          </div>
-
-          {/* Stats */}
-          <div className="grid grid-cols-3 gap-2">
-            <Stat
-              icon={<Layers className="size-3 text-cyan-ice" />}
-              label="ROOMS"
-              value={roomsQuery.isLoading ? '–' : rooms.length.toString()}
-              themeConfig="light:bg-secondary"
-            />
-            <Stat
-              icon={<Server className="size-3 text-emerald-400" />}
-              label="RACKS"
-              value={
-                roomsQuery.isLoading || racksQuery.isLoading
-                  ? '–'
-                  : stats.totalRacks.toString()
-              }
-              themeConfig="light:bg-secondary"
-            />
-            <Stat
-              icon={<Rows3 className="size-3 text-purple" />}
-              label="TOTAL U"
-              value={
-                roomsQuery.isLoading || racksQuery.isLoading
-                  ? '–'
-                  : `${stats.totalU}U`
-              }
-              themeConfig="light:bg-secondary"
-            />
-          </div>
-
-          {/* Rooms */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between border-b border-[#25304A]/70 pb-1">
-              <div className="flex items-center gap-1.5 font-bold text-xs text-muted-foreground">
-                <Layers className="size-3 text-cyan-ice" />
-                ROOMS ({rooms.length})
+              </>
+            ) : (
+              <div className="mt-2 space-y-2" aria-busy="true">
+                <div className="h-5 w-44 animate-pulse rounded bg-surface-2" />
+                <div className="h-4 w-36 animate-pulse rounded bg-surface-2" />
               </div>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close panel"
+            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Action Strip */}
+        {canManageAssets && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setSiteModalState({
+                  isOpen: true,
+                  mode: 'edit',
+                  siteId: selectedSiteId,
+                })
+              }
+              disabled={!site}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+            >
+              <Pencil className="size-3.5" aria-hidden="true" />
+              <span>Edit</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setRoomModalState({
+                  isOpen: true,
+                  mode: 'create',
+                  siteId: selectedSiteId,
+                })
+              }
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              <span>Add room</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Scrollable Recessed Body */}
+      <div className="custom-scrollbar flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
+        {/* Stats */}
+        <div className="grid grid-cols-3 gap-2">
+          <Stat
+            icon={<Layers className="size-3.5 text-entity-room" />}
+            label="Rooms"
+            value={roomsQuery.isLoading ? '–' : rooms.length.toString()}
+          />
+          <Stat
+            icon={<Server className="size-3.5 text-entity-rack" />}
+            label="Racks"
+            value={
+              roomsQuery.isLoading || racksQuery.isLoading
+                ? '–'
+                : stats.totalRacks.toString()
+            }
+          />
+          <Stat
+            icon={<Rows3 className="size-3.5 text-entity-node" />}
+            label="Total U"
+            value={
+              roomsQuery.isLoading || racksQuery.isLoading
+                ? '–'
+                : `${stats.totalU}U`
+            }
+          />
+        </div>
+
+        {/* Rooms CAD Section */}
+        <DetailSection
+          title="Rooms"
+          icon={<Layers className="size-3.5 text-entity-room" />}
+          count={rooms.length}
+        >
+          {roomsQuery.isLoading ? (
+            <div className="space-y-2 p-3.5" aria-busy="true">
+              {[0, 1].map((i) => (
+                <div
+                  key={i}
+                  className="h-14 animate-pulse rounded-md bg-surface-2"
+                />
+              ))}
+            </div>
+          ) : rooms.length === 0 ? (
+            <div className="space-y-3 p-4 text-center">
+              <p className="text-xs text-muted-foreground">
+                This site has no rooms yet. Rooms hold the floor grid where
+                racks are placed.
+              </p>
               {canManageAssets && (
                 <button
                   type="button"
@@ -158,78 +197,47 @@ export function SiteDetailPanel({ onClose }: SiteDetailPanelProps) {
                       siteId: selectedSiteId,
                     })
                   }
-                  className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 font-mono text-[10px] text-cyan-ice transition-colors hover:border-cyan/40 hover:bg-cyan/10"
-                >
-                  <Plus className="size-3" /> ADD ROOM
-                </button>
-              )}
-            </div>
-
-            {roomsQuery.isLoading ? (
-              <div className="space-y-2" aria-busy="true">
-                {[0, 1].map((i) => (
-                  <div
-                    key={i}
-                    className="h-16 rounded-lg bg-white/5 light:bg-black/5 animate-pulse"
-                  />
-                ))}
-              </div>
-            ) : rooms.length === 0 ? (
-              <div className="panel light:bg-secondary space-y-3 p-4 text-center">
-                <p className="text-xs text-muted-foreground">
-                  This site has no rooms yet. Rooms hold the floor grid where
-                  racks are placed.
-                </p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setRoomModalState({
-                      isOpen: true,
-                      mode: 'create',
-                      siteId: selectedSiteId,
-                    })
-                  }
-                  className="rounded-lg border border-cyan/30 px-3 py-1.5 font-mono text-xs text-cyan-ice transition-colors hover:bg-cyan/10"
+                  className="h-8 cursor-pointer rounded-md border border-primary/40 bg-primary/10 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Create first room
                 </button>
-              </div>
-            ) : (
-              <ul className="space-y-1.5">
-                {rooms.map((room) => (
-                  <li key={room.id}>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedRoomId(room.id, selectedSiteId)}
-                      className="panel light:bg-primary flex w-full items-center justify-between gap-3 p-3 text-left text-xs transition-colors duration-150 hover:border-cyan/40 hover:bg-cyan/5 hover:light:bg-primary/80"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate font-mono font-semibold text-foreground/90 light:text-background">
-                          {room.name}
-                        </div>
-                        <div className="mt-0.5 font-mono text-[10px] tabular-nums text-muted-foreground/70 light:text-background/80">
-                          {formatRoomSize(room.width_mm, room.depth_mm)} ·{' '}
-                          {room.grid_snap_mm} mm grid
-                        </div>
+              )}
+            </div>
+          ) : (
+            <ul className="divide-y divide-border">
+              {rooms.map((room) => (
+                <li key={room.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRoomId(room.id, selectedSiteId)}
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-left text-xs transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-foreground">
+                        {room.name}
                       </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        <span
-                          className={`rounded-[3px] border px-1.5 py-0.5 text-[9px] font-bold ${ROOM_STATUS_COLOR[room.status]}`}
-                        >
-                          {room.status}
-                        </span>
-                        <span className="text-[10px] tabular-nums text-muted-foreground/70 light:text-background/80">
-                          {stats.racksByRoom.get(room.id) ?? 0} rack(s)
-                        </span>
+                      <div className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+                        {formatRoomSize(room.width_mm, room.depth_mm)} ·{' '}
+                        {room.grid_snap_mm} mm
                       </div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span
+                        className={`rounded border px-1.5 py-0.5 text-xs font-medium ${ROOM_STATUS_COLOR[room.status]}`}
+                      >
+                        {room.status}
+                      </span>
+                      <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                        {stats.racksByRoom.get(room.id) ?? 0} racks
+                      </span>
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </DetailSection>
       </div>
-    </div>
+    </aside>
   );
 }

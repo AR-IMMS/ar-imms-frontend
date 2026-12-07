@@ -9,8 +9,12 @@ export default function HierarchicalTreeSidebar() {
   return (
     <CommonHierarchicalTree
       maxLevel="rack"
-      searchPlaceholder="Search sites, rooms, racks..."
+      searchPlaceholder="Search sites, rooms, racks…"
       enableTopologyActions={canManageAssets}
+      hideCollapseButton
+      resetOnUnmount={false}
+      containerClassName="relative flex h-full min-h-0 flex-1 flex-col select-none"
+      panelClassName="border-0 rounded-none bg-transparent p-3"
     />
   );
 }

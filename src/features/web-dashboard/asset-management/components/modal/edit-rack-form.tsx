@@ -12,9 +12,8 @@ import { useAssetStore } from '../../hooks/useAssetStore';
 import { ASSET_NAME_MAX_LENGTH } from '../../lib/constant';
 
 const INPUT_CLASS =
-  'w-full bg-background border border-[#25304A] text-foreground rounded-lg p-2.5 font-mono text-xs focus:outline-none focus:border-cyan disabled:opacity-60';
-const LABEL_CLASS =
-  'font-mono text-xs text-muted-foreground/80 light:text-muted-foreground light:font-bold uppercase';
+  'h-9 w-full rounded-md border border-border bg-surface-1 px-3 text-xs text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
+const LABEL_CLASS = 'block text-xs font-medium text-foreground';
 
 export function EditRackLoader({ rackId }: { rackId: string }) {
   const setCreateEditRackModal = useAssetStore((s) => s.setCreateEditRackModal);
@@ -30,8 +29,8 @@ export function EditRackLoader({ rackId }: { rackId: string }) {
         maxWidth="max-w-md"
       >
         <div className="p-6 space-y-3" aria-busy="true">
-          <div className="h-10 rounded-lg bg-white/5 light:bg-black/5 animate-pulse" />
-          <div className="h-10 rounded-lg bg-white/5 light:bg-black/5 animate-pulse" />
+          <div className="h-9 rounded-md bg-surface-2 animate-pulse" />
+          <div className="h-9 rounded-md bg-surface-2 animate-pulse" />
           {rackQuery.isError && (
             <p className="text-xs text-critical">Could not load rack.</p>
           )}
@@ -129,15 +128,18 @@ function EditRackForm({
       isPending={isPending}
       maxWidth="max-w-md"
     >
-      <form onSubmit={handleSubmit} className="p-6 space-y-4">
-        <div className="space-y-1">
+      <form onSubmit={handleSubmit} className="space-y-4 p-6">
+        <div className="space-y-1.5">
           <label htmlFor="edit-rack-name" className={LABEL_CLASS}>
             Rack name
           </label>
           <input
             id="edit-rack-name"
+            name="rackName"
             type="text"
             autoFocus
+            autoComplete="off"
+            spellCheck={false}
             disabled={isPending}
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -145,63 +147,44 @@ function EditRackForm({
           />
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <label htmlFor="edit-rack-capacity" className={LABEL_CLASS}>
             Capacity (U)
           </label>
           <input
             id="edit-rack-capacity"
+            name="rackCapacity"
             type="number"
+            inputMode="numeric"
             min={1}
             disabled={isPending}
             value={uCapacity}
             onChange={(e) => setUCapacity(e.target.value)}
-            className={`${INPUT_CLASS} tabular-nums`}
+            className={`${INPUT_CLASS} font-mono tabular-nums`}
           />
         </div>
 
-        {/* <div className="panel p-3 flex items-center justify-between gap-3">
-          <div className="min-w-0 text-xs">
-            <div className="label-mono text-[10px] text-muted-foreground">
-              Current location
-            </div>
-            <div className="mt-0.5 truncate font-mono text-foreground">
-              {currentRoomId
-                ? `${roomQuery.data?.data.name ?? 'Room'} · ${locationLabel ?? ''} (${rotation ?? 0}°)`
-                : 'Unplaced (in drawer)'}
-            </div>
-          </div>
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={() => {
-              setCreateEditRackModal(null);
-              setRelocateRackModalState({ isOpen: true, rackId });
-            }}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 font-mono text-[11px] text-cyan-ice hover:border-cyan/40 transition"
-          >
-            <ArrowLeftRight className="size-3.5" />
-            Relocate
-          </button>
-        </div> */}
+        {error && (
+          <p className="text-xs text-critical" role="alert">
+            {error}
+          </p>
+        )}
 
-        {error && <p className="text-[11px] text-critical">{error}</p>}
-
-        <div className="flex items-center justify-end gap-3 border-t border-[#25304A] pt-4">
+        <div className="flex items-center justify-center gap-2 border-t border-border pt-4">
           <button
             type="button"
             disabled={isPending}
             onClick={handleClose}
-            className="px-4 py-2 text-xs font-mono rounded-lg border border-border/30 text-muted-foreground hover:text-foreground hover:bg-white/5 transition"
+            className="h-9 cursor-pointer rounded-md border border-border bg-surface-1 px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            CANCEL
+            Cancel
           </button>
           <button
             type="submit"
             disabled={isPending || !!error}
-            className="px-4 py-2 text-xs font-mono rounded-lg bg-cyan text-primary-foreground font-semibold hover:brightness-110 transition disabled:opacity-40"
+            className="h-9 cursor-pointer rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            {isPending ? 'SAVING...' : 'SAVE CHANGES'}
+            {isPending ? 'Saving…' : 'Save changes'}
           </button>
         </div>
       </form>

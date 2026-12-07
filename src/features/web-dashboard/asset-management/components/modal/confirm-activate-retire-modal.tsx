@@ -185,23 +185,29 @@ export default function ConfirmRetireModal() {
       isPending={isPending}
       maxWidth="max-w-md"
     >
-      <div className="p-6 space-y-5">
+      <div className="space-y-5 p-6">
         <div
-          className={`rounded-lg border p-4 flex items-start gap-3 ${
+          className={`flex items-start gap-3 rounded-lg border p-4 ${
             action === 'retire-node'
-              ? 'bg-red-500/10 border-red-500/25'
-              : 'bg-amber/10 border-amber/25'
+              ? 'border-critical/30 bg-critical/10'
+              : 'border-amber/30 bg-amber/10'
           }`}
         >
           {action === 'retire-node' ? (
-            <AlertTriangle className="size-5 text-red-500 shrink-0 mt-0.5" />
+            <AlertTriangle
+              className="mt-0.5 size-5 shrink-0 text-critical"
+              aria-hidden="true"
+            />
           ) : (
-            <Unlink className="size-5 text-amber shrink-0 mt-0.5" />
+            <Unlink
+              className="mt-0.5 size-5 shrink-0 text-amber"
+              aria-hidden="true"
+            />
           )}
           <div className="space-y-1">
             <div
-              className={`text-xs font-mono font-bold uppercase tracking-wider ${
-                action === 'retire-node' ? 'text-red-400' : 'text-amber'
+              className={`text-xs font-semibold uppercase tracking-wider ${
+                action === 'retire-node' ? 'text-critical' : 'text-amber'
               }`}
             >
               {isRetireBlocked
@@ -212,47 +218,47 @@ export default function ConfirmRetireModal() {
                     ? 'Unplace this rack?'
                     : 'Unmap this node?'}
             </div>
-            <p className="text-[11px] font-mono text-foreground/75 leading-relaxed">
+            <p className="text-xs leading-relaxed text-foreground/85">
               {isRetireBlocked
                 ? 'This node is currently placed in a rack. Direct retirement is blocked until it is unmapped, or you can unmap and retire it in one sequence below.'
                 : action === 'retire-node'
                   ? 'Retired nodes stay in placement history and cannot be placed back into a rack.'
                   : action === 'unplace-rack'
-                    ? 'The rack will be removed from the room floor grid and moved to the Unmapped Drawer while keeping its location history.'
-                    : 'The node will be detached from its rack U-slot and moved to the Unmapped Drawer while keeping placement history.'}
+                    ? 'The rack will be removed from the room floor grid and moved to the Unmapped rail while keeping its location history.'
+                    : 'The node will be detached from its rack U-slot and moved to the Unmapped rail while keeping placement history.'}
             </p>
           </div>
         </div>
 
-        <div className="space-y-2 text-xs font-mono">
-          <div className="flex justify-between border-b border-[#25304A]/60 pb-1.5 text-foreground/60">
-            <span>TARGET ID:</span>
-            <span className="text-foreground font-bold truncate max-w-60">
+        <dl className="divide-y divide-border rounded-lg border border-border bg-surface-1 text-xs">
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <dt className="text-muted-foreground">Target ID</dt>
+            <dd className="max-w-60 truncate font-semibold text-foreground">
               {entityId}
-            </span>
+            </dd>
           </div>
-          <div className="flex justify-between text-foreground/60">
-            <span>OPERATION:</span>
-            <span
+          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+            <dt className="text-muted-foreground">Operation</dt>
+            <dd
               className={
                 action === 'retire-node'
-                  ? 'text-red-400 font-bold'
-                  : 'text-amber font-bold'
+                  ? 'font-semibold text-critical'
+                  : 'font-semibold text-amber'
               }
             >
               {actionLabel}
-            </span>
+            </dd>
           </div>
-        </div>
+        </dl>
 
-        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#25304A] pt-4">
+        <div className="flex flex-wrap items-center justify-center gap-2.5 border-t border-border pt-4">
           <button
             type="button"
             disabled={isPending}
             onClick={handleClose}
-            className="px-3.5 py-2 text-xs font-mono rounded-lg border border-border/30 text-muted-foreground hover:text-foreground hover:bg-white/5 transition disabled:opacity-40"
+            className="min-h-9 rounded-lg border border-border px-3.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            CANCEL
+            Cancel
           </button>
 
           {isRetireBlocked ? (
@@ -260,17 +266,17 @@ export default function ConfirmRetireModal() {
               <button
                 type="button"
                 disabled={true}
-                className="px-3.5 py-2 text-xs font-mono rounded-lg bg-red-500/30 text-white/60 font-semibold cursor-not-allowed"
+                className="min-h-9 cursor-not-allowed rounded-lg bg-destructive/40 px-3.5 py-2 text-xs font-medium text-destructive-foreground/70"
               >
-                RETIRE NODE
+                Retire Node
               </button>
               <button
                 type="button"
                 disabled={isPending}
                 onClick={handleUnmapAndRetire}
-                className="px-3.5 py-2 text-xs font-mono rounded-lg bg-red-500 text-white font-semibold hover:brightness-110 transition disabled:opacity-40"
+                className="min-h-9 rounded-lg bg-destructive px-3.5 py-2 text-xs font-medium text-destructive-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
               >
-                {isPending ? 'PROCESSING...' : 'Unmap & Retire Node Now'}
+                {isPending ? 'Processing…' : 'Unmap & Retire Node Now'}
               </button>
             </>
           ) : (
@@ -278,13 +284,13 @@ export default function ConfirmRetireModal() {
               type="button"
               disabled={isPending}
               onClick={handlePrimaryConfirm}
-              className={`px-4 py-2 text-xs font-mono rounded-lg font-semibold transition disabled:opacity-40 ${
+              className={`min-h-9 rounded-lg px-4 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${
                 action === 'retire-node'
-                  ? 'bg-red-500 text-white hover:brightness-110'
-                  : 'bg-amber text-slate-950 hover:brightness-110'
+                  ? 'bg-destructive text-destructive-foreground hover:brightness-110'
+                  : 'bg-amber text-slate-950 light:text-white hover:brightness-110'
               }`}
             >
-              {isPending ? 'PROCESSING...' : actionLabel}
+              {isPending ? 'Processing…' : actionLabel}
             </button>
           )}
         </div>

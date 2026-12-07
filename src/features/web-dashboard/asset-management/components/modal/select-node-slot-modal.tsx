@@ -145,12 +145,12 @@ function SlotSelectionForm({
       isPending={isLoading}
       maxWidth="max-w-2xl"
     >
-      <div className="p-6 flex flex-col max-h-[75vh] justify-between gap-4">
-        <div className="space-y-4 overflow-y-auto pr-1">
-          <div className="space-y-1">
+      <div className="flex max-h-[75vh] flex-col justify-between gap-4 p-6">
+        <div className="custom-scrollbar space-y-4 overflow-y-auto pr-1">
+          <div className="space-y-1.5">
             <label
               htmlFor="target-rack-select"
-              className="font-mono text-xs text-muted-foreground uppercase"
+              className="font-mono text-xs font-medium uppercase tracking-wider text-muted-foreground"
             >
               Target rack
             </label>
@@ -162,7 +162,7 @@ function SlotSelectionForm({
                 setSelectedRackId(e.target.value);
                 setSelectedSlot(null);
               }}
-              className="w-full bg-background border border-[#25304A] text-foreground rounded-lg p-2.5 font-mono text-xs focus:outline-none focus:border-cyan disabled:opacity-60"
+              className="w-full rounded-lg border border-border bg-background p-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
             >
               {placedRacks.length === 0 && (
                 <option value="">No placed racks available</option>
@@ -177,20 +177,23 @@ function SlotSelectionForm({
           </div>
 
           {!effectiveRackId ? (
-            <div className="rounded-lg border border-amber/30 bg-amber/5 p-4 text-xs text-amber">
+            <div className="rounded-lg border border-amber/30 bg-amber/10 p-4 text-xs text-amber">
               Place a rack on a room floor grid before mounting nodes.
             </div>
           ) : isLoading ? (
-            <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 animate-pulse">
+            <div
+              className="grid animate-pulse grid-cols-4 gap-2 sm:grid-cols-6"
+              aria-busy="true"
+            >
               {Array.from({ length: 12 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="h-11 rounded bg-white/5 light:bg-black/5 border border-border/30"
+                  className="h-12 rounded-md border border-border bg-surface-2"
                 />
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
               {Array.from({ length: capacity }, (_, idx) => {
                 const slotNum = idx + 1;
                 const occupant = occupiedMap.get(slotNum);
@@ -211,22 +214,24 @@ function SlotSelectionForm({
                           : `Select U${slotNum}`
                     }
                     onClick={() => setSelectedSlot(slotNum)}
-                    className={`h-11 rounded border font-mono text-[10px] tabular-nums flex flex-col items-center justify-center transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-cyan ${
+                    className={`flex h-12 flex-col items-center justify-center rounded-md border px-1 font-mono text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       isSelf
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 cursor-not-allowed'
+                        ? 'cursor-not-allowed border-neon-green/35 bg-neon-green/10 text-neon-green'
                         : isOccupied
-                          ? 'bg-red-500/10 border-red-500/25 text-red-400/80 cursor-not-allowed'
+                          ? 'cursor-not-allowed border-critical/30 bg-critical/10 text-critical/80'
                           : isSelected
-                            ? 'bg-cyan/15 border-cyan text-cyan font-bold'
-                            : 'bg-background border-[#25304A] text-foreground hover:border-cyan/50 hover:bg-cyan/10'
+                            ? 'border-primary bg-primary/15 font-semibold text-primary'
+                            : 'border-border bg-surface-1 text-foreground hover:border-primary/50 hover:bg-surface-2'
                     }`}
                   >
-                    <span className="font-bold">U{slotNum}</span>
+                    <span className="font-semibold">U{slotNum}</span>
                     {isSelf && (
-                      <span className="text-[8px] uppercase">Current</span>
+                      <span className="max-w-full truncate text-xs font-normal">
+                        Here
+                      </span>
                     )}
                     {isOccupied && !isSelf && (
-                      <span className="max-w-full truncate px-1 text-[8px]">
+                      <span className="max-w-full truncate text-xs font-normal opacity-80">
                         {occupant.name}
                       </span>
                     )}
@@ -237,21 +242,21 @@ function SlotSelectionForm({
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-[#25304A] pt-4 shrink-0">
+        <div className="flex shrink-0 items-center justify-center gap-2.5 border-t border-border pt-4">
           <button
             type="button"
             onClick={handleClose}
-            className="px-4 py-2 text-xs font-mono rounded-lg border border-border/30 text-muted-foreground hover:text-foreground hover:bg-white/5 transition"
+            className="min-h-9 rounded-lg border border-border px-4 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            CANCEL
+            Cancel
           </button>
           <button
             type="button"
             disabled={!effectiveRackId || selectedSlot === null || isLoading}
             onClick={handleNext}
-            className="px-4 py-2 text-xs font-mono rounded-lg bg-cyan text-primary-foreground font-semibold hover:brightness-110 transition disabled:opacity-40"
+            className="min-h-9 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            REVIEW MOVEMENT
+            Review Movement
           </button>
         </div>
       </div>

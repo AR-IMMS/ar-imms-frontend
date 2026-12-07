@@ -56,7 +56,7 @@ export function RoomMapGrid({
 
   return (
     <div
-      className="p-20 origin-center"
+      className="origin-center p-10"
       style={{
         display: 'grid',
         gridTemplateRows: `repeat(${rows}, minmax(${ROOM_GRID_LAYOUT.minCellHeightPx}px, auto)) auto`,
@@ -66,7 +66,7 @@ export function RoomMapGrid({
     >
       {visualRows.map((rowIdx) => (
         <div key={`row-${rowIdx}`} style={{ display: 'contents' }}>
-          <div className="flex items-center justify-center rounded border border-border/25 bg-background/50 light:bg-secondary/20 px-2.5 font-mono text-[10px] tabular-nums tracking-widest text-cyan-ice/75 select-none">
+          <div className="flex items-center justify-center rounded-md border border-border bg-surface-1 px-2.5 font-mono text-xs tabular-nums text-muted-foreground select-none">
             R{rowIdx}
           </div>
 
@@ -80,7 +80,7 @@ export function RoomMapGrid({
                   key={rack.rack_id}
                   rack={rack}
                   roomId={roomMap.id}
-                  roomName={roomName}
+                  // roomName={roomName}
                   isRoomRetired={isRoomRetired}
                   isWalkwayEditMode={isWalkwayEditMode}
                   canManageAssets={canManageAssets}
@@ -115,13 +115,13 @@ export function RoomMapGrid({
       ))}
 
       {/* Lower-left origin corner + column headers at bottom */}
-      <div className="flex items-center justify-center rounded border border-cyan/25 bg-cyan/5 px-2 py-2 font-mono text-[9px] text-cyan-ice select-none">
-        ORIGIN (0,0)
+      <div className="flex items-center justify-center rounded-md border border-primary/30 bg-primary/10 px-2 py-2 font-mono text-xs font-medium tabular-nums text-primary select-none">
+        0,0
       </div>
       {Array.from({ length: columns }, (_, colIdx) => (
         <div
           key={`col-head-${colIdx}`}
-          className="flex items-center justify-center rounded border border-border/25 bg-background/50 light:bg-secondary/20 px-4 py-2 font-mono text-[10px] tabular-nums tracking-widest text-cyan-ice/75 select-none"
+          className="flex items-center justify-center rounded-md border border-border bg-surface-1 px-4 py-2 font-mono text-xs tabular-nums text-muted-foreground select-none"
         >
           C{colIdx}
         </div>

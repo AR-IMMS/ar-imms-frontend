@@ -75,9 +75,9 @@ export function BulkLabelSelector({
   const showNodes = filterTab !== 'racks';
 
   return (
-    <div className="panel p-4 flex flex-col gap-3 min-h-[28rem] max-h-[65vh]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-2.5">
-        <div className="flex items-center rounded-md border border-border/60 bg-surface-1/70 p-0.5">
+    <div className="flex max-h-[65vh] min-h-112 flex-col gap-3 rounded-lg border border-border bg-surface-1 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
+        <div className="flex items-center rounded-md border border-border bg-surface-2 p-0.5">
           {BULK_LABEL_FILTER_TABS.map((tab) => {
             const label =
               tab === 'all'
@@ -90,9 +90,9 @@ export function BulkLabelSelector({
                 key={tab}
                 type="button"
                 onClick={() => onChangeFilterTab(tab)}
-                className={`rounded px-2.5 py-1 font-mono text-[10px] tabular-nums transition-colors ${
+                className={`rounded px-2.5 py-1 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   filterTab === tab
-                    ? 'bg-cyan/15 text-cyan font-semibold'
+                    ? 'bg-primary/15 font-semibold text-primary'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -102,13 +102,13 @@ export function BulkLabelSelector({
           })}
         </div>
 
-        <div className="flex items-center gap-2 font-mono text-[10px]">
+        <div className="flex items-center gap-2 text-xs">
           {retiredCount > 0 && showNodes && (
             <button
               type="button"
               aria-pressed={showRetired}
               onClick={onToggleShowRetired}
-              className={`rounded border px-2 py-1 tabular-nums transition-colors ${
+              className={`rounded border px-2 py-1 tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 showRetired
                   ? 'border-critical/40 bg-critical/10 text-critical'
                   : 'border-border text-muted-foreground hover:text-foreground'
@@ -120,16 +120,18 @@ export function BulkLabelSelector({
           <button
             type="button"
             onClick={onSelectVisible}
-            className="text-cyan-ice hover:text-cyan transition-colors"
+            className="rounded px-1 text-primary transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Select visible
           </button>
-          <span className="text-border">|</span>
+          <span className="text-border" aria-hidden="true">
+            |
+          </span>
           <button
             type="button"
             onClick={onClearSelection}
             disabled={totalSelected === 0}
-            className="text-muted-foreground hover:text-foreground disabled:opacity-40 transition-colors"
+            className="rounded px-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
             Clear
           </button>
@@ -137,39 +139,44 @@ export function BulkLabelSelector({
       </div>
 
       <div className="relative">
-        <Search className="size-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <Search
+          className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
         <input
           type="text"
           aria-label="Search export targets"
+          autoComplete="off"
+          spellCheck={false}
           value={searchQuery}
           onChange={(e) => onChangeSearch(e.target.value)}
-          placeholder="Search racks or nodes..."
-          className="w-full rounded-lg border border-[#25304A] bg-background pl-8 pr-3 py-2 font-mono text-xs text-foreground focus:outline-none focus:border-cyan"
+          placeholder="Search racks or nodes…"
+          className="w-full rounded-lg border border-border bg-background py-2 pl-8 pr-3 font-mono text-xs text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
 
       {isLoading ? (
-        <div className="space-y-2 animate-pulse py-4" aria-busy="true">
-          <div className="h-11 rounded bg-white/5 light:bg-black/5" />
-          <div className="h-11 rounded bg-white/5 light:bg-black/5" />
-          <div className="h-11 rounded bg-white/5 light:bg-black/5" />
+        <div className="animate-pulse space-y-2 py-4" aria-busy="true">
+          <div className="h-11 rounded bg-surface-2" />
+          <div className="h-11 rounded bg-surface-2" />
+          <div className="h-11 rounded bg-surface-2" />
         </div>
       ) : (
-        <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-4">
+        <div className="custom-scrollbar flex-1 space-y-4 overflow-y-auto pr-1">
           {showRacks && (
             <section aria-label="Export Racks">
-              <div className="label-mono text-[10px] text-cyan-ice mb-1.5 flex items-center justify-between">
-                <span>RACKS ({racks.length})</span>
-                <span className="text-muted-foreground tabular-nums">
+              <div className="mb-1.5 flex items-center justify-between text-xs font-medium uppercase text-entity-rack">
+                <span>Racks ({racks.length})</span>
+                <span className="tabular-nums text-muted-foreground">
                   {selectedRackIds.size} selected
                 </span>
               </div>
               {racks.length === 0 ? (
-                <p className="py-3 text-xs font-mono text-muted-foreground">
+                <p className="py-3 font-mono text-xs text-muted-foreground">
                   No matching racks found.
                 </p>
               ) : (
-                <div className="divide-y divide-border/30">
+                <div className="divide-y divide-border">
                   {racks.map((rack) => {
                     const key = buildQrTargetKey('rack', rack.id);
                     return (
@@ -194,18 +201,18 @@ export function BulkLabelSelector({
 
           {showNodes && (
             <section aria-label="Export Nodes">
-              <div className="label-mono text-[10px] text-emerald-400 mb-1.5 flex items-center justify-between">
-                <span>NODES ({nodes.length})</span>
-                <span className="text-muted-foreground tabular-nums">
+              <div className="mb-1.5 flex items-center justify-between text-xs font-medium uppercase text-entity-node">
+                <span>Nodes ({nodes.length})</span>
+                <span className="tabular-nums text-muted-foreground">
                   {selectedAssetIds.size} selected
                 </span>
               </div>
               {nodes.length === 0 ? (
-                <p className="py-3 text-xs font-mono text-muted-foreground">
+                <p className="py-3 font-mono text-xs text-muted-foreground">
                   No matching nodes found.
                 </p>
               ) : (
-                <div className="divide-y divide-border/30">
+                <div className="divide-y divide-border">
                   {nodes.map((node) => {
                     const key = buildQrTargetKey('asset', node.id);
                     return (
@@ -224,15 +231,15 @@ export function BulkLabelSelector({
                     );
                   })}
                   {hasMoreNodes && (
-                    <div className="pt-2 flex justify-center">
+                    <div className="flex justify-center pt-2">
                       <button
                         type="button"
                         disabled={isFetchingMoreNodes}
                         onClick={onLoadMoreNodes}
-                        className="px-3 py-1 rounded border border-border/70 hover:border-cyan/60 text-[11px] font-mono text-muted-foreground hover:text-cyan-ice transition-colors disabled:opacity-50"
+                        className="rounded border border-border px-3 py-1 font-mono text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                       >
                         {isFetchingMoreNodes
-                          ? 'Loading more nodes...'
+                          ? 'Loading more nodes…'
                           : 'Load more nodes'}
                       </button>
                     </div>

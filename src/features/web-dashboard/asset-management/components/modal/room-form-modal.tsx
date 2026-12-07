@@ -17,9 +17,8 @@ import { resolveRoomEtag } from '../../hooks/useRoomMapWithEtag';
 import { formatRoomSize, gridCellCount } from '../../lib/utils/room-format';
 
 const INPUT_CLASS =
-  'w-full bg-background border border-[#25304A] text-foreground rounded-lg p-2.5 font-mono text-xs tabular-nums focus:outline-none focus:border-cyan disabled:opacity-60';
-const LABEL_CLASS =
-  'font-mono text-xs text-muted-foreground/80 light:text-muted-foreground light:font-bold uppercase';
+  'h-9 w-full rounded-md border border-border bg-surface-1 px-3 text-xs tabular-nums text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
+const LABEL_CLASS = 'block text-xs font-medium text-foreground';
 const SNAP_PRESETS = [600, 1000, 1200];
 
 function parsePositiveInt(value: string): number | null {
@@ -65,8 +64,8 @@ function RoomFormLoader({
         maxWidth="max-w-lg"
       >
         <div className="p-6 space-y-3" aria-busy="true">
-          <div className="h-10 rounded-lg bg-white/5 light:bg-black/5 animate-pulse" />
-          <div className="h-10 rounded-lg bg-white/5 light:bg-black/5 animate-pulse" />
+          <div className="h-9 rounded-md bg-surface-2 animate-pulse" />
+          <div className="h-9 rounded-md bg-surface-2 animate-pulse" />
           {roomQuery.isError && (
             <p className="text-xs text-critical">
               Could not load this room. Close and try again.
@@ -240,85 +239,90 @@ function RoomForm({
     >
       <form
         onSubmit={handleSubmit}
-        className="flex-1 overflow-y-auto p-6 space-y-4"
+        className="flex-1 space-y-4 overflow-y-auto p-6 custom-scrollbar"
       >
-        <div className="space-y-1">
-          <label className={LABEL_CLASS}>Site</label>
-          <div className="w-full rounded-lg border border-[#25304A]/60 bg-background/40 p-2.5 font-mono text-xs text-muted-foreground">
-            {siteName ?? 'Loading...'}
+        <div className="space-y-1.5">
+          <span className={LABEL_CLASS}>Site</span>
+          <div className="flex h-9 w-full items-center rounded-md border border-border bg-surface-2/60 px-3 text-xs text-muted-foreground">
+            {siteName ?? 'Loading…'}
           </div>
         </div>
 
         {isRetired && (
-          <p className="rounded-lg border border-critical/30 bg-critical/5 p-3 text-xs text-critical">
+          <p className="rounded-md border border-critical/30 bg-critical/10 p-3 text-xs text-critical">
             This room is retired and can no longer be edited.
           </p>
         )}
 
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <label htmlFor="room-name" className={LABEL_CLASS}>
             Room name
           </label>
           <input
             id="room-name"
+            name="roomName"
             type="text"
+            autoComplete="off"
             value={name}
             disabled={isPending || isRetired}
             onChange={(e) => setName(e.target.value)}
             className={INPUT_CLASS}
-            placeholder="e.g. Server Room A"
+            placeholder="e.g. Server Room A…"
           />
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <label htmlFor="room-width" className={LABEL_CLASS}>
               Width (mm)
             </label>
             <input
               id="room-width"
+              name="roomWidth"
               type="number"
               inputMode="numeric"
               min={1}
               value={width}
               disabled={isPending || isRetired}
               onChange={(e) => setWidth(e.target.value)}
-              className={INPUT_CLASS}
+              className={`${INPUT_CLASS} font-mono`}
               placeholder="6000"
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <label htmlFor="room-depth" className={LABEL_CLASS}>
               Depth (mm)
             </label>
             <input
               id="room-depth"
+              name="roomDepth"
               type="number"
               inputMode="numeric"
               min={1}
               value={depth}
               disabled={isPending || isRetired}
               onChange={(e) => setDepth(e.target.value)}
-              className={INPUT_CLASS}
+              className={`${INPUT_CLASS} font-mono`}
               placeholder="4000"
             />
           </div>
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <label htmlFor="room-snap" className={LABEL_CLASS}>
             Grid snap (mm)
           </label>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               id="room-snap"
+              name="roomSnap"
               type="number"
               inputMode="numeric"
               min={1}
               value={snap}
               disabled={isPending || isRetired}
               onChange={(e) => setSnap(e.target.value)}
-              className={`${INPUT_CLASS} max-w-32`}
+              className={`${INPUT_CLASS} max-w-32 font-mono`}
             />
             {SNAP_PRESETS.map((preset) => (
               <button
@@ -326,10 +330,10 @@ function RoomForm({
                 type="button"
                 disabled={isPending || isRetired}
                 onClick={() => setSnap(String(preset))}
-                className={`rounded-md border px-2.5 py-2 font-mono text-[11px] tabular-nums transition-colors duration-150 disabled:opacity-40 ${
+                className={`h-9 cursor-pointer rounded-md border px-3 font-mono text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${
                   snapMm === preset
-                    ? 'border-cyan/50 bg-cyan/10 text-cyan'
-                    : 'border-border text-muted-foreground hover:border-cyan/30 hover:text-foreground'
+                    ? 'border-primary bg-primary/10 font-semibold text-primary'
+                    : 'border-border bg-surface-1 text-muted-foreground hover:border-primary/40 hover:text-foreground'
                 }`}
               >
                 {preset}
@@ -338,45 +342,48 @@ function RoomForm({
           </div>
         </div>
 
-        <div className="panel p-3 font-mono text-xs" aria-live="polite">
-          <div className="label-mono text-[10px] text-muted-foreground">
-            Grid preview
-          </div>
+        <div
+          className="rounded-md border border-border bg-surface-2/60 p-3 text-xs"
+          aria-live="polite"
+        >
+          <div className="font-medium text-muted-foreground">Grid preview</div>
           {widthMm && depthMm && snapMm ? (
-            <div className="mt-1 text-foreground tabular-nums">
+            <div className="mt-1 tabular-nums text-foreground">
               {formatRoomSize(widthMm, depthMm)} · {columns} × {rows} cells (
               {(columns ?? 0) * (rows ?? 0)} total)
             </div>
           ) : (
-            <div className="mt-1 text-muted-foreground/70">
+            <div className="mt-1 text-muted-foreground">
               Enter width, depth and grid snap to preview the grid.
             </div>
           )}
         </div>
 
         {error && (widthMm || name.length > 0 || width || depth) && (
-          <p className="text-[11px] text-critical">{error}</p>
+          <p className="text-xs text-critical" role="alert">
+            {error}
+          </p>
         )}
 
-        <div className="flex items-center justify-end gap-3 border-t border-[#25304A] pt-4">
+        <div className="flex items-center justify-center gap-2 border-t border-border pt-4">
           <button
             type="button"
             onClick={handleClose}
             disabled={isPending}
-            className="px-4 py-2 text-xs font-mono rounded-lg border border-border/30 text-muted-foreground hover:text-foreground hover:bg-white/5 transition disabled:opacity-40"
+            className="h-9 cursor-pointer rounded-md border border-border bg-surface-1 px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            CANCEL
+            Cancel
           </button>
           <button
             type="submit"
             disabled={isPending || !!error || isRetired}
-            className="px-4 py-2 text-xs font-mono rounded-lg bg-cyan text-primary-foreground font-semibold hover:brightness-110 transition disabled:opacity-40"
+            className="h-9 cursor-pointer rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
             {isPending
-              ? 'SAVING...'
+              ? 'Saving…'
               : mode === 'edit'
-                ? 'SAVE CHANGES'
-                : 'CREATE ROOM'}
+                ? 'Save changes'
+                : 'Create room'}
           </button>
         </div>
       </form>

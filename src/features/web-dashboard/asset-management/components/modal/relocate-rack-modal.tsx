@@ -24,9 +24,8 @@ import { formatCellLabel } from '../../lib/utils/room-grid';
 import { RoomCellPicker } from './room-cell-picker';
 
 const INPUT_CLASS =
-  'w-full bg-background border border-[#25304A] text-foreground rounded-lg p-2.5 font-mono text-xs focus:outline-none focus:border-cyan disabled:opacity-60';
-const LABEL_CLASS =
-  'font-mono text-xs text-muted-foreground/80 light:text-muted-foreground light:font-bold uppercase';
+  'h-9 w-full rounded-md border border-border bg-surface-1 px-3 text-xs text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
+const LABEL_CLASS = 'block text-xs font-medium text-foreground';
 
 export default function RelocateRackModal() {
   const modal = useAssetStore((s) => s.relocateRackModalState);
@@ -56,8 +55,8 @@ function RelocateRackLoader({ rackId }: { rackId: string }) {
         maxWidth="max-w-xl"
       >
         <div className="p-6 space-y-3" aria-busy="true">
-          <div className="h-10 rounded-lg bg-white/5 light:bg-black/5 animate-pulse" />
-          <div className="h-44 rounded-lg bg-white/5 light:bg-black/5 animate-pulse" />
+          <div className="h-9 rounded-md bg-surface-2 animate-pulse" />
+          <div className="h-44 rounded-md bg-surface-2 animate-pulse" />
           {rackQuery.isError && (
             <p className="text-xs text-critical">Could not load rack.</p>
           )}
@@ -211,19 +210,19 @@ function RelocateRackForm({
     >
       <form
         onSubmit={handleSubmit}
-        className="flex-1 overflow-y-auto p-6 space-y-4"
+        className="flex-1 space-y-4 overflow-y-auto p-6 custom-scrollbar"
       >
-        <div className="panel p-3 font-mono text-xs flex items-center justify-between gap-3">
-          <span className="text-muted-foreground uppercase">Current</span>
-          <span className="text-foreground font-semibold tabular-nums">
+        <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-2/60 p-3 text-xs">
+          <span className="text-muted-foreground">Current</span>
+          <span className="font-mono font-semibold tabular-nums text-foreground">
             {sourceLoc
               ? `${sourceRoomName ?? sourceLoc.room_id} · ${formatCellLabel(sourceLoc.column, sourceLoc.row)} · ${sourceLoc.rotation}°`
-              : 'Unplaced (in drawer)'}
+              : 'Unplaced (in Unmapped)'}
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
             <label htmlFor="relocate-site" className={LABEL_CLASS}>
               Destination site
             </label>
@@ -245,7 +244,7 @@ function RelocateRackForm({
               ))}
             </select>
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <label htmlFor="relocate-room" className={LABEL_CLASS}>
               Destination room
             </label>
@@ -272,7 +271,7 @@ function RelocateRackForm({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <span className={LABEL_CLASS}>Destination cell</span>
-            <span className="font-mono text-[11px] tabular-nums text-cyan-ice">
+            <span className="font-mono text-xs tabular-nums text-primary">
               {selectedCell
                 ? formatCellLabel(selectedCell.column, selectedCell.row)
                 : 'Select cell'}
@@ -296,10 +295,10 @@ function RelocateRackForm({
                 type="button"
                 disabled={isPending}
                 onClick={() => setRotation(deg)}
-                className={`rounded-lg border py-2 font-mono text-xs tabular-nums transition-colors ${
+                className={`h-9 cursor-pointer rounded-md border font-mono text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${
                   rotation === deg
-                    ? 'border-cyan bg-cyan/15 text-cyan font-semibold'
-                    : 'border-border text-muted-foreground hover:border-cyan/40 hover:text-foreground'
+                    ? 'border-primary bg-primary/10 font-semibold text-primary'
+                    : 'border-border bg-surface-1 text-muted-foreground hover:border-primary/40 hover:text-foreground'
                 }`}
               >
                 {deg}°
@@ -308,21 +307,21 @@ function RelocateRackForm({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-[#25304A] pt-4">
+        <div className="flex items-center justify-center gap-2 border-t border-border pt-4">
           <button
             type="button"
             disabled={isPending}
             onClick={handleClose}
-            className="px-4 py-2 text-xs font-mono rounded-lg border border-border/30 text-muted-foreground hover:text-foreground hover:bg-white/5 transition"
+            className="h-9 cursor-pointer rounded-md border border-border bg-surface-1 px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            CANCEL
+            Cancel
           </button>
           <button
             type="submit"
             disabled={!canSubmit}
-            className="px-4 py-2 text-xs font-mono rounded-lg bg-cyan text-primary-foreground font-semibold hover:brightness-110 transition disabled:opacity-40"
+            className="h-9 cursor-pointer rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            {isPending ? 'MOVING...' : 'MOVE RACK'}
+            {isPending ? 'Moving…' : 'Move rack'}
           </button>
         </div>
       </form>

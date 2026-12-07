@@ -18,9 +18,9 @@ interface RackItemProps {
 }
 
 const ACTIVE_ROW =
-  'bg-cyan/10 text-cyan border border-cyan/30 font-semibold light:bg-primary/30 hover:light:bg-primary/40';
+  'border-primary/30 bg-primary/10 font-semibold text-foreground';
 const IDLE_ROW =
-  'text-foreground/70 hover:bg-white/3 hover:light:bg-primary/15 hover:text-foreground border border-transparent';
+  'border-transparent text-muted-foreground hover:bg-surface-2 hover:text-foreground';
 
 export function RackItem({
   rack,
@@ -92,54 +92,58 @@ export function RackItem({
       <button
         type="button"
         onClick={handleRackClick}
-        className={`w-full flex items-center gap-2 px-2 py-1.5 rounded text-left min-w-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-cyan ${
+        className={`flex min-h-8 w-full min-w-0 items-center gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
           isActive ? ACTIVE_ROW : IDLE_ROW
         }`}
       >
-        <Server className="size-3.5 text-emerald-400 shrink-0" />
-        <span className="truncate text-[11px] flex-1">{rack.displayName}</span>
+        <Server
+          className="size-3.5 shrink-0 text-entity-rack"
+          aria-hidden="true"
+        />
+        <span className="flex-1 truncate">{rack.displayName}</span>
       </button>
     );
   }
 
   return (
     <div className="w-full">
-      <div className="flex items-center w-full min-w-0">
+      <div className="flex w-full min-w-0 items-center gap-0.5">
         <button
           type="button"
           onClick={() => onToggle(rack.id, rackOpen)}
           aria-expanded={rackOpen}
           aria-label={`${rackOpen ? 'Collapse' : 'Expand'} ${rack.displayName}`}
-          className="p-1 text-muted-foreground hover:text-cyan-ice shrink-0"
+          className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {rackOpen ? (
-            <ChevronDown className="size-3" />
+            <ChevronDown className="size-3.5" aria-hidden="true" />
           ) : (
-            <ChevronRight className="size-3" />
+            <ChevronRight className="size-3.5" aria-hidden="true" />
           )}
         </button>
 
         <button
           type="button"
           onClick={handleRackClick}
-          className={`flex-1 text-left px-2 py-1 flex items-center gap-1.5 min-w-0 rounded transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-cyan ${
+          className={`flex min-h-8 flex-1 min-w-0 items-center gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
             isActive ? ACTIVE_ROW : IDLE_ROW
           }`}
         >
-          <Server className="size-3.5 text-emerald-400 shrink-0" />
-          <span className="truncate text-[11px] flex-1">
-            {rack.displayName}
-          </span>
+          <Server
+            className="size-3.5 shrink-0 text-entity-rack"
+            aria-hidden="true"
+          />
+          <span className="flex-1 truncate">{rack.displayName}</span>
         </button>
       </div>
 
       {rackOpen && (
-        <div className="ml-4 border-l border-border/40 pl-2 space-y-0.5 mt-0.5">
+        <div className="ml-3 mt-0.5 space-y-0.5 border-l border-border pl-2.5">
           {nodesQuery.isLoading && (
-            <div className="h-6 rounded bg-white/5 light:bg-black/5 animate-pulse" />
+            <div className="h-7 rounded-md bg-surface-2 animate-pulse" />
           )}
           {!nodesQuery.isLoading && nodes.length === 0 && (
-            <p className="px-2 py-1 text-[10px] text-muted-foreground/60">
+            <p className="px-2 py-1 text-xs text-muted-foreground">
               No nodes placed
             </p>
           )}

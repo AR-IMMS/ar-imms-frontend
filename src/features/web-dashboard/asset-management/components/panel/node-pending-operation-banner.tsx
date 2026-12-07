@@ -17,14 +17,17 @@ export function NodePendingOperationBanner({
   onOpenPendingOps,
 }: NodePendingOperationBannerProps) {
   return (
-    <div className="flex items-start justify-between gap-2.5 rounded border border-amber/40 bg-amber/10 p-3 text-xs font-mono text-amber">
-      <div className="flex items-start gap-2 min-w-0">
-        <AlertTriangle className="size-4 shrink-0 mt-0.5" />
-        <div className="space-y-0.5 min-w-0">
-          <div className="font-bold uppercase tracking-wide text-[11px]">
+    <div
+      role="status"
+      className="flex items-start justify-between gap-2.5 rounded-md border border-amber/40 bg-amber/10 p-3 text-xs text-amber"
+    >
+      <div className="flex min-w-0 items-start gap-2">
+        <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <div className="min-w-0 space-y-0.5">
+          <div className="font-semibold">
             Pending Fleet Gate: {NODE_OPERATION_ACTION_LABEL[operation.action]}
           </div>
-          <div className="text-[11px] text-amber/90 truncate">
+          <div className="truncate text-xs opacity-90">
             Stage: {NODE_OPERATION_STAGE_LABEL[operation.stage]}
           </div>
         </div>
@@ -32,7 +35,7 @@ export function NodePendingOperationBanner({
       <button
         type="button"
         onClick={onOpenPendingOps}
-        className="shrink-0 rounded border border-amber/50 bg-amber/15 px-2 py-1 text-[10px] font-bold uppercase hover:bg-amber/25 transition-colors"
+        className="shrink-0 cursor-pointer rounded-md border border-amber/50 bg-surface-1 px-2.5 py-1 text-xs font-medium text-amber transition-colors hover:bg-amber/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         Open Pending Ops
       </button>

@@ -1,63 +1,59 @@
 'use client';
 
-import { ChevronDown, ChevronUp } from 'lucide-react';
-import {
-  DRAWER_FILTER_TABS,
-  RETIRED_DRAWER_FILTER_TABS,
-  type DrawerFilterTab,
-  type DrawerSectionTab,
-  type RetiredDrawerFilterTab,
-} from '../../lib/constant';
+import { Plus } from 'lucide-react';
+import { DRAWER_FILTER_TABS, type DrawerFilterTab } from '../../lib/constant';
 
 interface DrawerHeaderControlsProps {
   isOpen: boolean;
-  activeSection: DrawerSectionTab;
-  unmappedFilter: DrawerFilterTab;
-  retiredFilter: RetiredDrawerFilterTab;
+  canManageAssets: boolean;
+  activeTab: DrawerFilterTab;
   unplacedRacksCount: number;
-  unplacedNodesCount: number;
-  retiredRoomsCount: number;
+  visibleNodesCount: number;
   retiredNodesCount: number;
-  onChangeUnmappedFilter: (_tab: DrawerFilterTab) => void;
-  onChangeRetiredFilter: (_tab: RetiredDrawerFilterTab) => void;
+  showRetired: boolean;
+  onChangeTab: (_tab: DrawerFilterTab) => void;
+  onToggleShowRetired: () => void;
+  onOpenRegisterNode: () => void;
   onToggleOpen: () => void;
 }
 
 export function DrawerHeaderControls({
-  isOpen,
-  activeSection,
-  unmappedFilter,
-  retiredFilter,
+  canManageAssets,
+  activeTab,
   unplacedRacksCount,
-  unplacedNodesCount,
-  retiredRoomsCount,
+  visibleNodesCount,
   retiredNodesCount,
-  onChangeUnmappedFilter,
-  onChangeRetiredFilter,
-  onToggleOpen,
+  showRetired,
+  onChangeTab,
+  onToggleShowRetired,
+  onOpenRegisterNode,
 }: DrawerHeaderControlsProps) {
   return (
-    <div className="flex items-center gap-2">
-      {isOpen && activeSection === 'unmapped' && (
-        <div className="hidden sm:flex items-center rounded-md border border-border/60 bg-surface-1/70 p-0.5">
+    <div className="shrink-0 space-y-2 border-b border-border p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div
+          role="tablist"
+          aria-label="Filter unmapped assets"
+          className="flex flex-1 items-center rounded-md border border-border bg-surface-2 p-0.5"
+        >
           {DRAWER_FILTER_TABS.map((tab) => {
             const label =
               tab === 'all'
                 ? 'All'
                 : tab === 'racks'
                   ? `Racks (${unplacedRacksCount})`
-                  : `Nodes (${unplacedNodesCount})`;
+                  : `Nodes (${visibleNodesCount})`;
+            const isSelected = activeTab === tab;
             return (
               <button
                 key={tab}
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onChangeUnmappedFilter(tab);
-                }}
-                className={`rounded px-2 py-0.5 text-[10px] tabular-nums transition-colors ${
-                  unmappedFilter === tab
-                    ? 'bg-cyan/15 text-cyan font-semibold'
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => onChangeTab(tab)}
+                className={`flex-1 cursor-pointer rounded px-2 py-1 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  isSelected
+                    ? 'bg-surface-1 text-foreground shadow-2xs'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -66,50 +62,37 @@ export function DrawerHeaderControls({
             );
           })}
         </div>
-      )}
 
-      {isOpen && activeSection === 'retired' && (
-        <div className="hidden sm:flex items-center rounded-md border border-border/60 bg-surface-1/70 p-0.5">
-          {RETIRED_DRAWER_FILTER_TABS.map((tab) => {
-            const label =
-              tab === 'all'
-                ? 'All'
-                : tab === 'rooms'
-                  ? `Rooms (${retiredRoomsCount})`
-                  : `Nodes (${retiredNodesCount})`;
-            return (
-              <button
-                key={tab}
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onChangeRetiredFilter(tab);
-                }}
-                className={`rounded px-2 py-0.5 text-[10px] tabular-nums transition-colors ${
-                  retiredFilter === tab
-                    ? 'bg-critical/15 text-critical font-semibold'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      )}
+        {/* {canManageAssets && (
+          <button
+            type="button"
+            onClick={onOpenRegisterNode}
+            aria-label="Register node"
+            title="Register node"
+            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-2 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Plus className="size-3.5" aria-hidden="true" />
+            <span>Node</span>
+          </button>
+        )} */}
+      </div>
 
-      <button
-        type="button"
-        aria-label={isOpen ? 'Collapse drawer' : 'Expand drawer'}
-        onClick={onToggleOpen}
-        className="p-1 text-muted-foreground hover:text-foreground cursor-pointer"
-      >
-        {isOpen ? (
-          <ChevronDown className="size-4" />
-        ) : (
-          <ChevronUp className="size-4" />
-        )}
-      </button>
+      {activeTab !== 'racks' && retiredNodesCount > 0 && (
+        <button
+          type="button"
+          aria-pressed={showRetired}
+          onClick={onToggleShowRetired}
+          className={`w-full cursor-pointer rounded-md border px-2.5 py-1.5 text-left text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            showRetired
+              ? 'border-critical/40 bg-critical/10 text-critical'
+              : 'border-border bg-surface-1 text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          {showRetired
+            ? `Showing retired (${retiredNodesCount})`
+            : `Show retired (${retiredNodesCount})`}
+        </button>
+      )}
     </div>
   );
 }
