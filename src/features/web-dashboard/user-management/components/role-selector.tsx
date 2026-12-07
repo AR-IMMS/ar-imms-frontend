@@ -32,12 +32,12 @@ export default function RoleSelector({
   const roleId = `${idPrefix}-role`;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-1.5">
       <label
         htmlFor={roleId}
-        className="title-display text-[10px] tracking-wider text-cyan-ice"
+        className="block font-mono text-xs font-semibold uppercase tracking-wider text-foreground"
       >
-        Assigned Role <span className="text-[#ff4d6d]">*</span>
+        Assigned role <span className="text-critical">*</span>
       </label>
       <select
         id={roleId}
@@ -50,14 +50,12 @@ export default function RoleSelector({
           );
           onRoleChange(role?.code ?? '');
         }}
-        className={`h-10 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none ${
-          errors.role
-            ? 'border-critical'
-            : 'border-border focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20'
+        className={`h-10 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
+          errors.role ? 'border-critical' : 'border-border'
         }`}
       >
         <option value="">
-          {isLoading ? 'Loading roles...' : 'Select a role'}
+          {isLoading ? 'Loading roles…' : 'Select a role'}
         </option>
         {roles.map((role) => (
           <option key={role.code} value={role.code}>
@@ -65,16 +63,11 @@ export default function RoleSelector({
           </option>
         ))}
       </select>
-      {/* {selectedRole ? (
-        <p className="font-mono text-[10px] leading-relaxed text-muted-foreground">
-          {roles.find((role) => role.code === selectedRole)?.description}
-        </p>
-      ) : null} */}
       {errors.role ? (
-        <span className="text-[10px] text-[#ff4d6d]">{errors.role}</span>
+        <span className="block text-xs text-critical">{errors.role}</span>
       ) : null}
       {!isLoading && roles.length === 0 ? (
-        <span className="text-[10px] text-muted-foreground">
+        <span className="block text-xs text-muted-foreground">
           No roles are available.
         </span>
       ) : null}

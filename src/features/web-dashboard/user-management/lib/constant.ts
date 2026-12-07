@@ -26,13 +26,13 @@ export const USER_PRESENCE_FILTER_OPTIONS: readonly IamPresenceStatus[] = [
 export const USER_LIST_SEARCH_HINTS = {
   tooShort: 'Enter at least 2 characters to search.',
   tooLong: 'Search can be at most 254 characters.',
-  debouncing: 'Applying search...',
+  debouncing: 'Applying search…',
 } as const;
 
 export const USER_LIST_RESULT_MESSAGES = {
   tooShort: 'Enter at least 2 characters to search by username or email.',
   tooLong: 'Search can be at most 254 characters.',
-  debouncing: 'Updating search results...',
+  debouncing: 'Updating search results…',
 } as const;
 
 export const EMPTY_USER_DIRECTORY_ENTRIES: IamUserDirectoryEntry[] = [];
@@ -50,25 +50,22 @@ export const PRESENCE_STATUS_STYLES: Record<
     indicator: 'bg-amber',
   },
   AWAY: {
-    badge: 'border-cyan/30 bg-cyan/10 text-cyan-ice',
-    indicator: 'bg-cyan-ice',
+    badge: 'border-primary/30 bg-primary/10 text-primary',
+    indicator: 'bg-primary',
   },
   OFFLINE: {
-    badge: 'border-border bg-surface-1 text-muted-foreground',
+    badge: 'border-border bg-surface-2 text-muted-foreground',
     indicator: 'bg-muted-foreground',
   },
 };
 
 export const ROLE_COLORS: Record<IamRoleCode, string> = {
-  IT_ADMIN:
-    'bg-purple/15 text-purple border-purple/30 light:bg-purple/70 light:text-destructive-foreground',
-  OPERATOR:
-    'bg-electric/15 text-cyan-ice border-electric/30 light:bg-electric/70 light:text-destructive-foreground',
-  TECHNICIAN:
-    'bg-cyan/10 text-cyan border-cyan/30 light:bg-cyan/60 light:text-destructive-foreground',
+  IT_ADMIN: 'border-primary/35 bg-primary/10 text-primary',
+  OPERATOR: 'border-entity-rack/35 bg-entity-rack/10 text-entity-rack',
+  TECHNICIAN: 'border-entity-node/35 bg-entity-node/10 text-entity-node',
 };
 
 export const USER_STATUS_TONE_CLASSES: Record<IamUserStatus, string> = {
-  ACTIVE: 'text-neon-green light:font-bold',
-  INACTIVE: 'text-amber light:font-bold',
+  ACTIVE: 'text-neon-green text-sm',
+  INACTIVE: 'text-amber text-sm',
 };

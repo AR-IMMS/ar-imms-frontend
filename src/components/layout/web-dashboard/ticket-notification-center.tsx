@@ -185,10 +185,7 @@ export function TicketNotificationCenter() {
               ))
             ) : (
               <div className="grid place-items-center gap-2 px-4 py-12 text-center">
-                <TicketCheck
-                  className="size-7 text-neon-green"
-                  aria-hidden="true"
-                />
+                <TicketCheck className="size-7 text-cyan" aria-hidden="true" />
                 <div className="text-sm font-semibold text-foreground">
                   No ticket updates yet
                 </div>

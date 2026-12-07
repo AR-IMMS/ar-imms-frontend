@@ -56,166 +56,177 @@ export default function UserListView({
 
   return (
     <>
-      <div className="panel flex flex-col overflow-hidden">
-        <div className="grid shrink-0 grid-cols-12 border-b border-border bg-surface-1/50 px-4 py-3 light:bg-accent">
-          <div className="col-span-2 label-mono text-[10px]">Username</div>
-          <div className="col-span-2 label-mono text-[10px]">Display Name</div>
-          <div className="col-span-1 label-mono text-[10px]">User ID</div>
-          <div className="col-span-1 label-mono text-center text-[10px]">
-            Role
+      <div className="overflow-hidden rounded-lg border border-border bg-surface-1">
+        {resultMessage ? (
+          <div className="p-8 text-center text-sm text-muted-foreground">
+            {resultMessage}
           </div>
-          <div className="col-span-1 label-mono text-center text-[10px]">
-            Status
+        ) : isError ? (
+          <div role="alert" className="p-8 text-center text-sm text-critical">
+            {getIamErrorMessage(
+              error,
+              'Unable to load users. Check your access and try again.'
+            )}
           </div>
-          <div className="col-span-2 label-mono text-center text-[10px]">
-            Presence
+        ) : isLoading ? (
+          <div className="space-y-2.5 p-4" aria-busy="true">
+            {Array.from({ length: 5 }).map((_, index) => (
+              <div
+                key={index}
+                className="h-14 animate-pulse rounded-md border border-border bg-surface-2"
+              />
+            ))}
           </div>
-          <div className="col-span-2 label-mono text-center text-[10px]">
-            Must Change Password
+        ) : users.length === 0 ? (
+          <div className="p-8 text-center text-sm text-muted-foreground">
+            No users match the current filters.
           </div>
-          <div className="col-span-1 text-right label-mono text-[10px]">
-            Actions
-          </div>
-        </div>
+        ) : (
+          <div className="custom-scrollbar overflow-x-auto">
+            <table className="w-full min-w-[880px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-border bg-surface-2/80 font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <th scope="col" className="px-4 py-3">
+                    User
+                  </th>
+                  <th scope="col" className="px-3 py-3">
+                    Display name
+                  </th>
+                  <th scope="col" className="px-3 py-3">
+                    User ID
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-center">
+                    Role
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-center">
+                    Status
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-center">
+                    Presence
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-center">
+                    Password reset
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-right">
+                    <span className="sr-only">Open details</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border text-xs">
+                {users.map((user) => {
+                  const presenceStyles =
+                    PRESENCE_STATUS_STYLES[user.presence_status];
+                  const isSelected = selectedUser?.id === user.id;
 
-        <div className="h-[600px] min-h-[300px] divide-y divide-border/40 overflow-y-auto">
-          {resultMessage ? (
-            <div className="p-6 text-center text-sm text-muted-foreground">
-              {resultMessage}
-            </div>
-          ) : isError ? (
-            <div className="p-6 text-center text-sm text-muted-foreground">
-              {getIamErrorMessage(
-                error,
-                'Unable to load users. Check your access and try again.'
-              )}
-            </div>
-          ) : isLoading ? (
-            <div className="space-y-3 p-4">
-              {Array.from({ length: 5 }).map((_, index) => (
-                <div
-                  key={index}
-                  className="h-16 animate-pulse rounded-lg border border-border/60 bg-surface-1/40"
-                />
-              ))}
-            </div>
-          ) : users.length === 0 ? (
-            <div className="p-6 text-center text-sm text-muted-foreground">
-              No users match the current filters.
-            </div>
-          ) : (
-            users.map((user) => {
-              const presenceStyles =
-                PRESENCE_STATUS_STYLES[user.presence_status];
-
-              return (
-                <div
-                  key={user.id}
-                  className="group grid w-full grid-cols-12 items-center border-b border-border/60 px-4 py-3 text-left transition hover:bg-cyan/4 light:bg-muted light:hover:bg-white"
-                >
-                  <button
-                    type="button"
-                    onClick={() => onSelectUser(user.id)}
-                    className="col-span-2 flex min-w-0 items-center gap-3 text-left"
-                  >
-                    <Avatar
-                      fullName={user.display_name || user.username}
-                      variant="square"
-                      size="sm"
-                    />
-                    <div className="min-w-0">
-                      <div className="truncate font-mono text-sm text-foreground">
-                        {user.username}
-                      </div>
-                      <div className="truncate font-mono text-[11px] text-muted-foreground">
-                        {user.email}
-                      </div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectUser(user.id)}
-                    className="col-span-2 truncate text-left text-sm text-foreground"
-                  >
-                    {user.display_name || 'N/A'}
-                  </button>
-
-                  <div className="col-span-1 min-w-0">
-                    <CopyableUserId value={user.id} />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectUser(user.id)}
-                    className="col-span-1 flex justify-center"
-                  >
-                    <span
-                      className={`label-mono rounded border px-2 py-1 text-[10px] ${ROLE_COLORS[user.role]}`}
+                  return (
+                    <tr
+                      key={user.id}
+                      onClick={() => onSelectUser(user.id)}
+                      className={`group cursor-pointer transition-colors ${
+                        isSelected ? 'bg-primary/5' : 'hover:bg-surface-2/70'
+                      }`}
                     >
-                      {formatIamCode(user.role)}
-                    </span>
-                  </button>
+                      <td className="px-4 py-3">
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onSelectUser(user.id);
+                          }}
+                          className="flex min-w-0 cursor-pointer items-center gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <Avatar
+                            fullName={user.display_name || user.username}
+                            variant="square"
+                            size="sm"
+                          />
+                          <div className="min-w-0">
+                            <div className="truncate font-mono text-sm font-medium text-foreground">
+                              {user.username}
+                            </div>
+                            <div className="truncate font-mono text-xs text-muted-foreground">
+                              {user.email}
+                            </div>
+                          </div>
+                        </button>
+                      </td>
 
-                  <button
-                    type="button"
-                    onClick={() => onSelectUser(user.id)}
-                    className={`col-span-1 text-center font-mono text-xs light:font-bold ${
-                      user.status === 'ACTIVE'
-                        ? 'text-neon-green'
-                        : 'text-amber'
-                    }`}
-                  >
-                    {user.status}
-                  </button>
+                      <td className="max-w-44 truncate px-3 py-3 text-sm text-foreground">
+                        {user.display_name || 'N/A'}
+                      </td>
 
-                  <button
-                    type="button"
-                    onClick={() => onSelectUser(user.id)}
-                    className="col-span-2 flex justify-center"
-                  >
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 label-mono text-[10px] ${presenceStyles.badge}`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`size-1.5 rounded-full ${presenceStyles.indicator}`}
-                      />
-                      {formatIamCode(user.presence_status)}
-                    </span>
-                  </button>
+                      <td className="px-3 py-3">
+                        <div
+                          onClick={(event) => event.stopPropagation()}
+                          className="inline-flex"
+                        >
+                          <CopyableUserId value={user.id} />
+                        </div>
+                      </td>
 
-                  <button
-                    type="button"
-                    onClick={() => onSelectUser(user.id)}
-                    className={`col-span-2 text-center font-mono text-xs light:font-bold ${
-                      user.must_change_password
-                        ? 'text-amber'
-                        : 'text-muted-foreground'
-                    }`}
-                  >
-                    {user.must_change_password ? 'YES' : 'NO'}
-                  </button>
+                      <td className="px-3 py-3 text-center">
+                        <span
+                          className={`inline-flex rounded border px-2 py-0.5 font-mono text-xs font-medium ${ROLE_COLORS[user.role]}`}
+                        >
+                          {formatIamCode(user.role)}
+                        </span>
+                      </td>
 
-                  <button
-                    type="button"
-                    onClick={() => onSelectUser(user.id)}
-                    aria-label={`View details for ${user.display_name || user.username}`}
-                    className="col-span-1 flex justify-end"
-                  >
-                    <ChevronRight className="size-4 text-muted-foreground group-hover:text-cyan-ice" />
-                  </button>
-                </div>
-              );
-            })
-          )}
-        </div>
+                      <td
+                        className={`px-3 py-3 text-center font-mono text-xs font-semibold ${
+                          user.status === 'ACTIVE'
+                            ? 'text-neon-green'
+                            : 'text-amber'
+                        }`}
+                      >
+                        {user.status}
+                      </td>
+
+                      <td className="px-3 py-3 text-center">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-xs font-medium ${presenceStyles.badge}`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`size-1.5 rounded-full ${presenceStyles.indicator}`}
+                          />
+                          {formatIamCode(user.presence_status)}
+                        </span>
+                      </td>
+
+                      <td
+                        className={`px-3 py-3 text-center uppercase text-xs font-medium ${
+                          user.must_change_password
+                            ? 'text-amber'
+                            : 'text-muted-foreground'
+                        }`}
+                      >
+                        {user.must_change_password ? 'Required' : 'Up to date'}
+                      </td>
+
+                      <td className="px-4 py-3 text-right">
+                        <ChevronRight
+                          aria-hidden="true"
+                          className={`ml-auto size-4 transition-colors ${
+                            isSelected
+                              ? 'text-primary'
+                              : 'text-muted-foreground group-hover:text-primary'
+                          }`}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2 px-1 text-[11px] font-mono uppercase tracking-[0.16em] text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
-          className="rounded border border-border px-3 py-2 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-9 cursor-pointer items-center rounded-md border border-border bg-surface-1 px-3.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
           disabled={!canQueryUsers || !hasPrevious || isFetching || isLoading}
           onClick={onPreviousPage}
         >
@@ -223,7 +234,7 @@ export default function UserListView({
         </button>
         <button
           type="button"
-          className="rounded border border-border px-3 py-2 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex min-h-9 cursor-pointer items-center rounded-md border border-border bg-surface-1 px-3.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
           disabled={
             !canQueryUsers || isFetching || isLoading || isError || !nextCursor
           }

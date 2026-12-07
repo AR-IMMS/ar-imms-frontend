@@ -155,8 +155,8 @@ function PermissionFunctionGroup({
   }
 
   return (
-    <section className="overflow-hidden rounded-md border border-border">
-      <div className="flex items-center justify-between gap-3 border-b border-border bg-surface-1/50 px-3 py-2">
+    <section className="overflow-hidden rounded-md border border-border bg-surface-1">
+      <div className="flex items-center justify-between gap-3 border-b border-border bg-surface-2/80 px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
           {mode === 'edit' ? (
             <IndeterminateCheckbox
@@ -171,18 +171,13 @@ function PermissionFunctionGroup({
               label={`Select all additional ${functionName} permissions`}
             />
           ) : null}
-          <h4 className="label-mono truncate text-[10px] text-cyan-ice">
+          <h4 className="truncate font-mono text-xs font-semibold uppercase tracking-wider text-foreground">
             {formatFunctionName(functionName)}
           </h4>
         </div>
-        {/* <span className="shrink-0 font-mono text-[9px] text-muted-foreground">
-          {mode === 'view'
-            ? `${permissions.filter((permission) => effectivePermissions.includes(permission.code)).length} active`
-            : null}
-        </span> */}
       </div>
 
-      <div className="divide-y divide-border/60">
+      <div className="divide-y divide-border">
         {permissions.map((permission) => {
           const isRolePermission = rolePermissions.includes(permission.code);
           const isAdditionalPermission = additionalPermissions.includes(
@@ -200,7 +195,7 @@ function PermissionFunctionGroup({
           return (
             <label
               key={permission.code}
-              className="flex items-start gap-2.5 px-3 py-2 text-[11px] text-foreground"
+              className="flex items-start gap-2.5 px-3 py-2.5 text-xs text-foreground"
             >
               {mode === 'edit' ? (
                 <input
@@ -212,29 +207,29 @@ function PermissionFunctionGroup({
                     !onAdditionalPermissionsChange
                   }
                   onChange={() => togglePermission(permission.code)}
-                  className="mt-0.5"
+                  className="mt-0.5 size-4 shrink-0 accent-primary"
                 />
               ) : null}
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono">
+                  <span className="font-mono font-medium">
                     {getPermissionName(permission.code).replace(
                       /^./,
                       (character) => character.toUpperCase()
                     )}
                   </span>
                   {mode === 'view' && isAdditionalPermission ? (
-                    <span className="rounded border border-border px-1.5 py-0.5 text-[9px] text-muted-foreground">
+                    <span className="rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
                       Additional
                     </span>
                   ) : mode === 'edit' && isRolePermission ? (
-                    <span className="rounded border border-border px-1.5 py-0.5 text-[9px] text-muted-foreground">
+                    <span className="rounded border border-border bg-surface-2 px-1.5 py-0.5 text-xs text-muted-foreground">
                       Included with role
                     </span>
                   ) : null}
                 </span>
                 {mode === 'edit' ? (
-                  <span className="mt-0.5 block text-muted-foreground">
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
                     {permission.capability}
                   </span>
                 ) : null}
@@ -278,6 +273,7 @@ function IndeterminateCheckbox({
       disabled={disabled}
       onChange={(event) => onChange(event.target.checked)}
       aria-label={label}
+      className="size-4 shrink-0 accent-primary"
     />
   );
 }

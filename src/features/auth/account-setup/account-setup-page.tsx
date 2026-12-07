@@ -3,6 +3,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  CheckCircle2,
+  KeyRound,
+  LoaderCircle,
+  TriangleAlert,
+} from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { PasswordField } from '@/components/common/password-field';
@@ -100,42 +106,71 @@ export default function AccountSetupPage() {
   );
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-(--background) px-6 py-12 text-foreground">
-      <section className="w-full max-w-md space-y-6 rounded-2xl border border-border bg-card/70 p-6 shadow-2xl backdrop-blur-xl md:p-8">
-        <div className="space-y-2">
-          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-cyan">
-            Account security
-          </p>
-          <h1 className="text-2xl font-bold">
-            {completed ? 'Account setup complete' : 'Set your password'}
-          </h1>
-          <p className="text-sm leading-6 text-muted-foreground">
-            {completed
-              ? 'Your password has been set. Sign in to continue.'
-              : 'Choose a password to finish setting up your account.'}
-          </p>
+    <main className="blueprint-grid flex min-h-dvh items-center justify-center bg-background px-6 py-12 text-foreground">
+      <section className="w-full max-w-md space-y-6 rounded-xl border border-border bg-surface-1 p-6 shadow-sm md:p-8">
+        <div className="flex items-start gap-3">
+          <div
+            className={`grid size-9 shrink-0 place-items-center rounded-md border ${
+              completed
+                ? 'border-neon-green/35 bg-neon-green/10 text-neon-green'
+                : 'border-border bg-surface-2 text-primary'
+            }`}
+          >
+            {completed ? (
+              <CheckCircle2 className="size-4" aria-hidden="true" />
+            ) : (
+              <KeyRound className="size-4" aria-hidden="true" />
+            )}
+          </div>
+          <div className="space-y-1">
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
+              {completed ? 'Account setup complete' : 'Set your password'}
+            </h1>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {completed
+                ? 'Your password has been set. Sign in to continue.'
+                : 'Choose a password to finish setting up your account.'}
+            </p>
+          </div>
         </div>
 
         {!tokenResolved ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            Loading account setup...
-          </p>
+          <div
+            role="status"
+            aria-busy="true"
+            className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 px-3.5 py-3 text-xs text-muted-foreground"
+          >
+            <LoaderCircle
+              className="size-4 shrink-0 animate-spin text-primary"
+              aria-hidden="true"
+            />
+            <span>Loading account setup…</span>
+          </div>
         ) : completed ? (
           <Link
             href="/login"
-            className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-cyan px-4 font-mono text-xs font-bold uppercase tracking-wider text-primary-foreground transition hover:bg-cyan/90"
+            className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Continue to sign in
           </Link>
         ) : !token ? (
           <div className="space-y-4">
-            <p role="alert" className="text-sm text-rose-400">
-              This account setup link is missing or invalid. Ask your
-              administrator to resend the setup email.
-            </p>
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-lg border border-critical/30 bg-critical/10 p-3.5 text-xs text-critical"
+            >
+              <TriangleAlert
+                className="mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
+              <p className="leading-relaxed">
+                This account setup link is missing or invalid. Ask your
+                administrator to resend the setup email.
+              </p>
+            </div>
             <Link
               href="/login"
-              className="inline-flex text-sm text-cyan-ice hover:underline"
+              className="inline-flex h-9 items-center rounded-md px-2 text-xs font-medium text-primary transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Go to sign in
             </Link>
@@ -146,56 +181,81 @@ export default function AccountSetupPage() {
             onSubmit={form.handleSubmit(onSubmit)}
             noValidate
           >
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <PasswordField
                 id="account-setup-password"
                 label="New password"
                 autoComplete="new-password"
-                className="h-11 w-full rounded-lg border border-border bg-background/60 px-3.5 pr-11 text-sm outline-none transition focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20"
-                labelClassName="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground"
                 {...form.register('newPassword')}
               />
               {form.formState.errors.newPassword?.message ? (
-                <p role="alert" className="text-xs text-rose-400">
+                <p
+                  role="alert"
+                  className="flex items-center gap-1.5 text-xs text-critical"
+                >
+                  <TriangleAlert
+                    className="size-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
                   {form.formState.errors.newPassword.message}
                 </p>
               ) : null}
             </div>
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <PasswordField
                 id="account-setup-confirm-password"
                 label="Confirm new password"
                 autoComplete="new-password"
-                className="h-11 w-full rounded-lg border border-border bg-background/60 px-3.5 pr-11 text-sm outline-none transition focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20"
-                labelClassName="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground"
                 {...form.register('confirmPassword')}
               />
               {form.formState.errors.confirmPassword?.message ? (
-                <p role="alert" className="text-xs text-rose-400">
+                <p
+                  role="alert"
+                  className="flex items-center gap-1.5 text-xs text-critical"
+                >
+                  <TriangleAlert
+                    className="size-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
                   {form.formState.errors.confirmPassword.message}
                 </p>
               ) : null}
             </div>
 
             {errorMessage ? (
-              <p role="alert" className="text-sm text-rose-400">
-                {errorMessage}
-              </p>
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-critical/30 bg-critical/10 p-3 text-xs text-critical"
+              >
+                <TriangleAlert
+                  className="mt-0.5 size-4 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>{errorMessage}</span>
+              </div>
             ) : null}
 
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Use 12 to 256 characters.
             </p>
             <button
               type="submit"
               disabled={mutation.isPending || retrySeconds > 0}
-              className="h-11 w-full rounded-lg bg-cyan px-4 font-mono text-xs font-bold uppercase tracking-wider text-primary-foreground transition hover:bg-cyan/90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {mutation.isPending
-                ? 'Setting password...'
-                : retrySeconds > 0
-                  ? `Try again in ${retrySeconds}s`
-                  : 'Set password'}
+              {mutation.isPending ? (
+                <>
+                  <LoaderCircle
+                    className="size-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                  <span>Setting password…</span>
+                </>
+              ) : retrySeconds > 0 ? (
+                `Try again in ${retrySeconds}s`
+              ) : (
+                'Set password'
+              )}
             </button>
           </form>
         )}

@@ -32,7 +32,10 @@ export default function AddUserModal(props: AddUserModalProps) {
       isPending={form.isPending}
       maxWidth={form.isEdit ? 'max-w-5xl' : 'max-w-4xl'}
     >
-      <form onSubmit={form.handleSubmit} className="flex flex-col gap-5 p-6">
+      <form
+        onSubmit={form.handleSubmit}
+        className="custom-scrollbar flex flex-col gap-5 overflow-y-auto p-6"
+      >
         <div
           className={`grid grid-cols-1 gap-6 ${
             form.isEdit ? 'md:grid-cols-2' : ''
@@ -65,13 +68,13 @@ export default function AddUserModal(props: AddUserModalProps) {
               isDisabled={form.roleSelectorDisabled}
             />
             {form.isEdit && !form.canManageUsers ? (
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Your access allows role and permission updates, but profile
                 changes require the user:manage permission.
               </p>
             ) : null}
             {form.isEdit && form.canManageUsers && !form.canGrantPermissions ? (
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Your access allows profile updates, but role and permission
                 changes require the user:grant permission.
               </p>
@@ -114,24 +117,24 @@ export default function AddUserModal(props: AddUserModalProps) {
           ) : null}
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
+        <div className="flex items-center justify-end gap-2.5 border-t border-border pt-4">
           <button
             type="button"
             onClick={onClose}
             disabled={form.isPending}
-            className="label-mono h-9 rounded-md border border-border bg-transparent px-4 py-2 text-[10px] text-muted-foreground transition hover:bg-white/5 hover:text-foreground disabled:opacity-50"
+            className="inline-flex h-9 cursor-pointer items-center rounded-md border border-border bg-surface-1 px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={!form.canSubmit}
-            className="label-mono flex h-9 items-center justify-center rounded-md bg-cyan px-5 py-2 text-[10px] font-semibold text-primary-foreground transition hover:bg-cyan/90 disabled:opacity-50"
+            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-md bg-primary px-5 text-xs font-semibold text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           >
             {form.isPending
               ? form.isEdit
-                ? 'Saving...'
-                : 'Creating...'
+                ? 'Saving…'
+                : 'Creating…'
               : form.isEdit
                 ? 'Save Changes'
                 : 'Create User'}

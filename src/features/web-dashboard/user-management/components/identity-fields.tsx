@@ -37,17 +37,17 @@ export default function IdentityFields({
 
   return (
     <div className="space-y-4">
-      <h3 className="title-display text-[10px] tracking-wider text-cyan-ice">
-        Account Details
+      <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-foreground">
+        Account details
       </h3>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor={usernameId}
-            className="label-mono text-[9px] text-muted-foreground"
+            className="text-xs font-medium text-muted-foreground"
           >
-            Username <span className="text-[#ff4d6d]">*</span>
+            Username <span className="text-critical">*</span>
           </label>
           <input
             id={usernameId}
@@ -55,49 +55,45 @@ export default function IdentityFields({
             required
             minLength={3}
             maxLength={64}
+            spellCheck={false}
             disabled={isPending}
             value={username}
             onChange={(event) => onUsernameChange(event.target.value)}
             onBlur={() => onFieldBlur('username')}
             autoComplete="off"
-            className={`h-9 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all ${
-              errors.username
-                ? 'border-critical'
-                : 'border-border focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20'
+            className={`h-10 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
+              errors.username ? 'border-critical' : 'border-border'
             }`}
           />
           {errors.username ? (
-            <span className="text-[10px] text-[#ff4d6d]">
-              {errors.username}
-            </span>
+            <span className="text-xs text-critical">{errors.username}</span>
           ) : null}
         </div>
 
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor={emailId}
-            className="label-mono text-[9px] text-muted-foreground"
+            className="text-xs font-medium text-muted-foreground"
           >
-            Email Address <span className="text-[#ff4d6d]">*</span>
+            Email address <span className="text-critical">*</span>
           </label>
           <input
             id={emailId}
             type="email"
             required
             maxLength={254}
+            spellCheck={false}
             disabled={isPending}
             value={email}
             onChange={(event) => onEmailChange(event.target.value)}
             onBlur={() => onFieldBlur('email')}
             autoComplete="off"
-            className={`h-9 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all ${
-              errors.email
-                ? 'border-critical'
-                : 'border-border focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20'
+            className={`h-10 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
+              errors.email ? 'border-critical' : 'border-border'
             }`}
           />
           {errors.email ? (
-            <span className="text-[10px] text-[#ff4d6d]">{errors.email}</span>
+            <span className="text-xs text-critical">{errors.email}</span>
           ) : null}
         </div>
       </div>
@@ -105,9 +101,12 @@ export default function IdentityFields({
       <div className="flex flex-col gap-1.5">
         <label
           htmlFor={displayNameId}
-          className="label-mono text-[9px] text-muted-foreground"
+          className="text-xs font-medium text-muted-foreground"
         >
-          Display Name (Optional)
+          Display name{' '}
+          <span className="font-normal text-muted-foreground/80">
+            (optional)
+          </span>
         </label>
         <input
           id={displayNameId}
@@ -118,16 +117,12 @@ export default function IdentityFields({
           value={displayName}
           onChange={(event) => onDisplayNameChange(event.target.value)}
           onBlur={() => onFieldBlur('display_name')}
-          className={`h-9 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all ${
-            errors.display_name
-              ? 'border-critical'
-              : 'border-border focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20'
+          className={`h-10 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
+            errors.display_name ? 'border-critical' : 'border-border'
           }`}
         />
         {errors.display_name ? (
-          <span className="text-[10px] text-[#ff4d6d]">
-            {errors.display_name}
-          </span>
+          <span className="text-xs text-critical">{errors.display_name}</span>
         ) : null}
       </div>
     </div>
