@@ -90,7 +90,7 @@ export default function RetireRoomModal() {
             type="button"
             onClick={handleConfirm}
             disabled={blocked || isPending}
-            className="h-9 cursor-pointer rounded-md bg-critical px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+            className="h-9 cursor-pointer rounded-md bg-destructive px-4 text-xs font-semibold text-destructive-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
             {isPending ? 'Retiring…' : 'Retire room'}
           </button>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -47,6 +47,12 @@ export function AssetLeftRail() {
   const unplaceRackMutation = useUnplaceRackMutation();
   const unmapAssetMutation = useUnmapAssetMutation();
   const [isDragOverRail, setIsDragOverRail] = useState(false);
+
+  useEffect(() => {
+    const clearDragOver = () => setIsDragOverRail(false);
+    window.addEventListener('dragend', clearDragOver);
+    return () => window.removeEventListener('dragend', clearDragOver);
+  }, []);
 
   const unplacedCount = useMemo(() => {
     const rackCount = (racksQuery.data?.data ?? []).filter(
@@ -187,114 +193,123 @@ export function AssetLeftRail() {
   }
 
   return (
-    <aside
-      aria-label="Topology and unmapped assets"
-      onDragOver={(e) => {
-        if (canDropCanvasAsset) {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = 'move';
-          setIsDragOverRail(true);
-        }
-      }}
-      onDragLeave={() => setIsDragOverRail(false)}
-      onDrop={handleDropOnRail}
-      className={`flex w-72 shrink-0 flex-col border-r border-border bg-surface-1 transition-colors ${
-        isDragOverRail ? 'ring-2 ring-inset ring-amber bg-amber/5' : ''
-      }`}
-    >
-      {/* 2-Tab Segmented Switcher + Collapse Toggle */}
-      <div className="flex shrink-0 items-center gap-2 border-b border-border p-2.5">
-        <div
-          role="tablist"
-          aria-label="Asset navigation mode"
-          className="grid flex-1 grid-cols-2 gap-1 rounded-md border border-border bg-surface-2 p-0.5"
-        >
-          <button
-            id="asset-rail-tab-topology"
-            type="button"
-            role="tab"
-            aria-selected={!isUnmappedDrawerOpen}
-            aria-controls="asset-rail-panel-topology"
-            onClick={() => setIsUnmappedDrawerOpen(false)}
-            className={`rounded px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
-              !isUnmappedDrawerOpen
-                ? 'bg-surface-1 text-foreground shadow-2xs'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
+    <>
+      <button
+        type="button"
+        aria-label="Collapse topology rail"
+        tabIndex={-1}
+        onClick={toggleTopologyTree}
+        className="fixed inset-x-0 top-14 bottom-0 z-20 bg-black/45 light:bg-slate-900/25 md:hidden"
+      />
+      <aside
+        aria-label="Topology and unmapped assets"
+        onDragOver={(e) => {
+          if (canDropCanvasAsset) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            setIsDragOverRail(true);
+          }
+        }}
+        onDragLeave={() => setIsDragOverRail(false)}
+        onDrop={handleDropOnRail}
+        className={`fixed top-14 bottom-0 left-0 z-30 flex w-72 max-w-[85vw] shrink-0 flex-col border-r border-border bg-surface-1 shadow-xl transition-colors md:static md:inset-auto md:z-auto md:shadow-none ${
+          isDragOverRail ? 'ring-2 ring-inset ring-amber bg-amber/5' : ''
+        }`}
+      >
+        {/* 2-Tab Segmented Switcher + Collapse Toggle */}
+        <div className="flex shrink-0 items-center gap-2 border-b border-border p-2.5">
+          <div
+            role="tablist"
+            aria-label="Asset navigation mode"
+            className="grid flex-1 grid-cols-2 gap-1 rounded-md border border-border bg-surface-2 p-0.5"
           >
-            Topology
-          </button>
-          <button
-            id="asset-rail-tab-unmapped"
-            type="button"
-            role="tab"
-            aria-selected={isUnmappedDrawerOpen}
-            aria-controls="asset-rail-panel-unmapped"
-            onClick={() => setIsUnmappedDrawerOpen(true)}
-            className={`inline-flex items-center justify-center gap-1.5 rounded px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
-              isUnmappedDrawerOpen
-                ? 'bg-surface-1 text-foreground shadow-2xs'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <span>Unmapped</span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 font-mono text-xs leading-none font-semibold tabular-nums ${
-                isUnmappedDrawerOpen
-                  ? 'bg-primary/15 text-primary'
-                  : 'bg-surface-1 text-muted-foreground'
+            <button
+              id="asset-rail-tab-topology"
+              type="button"
+              role="tab"
+              aria-selected={!isUnmappedDrawerOpen}
+              aria-controls="asset-rail-panel-topology"
+              onClick={() => setIsUnmappedDrawerOpen(false)}
+              className={`rounded px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
+                !isUnmappedDrawerOpen
+                  ? 'bg-surface-1 text-foreground shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              {unplacedCount}
-            </span>
+              Topology
+            </button>
+            <button
+              id="asset-rail-tab-unmapped"
+              type="button"
+              role="tab"
+              aria-selected={isUnmappedDrawerOpen}
+              aria-controls="asset-rail-panel-unmapped"
+              onClick={() => setIsUnmappedDrawerOpen(true)}
+              className={`inline-flex items-center justify-center gap-1.5 rounded px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
+                isUnmappedDrawerOpen
+                  ? 'bg-surface-1 text-foreground shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <span>Unmapped</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 font-mono text-xs leading-none font-semibold tabular-nums ${
+                  isUnmappedDrawerOpen
+                    ? 'bg-primary/15 text-primary'
+                    : 'bg-surface-1 text-muted-foreground'
+                }`}
+              >
+                {unplacedCount}
+              </span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={toggleTopologyTree}
+            aria-label="Collapse topology rail"
+            title="Collapse topology rail"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+          >
+            <ChevronLeft className="size-4" aria-hidden="true" />
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={toggleTopologyTree}
-          aria-label="Collapse topology rail"
-          title="Collapse topology rail"
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
-        >
-          <ChevronLeft className="size-4" aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* Active Tab Content — keep HierarchicalTreeSidebar mounted so tree state and selection persist */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div
-          id="asset-rail-panel-topology"
-          role="tabpanel"
-          aria-labelledby="asset-rail-tab-topology"
-          hidden={isUnmappedDrawerOpen}
-          className={
-            isUnmappedDrawerOpen
-              ? 'hidden'
-              : 'flex min-h-0 flex-1 flex-col overflow-hidden'
-          }
-        >
-          <HierarchicalTreeSidebar />
-        </div>
-        {isUnmappedDrawerOpen && (
+        {/* Active Tab Content — keep HierarchicalTreeSidebar mounted so tree state and selection persist */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div
-            id="asset-rail-panel-unmapped"
+            id="asset-rail-panel-topology"
             role="tabpanel"
-            aria-labelledby="asset-rail-tab-unmapped"
-            className="flex min-h-0 flex-1 flex-col overflow-hidden"
+            aria-labelledby="asset-rail-tab-topology"
+            hidden={isUnmappedDrawerOpen}
+            className={
+              isUnmappedDrawerOpen
+                ? 'hidden'
+                : 'flex min-h-0 flex-1 flex-col overflow-hidden'
+            }
           >
-            <UnmappedAssetsDrawer />
+            <HierarchicalTreeSidebar />
+          </div>
+          {isUnmappedDrawerOpen && (
+            <div
+              id="asset-rail-panel-unmapped"
+              role="tabpanel"
+              aria-labelledby="asset-rail-tab-unmapped"
+              className="flex min-h-0 flex-1 flex-col overflow-hidden"
+            >
+              <UnmappedAssetsDrawer />
+            </div>
+          )}
+        </div>
+
+        {/* Drag-to-unplace dropzone hint when dragging from Canvas */}
+        {canDropCanvasAsset && (
+          <div className="m-2.5 flex items-center justify-center gap-2 rounded-md border border-dashed border-amber bg-amber/10 px-3 py-2.5 text-xs font-medium text-amber">
+            <Inbox className="size-4 shrink-0" aria-hidden="true" />
+            <span>Drop here to unplace to Unmapped</span>
           </div>
         )}
-      </div>
-
-      {/* Drag-to-unplace dropzone hint when dragging from Canvas */}
-      {canDropCanvasAsset && (
-        <div className="m-2.5 flex items-center justify-center gap-2 rounded-md border border-dashed border-amber bg-amber/10 px-3 py-2.5 text-xs font-medium text-amber">
-          <Inbox className="size-4 shrink-0" aria-hidden="true" />
-          <span>Drop here to unplace to Unmapped</span>
-        </div>
-      )}
-    </aside>
+      </aside>
+    </>
   );
 }

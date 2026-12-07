@@ -28,7 +28,7 @@ const PRESENCE_PREFERENCE_OPTIONS = [
 const PRESENCE_STATUS_STYLES: Record<IamPresenceStatus, string> = {
   ONLINE: 'bg-neon-green',
   BUSY: 'bg-amber',
-  AWAY: 'bg-cyan-ice',
+  AWAY: 'bg-primary',
   OFFLINE: 'bg-muted-foreground',
 };
 

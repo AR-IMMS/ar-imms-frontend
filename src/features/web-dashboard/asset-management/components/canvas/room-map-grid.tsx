@@ -1,8 +1,13 @@
 'use client';
 
 import { useMemo } from 'react';
+import {
+  useAssetListQuery,
+  useRackListQuery,
+} from '@/hooks/asset/use-asset-queries';
 import type { RoomMap, RoomMapCell } from '@/types/asset-topology';
-import { ROOM_GRID_LAYOUT } from '../../lib/constant';
+import type { AssetApiAsset, AssetApiRack } from '@/types/assets';
+import { ASSET_PAGE_SIZE_MAX, ROOM_GRID_LAYOUT } from '../../lib/constant';
 import {
   buildRackPositionMap,
   buildWalkwaySet,
@@ -54,6 +59,38 @@ export function RoomMapGrid({
     [roomMap.racks]
   );
 
+  const hasRacks = roomMap.racks.length > 0;
+  const placedAssetsQuery = useAssetListQuery(
+    { is_placed: true, page_size: ASSET_PAGE_SIZE_MAX },
+    hasRacks
+  );
+  const racksQuery = useRackListQuery({}, hasRacks);
+
+  const hasAllPlacedAssets =
+    placedAssetsQuery.isSuccess &&
+    !placedAssetsQuery.data.pagination?.next_cursor;
+
+  const nodesByRack = useMemo(() => {
+    const map = new Map<string, AssetApiAsset[]>();
+    if (!hasAllPlacedAssets) return map;
+    for (const asset of placedAssetsQuery.data.data) {
+      const targetRackId = asset.current_placement?.rack_id;
+      if (!targetRackId) continue;
+      const list = map.get(targetRackId);
+      if (list) list.push(asset);
+      else map.set(targetRackId, [asset]);
+    }
+    return map;
+  }, [hasAllPlacedAssets, placedAssetsQuery.data]);
+
+  const racksById = useMemo(() => {
+    const map = new Map<string, AssetApiRack>();
+    for (const item of racksQuery.data?.data ?? []) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [racksQuery.data]);
+
   return (
     <div
       className="origin-center p-10"
@@ -84,6 +121,13 @@ export function RoomMapGrid({
                   isRoomRetired={isRoomRetired}
                   isWalkwayEditMode={isWalkwayEditMode}
                   canManageAssets={canManageAssets}
+                  prefetchedNodes={
+                    hasAllPlacedAssets
+                      ? (nodesByRack.get(rack.rack_id) ?? [])
+                      : undefined
+                  }
+                  isPrefetchedNodesLoading={placedAssetsQuery.isLoading}
+                  prefetchedRackDetail={racksById.get(rack.rack_id)}
                 />
               );
             }

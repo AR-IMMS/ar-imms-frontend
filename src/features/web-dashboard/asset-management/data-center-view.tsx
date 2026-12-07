@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useEffect } from 'react';
+import { useCallback, useMemo, useRef, useEffect } from 'react';
 import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
 import { toast } from 'sonner';
 import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
@@ -84,47 +84,64 @@ export function TopologyPage() {
     return () => window.clearTimeout(timer);
   }, [selectedRackId, roomMap]);
 
+  const handleCloseActivePanel = useCallback(() => {
+    if (activePanelType === 'node') {
+      setSelectedAssetId(null);
+      setSelectedNodeCode(null);
+    } else if (activePanelType === 'rack') {
+      setSelectedAssetId(null);
+      setSelectedNodeCode(null);
+      setSelectedRackId(null);
+    }
+    setActivePanelType(null);
+  }, [
+    activePanelType,
+    setActivePanelType,
+    setSelectedAssetId,
+    setSelectedNodeCode,
+    setSelectedRackId,
+  ]);
+
+  useEffect(() => {
+    if (!activePanelType) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const state = useAssetStore.getState();
+      const hasOpenDialog = Boolean(
+        state.siteModalState ||
+        state.roomModalState ||
+        state.retireRoomModalState ||
+        state.createEditRackModal ||
+        state.relocateRackModalState ||
+        state.assetModalState ||
+        state.lifecycleModalState ||
+        state.assignNodeModalState ||
+        state.confirmMoveModalState ||
+        state.pendingLifecycleOpsOpen ||
+        state.qrLookupModalOpen ||
+        document.querySelector('[role="dialog"]')
+      );
+      if (hasOpenDialog) return;
+      handleCloseActivePanel();
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [activePanelType, handleCloseActivePanel]);
+
   const activePanel = useMemo(() => {
     if (activePanelType === 'node' && (selectedAssetId || selectedNodeCode)) {
-      return (
-        <NodeDetailPanel
-          onClose={() => {
-            setSelectedAssetId(null);
-            setSelectedNodeCode(null);
-            setActivePanelType(null);
-          }}
-        />
-      );
+      return <NodeDetailPanel onClose={handleCloseActivePanel} />;
     }
     if (activePanelType === 'rack' && selectedRackId) {
-      return (
-        <RackDetailPanel
-          onClose={() => {
-            setSelectedAssetId(null);
-            setSelectedNodeCode(null);
-            setSelectedRackId(null);
-            setActivePanelType(null);
-          }}
-        />
-      );
+      return <RackDetailPanel onClose={handleCloseActivePanel} />;
     }
     if (activePanelType === 'room' && selectedRoomId) {
-      return (
-        <RoomDetailPanel
-          onClose={() => {
-            setActivePanelType(null);
-          }}
-        />
-      );
+      return <RoomDetailPanel onClose={handleCloseActivePanel} />;
     }
     if (activePanelType === 'site' && selectedSiteId) {
-      return (
-        <SiteDetailPanel
-          onClose={() => {
-            setActivePanelType(null);
-          }}
-        />
-      );
+      return <SiteDetailPanel onClose={handleCloseActivePanel} />;
     }
     return null;
   }, [
@@ -134,10 +151,7 @@ export function TopologyPage() {
     selectedRackId,
     selectedRoomId,
     selectedSiteId,
-    setSelectedAssetId,
-    setSelectedNodeCode,
-    setSelectedRackId,
-    setActivePanelType,
+    handleCloseActivePanel,
   ]);
 
   const handleToggleWalkwayCell = (column: number, row: number) => {
@@ -262,6 +276,15 @@ export function TopologyPage() {
         />
       </div>
 
+      {activePanel && (
+        <button
+          type="button"
+          aria-label="Close detail panel"
+          tabIndex={-1}
+          onClick={handleCloseActivePanel}
+          className="fixed inset-0 z-20 bg-black/45 light:bg-slate-900/25 xl:hidden"
+        />
+      )}
       {activePanel}
     </div>
   );

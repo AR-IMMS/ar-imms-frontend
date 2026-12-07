@@ -243,7 +243,7 @@ export default function AssetQrModal({
                   type="button"
                   disabled={isPending}
                   onClick={handleDeactivate}
-                  className="rounded-md bg-critical px-2.5 py-1 text-xs font-medium text-white transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                  className="rounded-md bg-destructive px-2.5 py-1 text-xs font-medium text-destructive-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
                 >
                   {isDeactivatePending ? 'Deactivating…' : 'Confirm Deactivate'}
                 </button>

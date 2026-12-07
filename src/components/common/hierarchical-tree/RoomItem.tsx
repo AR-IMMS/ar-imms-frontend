@@ -122,7 +122,7 @@ export function RoomItem({
             }
             aria-label={`Edit room ${room.name}`}
             title="Edit room"
-            className="ml-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity duration-150 hover:bg-surface-2 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/room:opacity-100 group-focus-within/room:opacity-100 [@media(hover:none)]:opacity-100"
+            className="ml-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity duration-150 hover:bg-surface-2 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/room:opacity-100 group-focus-within/room:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:size-9"
           >
             <Pencil className="size-3.5" aria-hidden="true" />
           </button>

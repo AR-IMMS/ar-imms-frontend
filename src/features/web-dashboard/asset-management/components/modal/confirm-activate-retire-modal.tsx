@@ -287,7 +287,7 @@ export default function ConfirmRetireModal() {
               className={`min-h-9 rounded-lg px-4 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${
                 action === 'retire-node'
                   ? 'bg-destructive text-destructive-foreground hover:brightness-110'
-                  : 'bg-amber text-slate-950 light:text-white hover:brightness-110'
+                  : 'bg-amber text-amber-foreground hover:brightness-110'
               }`}
             >
               {isPending ? 'Processing…' : actionLabel}

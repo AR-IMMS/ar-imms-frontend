@@ -44,7 +44,7 @@ export function RoomGridCell({
         aria-label={`Toggle walkway at ${label}`}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={() => onToggleWalkway(column, row)}
-        className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border p-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+        className={`flex min-h-80 h-full cursor-pointer flex-col items-center justify-center rounded-lg border p-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
           isWalkway
             ? 'walkway-hatch border-amber text-amber'
             : 'border-dashed border-border bg-surface-1/50 text-muted-foreground hover:border-amber/60 hover:bg-amber/5 hover:text-amber'
@@ -71,7 +71,7 @@ export function RoomGridCell({
             e.dataTransfer.dropEffect = 'none';
           }
         }}
-        className="walkway-hatch flex cursor-not-allowed flex-col items-center justify-center rounded-lg border border-dashed border-amber/50 p-5 text-amber select-none"
+        className="walkway-hatch flex min-h-80 h-full cursor-not-allowed flex-col items-center justify-center rounded-lg border border-dashed border-amber/50 p-5 text-amber select-none"
       >
         <Footprints className="mb-1.5 size-4" aria-hidden="true" />
         <div className="text-xs font-semibold">Walkway</div>
@@ -110,7 +110,7 @@ export function RoomGridCell({
           onRackDrop(e, column, row);
         }
       }}
-      className={`group flex flex-col items-center justify-center h-80 rounded-lg border p-5 transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      className={`group flex min-h-80 h-full flex-col items-center justify-center rounded-lg border p-5 transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         isDragOver
           ? 'border-solid border-primary bg-primary/10 text-primary'
           : isCellDisabled

@@ -99,7 +99,7 @@ export function TicketNotificationCenter() {
         >
           <Bell className="size-4" aria-hidden="true" />
           {unreadCount ? (
-            <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full border-2 border-surface-1 bg-critical px-1 font-mono text-xs font-bold leading-none tabular-nums text-white">
+            <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full border-2 border-surface-1 bg-destructive px-1 font-mono text-xs font-bold leading-none tabular-nums text-destructive-foreground">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           ) : null}
@@ -212,8 +212,8 @@ function NotificationIcon({
   title: string;
 }) {
   const toneClass = {
-    cyan: 'bg-cyan/10 text-cyan',
-    purple: 'bg-purple/10 text-purple',
+    cyan: 'bg-primary/10 text-primary',
+    purple: 'bg-entity-node/10 text-entity-node',
     amber: 'bg-amber/10 text-amber',
     green: 'bg-neon-green/10 text-neon-green',
     red: 'bg-critical/10 text-critical',

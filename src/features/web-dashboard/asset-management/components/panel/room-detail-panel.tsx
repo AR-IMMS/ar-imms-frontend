@@ -215,8 +215,8 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
               aria-label="Floor usage"
             >
               <div
-                className="h-full rounded-full bg-entity-rack transition-[width] duration-200"
-                style={{ width: `${usagePercent}%` }}
+                className="h-full w-full origin-left rounded-full bg-entity-rack transition-transform duration-200"
+                style={{ transform: `scaleX(${usagePercent / 100})` }}
               />
             </div>
             <div className="flex items-center justify-between font-mono text-xs tabular-nums text-muted-foreground">

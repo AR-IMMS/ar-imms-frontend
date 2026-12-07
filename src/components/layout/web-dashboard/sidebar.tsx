@@ -126,17 +126,11 @@ function NavLink({
       } ${
         active
           ? isCollapsed
-            ? 'border-border bg-surface-2 font-semibold text-primary'
-            : 'border-border/80 bg-surface-2 font-semibold text-foreground'
+            ? 'border-primary/35 bg-primary/10 font-semibold text-primary'
+            : 'border-primary/35 bg-primary/10 font-semibold text-foreground'
           : 'border-transparent text-muted-foreground hover:bg-surface-2/70 hover:text-foreground'
       }`}
     >
-      {!isCollapsed && active && (
-        <span
-          aria-hidden="true"
-          className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-full bg-primary"
-        />
-      )}
       <Icon
         className={`size-4 shrink-0 transition-colors duration-150 ${
           active ? 'text-primary' : 'group-hover/link:text-foreground'

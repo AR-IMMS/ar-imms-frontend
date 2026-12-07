@@ -9,6 +9,7 @@ import {
   useRackListQuery,
 } from '@/hooks/asset/use-asset-queries';
 import type { RoomMapRack } from '@/types/asset-topology';
+import type { AssetApiAsset, AssetApiRack } from '@/types/assets';
 import { useAssetStore } from '../hooks/useAssetStore';
 import { resolveRoomEtag } from '../hooks/useRoomMapWithEtag';
 import { ASSET_PAGE_SIZE_MAX, RACK_ROTATION_LABEL } from '../lib/constant';
@@ -24,6 +25,9 @@ interface RackCardProps {
   isRoomRetired: boolean;
   isWalkwayEditMode: boolean;
   canManageAssets: boolean;
+  prefetchedNodes?: AssetApiAsset[];
+  isPrefetchedNodesLoading?: boolean;
+  prefetchedRackDetail?: AssetApiRack;
 }
 
 export function RackCard({
@@ -33,6 +37,9 @@ export function RackCard({
   isRoomRetired,
   isWalkwayEditMode,
   canManageAssets,
+  prefetchedNodes,
+  isPrefetchedNodesLoading,
+  prefetchedRackDetail,
 }: RackCardProps) {
   const selectedRackId = useAssetStore((s) => s.selectedRackId);
   const selectedAssetId = useAssetStore((s) => s.selectedAssetId);
@@ -55,15 +62,21 @@ export function RackCard({
     (s) => s.setRelocateRackModalState
   );
 
-  const assetsQuery = useAssetListQuery({
-    rack_id: rack.rack_id,
-    page_size: ASSET_PAGE_SIZE_MAX,
-  });
-  const racksQuery = useRackListQuery();
+  const shouldFetchPerRackNodes = prefetchedNodes === undefined;
+  const assetsQuery = useAssetListQuery(
+    {
+      rack_id: rack.rack_id,
+      page_size: ASSET_PAGE_SIZE_MAX,
+    },
+    shouldFetchPerRackNodes
+  );
+  const racksQuery = useRackListQuery({}, prefetchedRackDetail === undefined);
 
   const rackDetail = useMemo(
-    () => racksQuery.data?.data.find((item) => item.id === rack.rack_id),
-    [racksQuery.data, rack.rack_id]
+    () =>
+      prefetchedRackDetail ??
+      racksQuery.data?.data.find((item) => item.id === rack.rack_id),
+    [prefetchedRackDetail, racksQuery.data, rack.rack_id]
   );
   const displayName = rackDetail?.name ?? rack.name;
   const displayCapacity = rackDetail?.u_capacity ?? rack.u_capacity;
@@ -72,13 +85,16 @@ export function RackCard({
   const [isResolvingRotate, setIsResolvingRotate] = useState(false);
 
   const nodes = useMemo(() => {
-    const items = assetsQuery.data?.data ?? [];
+    const items = prefetchedNodes ?? assetsQuery.data?.data ?? [];
     return [...items].sort((a, b) => {
       const posA = a.current_placement?.u_position ?? 0;
       const posB = b.current_placement?.u_position ?? 0;
       return posB - posA;
     });
-  }, [assetsQuery.data]);
+  }, [prefetchedNodes, assetsQuery.data]);
+  const isNodesLoading = shouldFetchPerRackNodes
+    ? assetsQuery.isLoading
+    : Boolean(isPrefetchedNodesLoading);
 
   const isSelectedRack = selectedRackId === rack.rack_id;
   const isDragOver = dragOverRackId === rack.rack_id;
@@ -198,9 +214,26 @@ export function RackCard({
     setDragOverRackId(null);
   };
 
+  const handleToggleRackSelection = () => {
+    if (isWalkwayEditMode) return;
+    if (isSelectedRack && !selectedAssetId && !selectedNodeCode) {
+      setSelectedRackId(null);
+      setActivePanelType(null);
+    } else {
+      setSelectedRackId(rack.rack_id);
+      setSelectedAssetId(null);
+      setSelectedNodeCode(null);
+      setActivePanelType('rack');
+    }
+  };
+
   return (
     <div
       id={`rack-card-${rack.rack_id}`}
+      role="button"
+      tabIndex={isWalkwayEditMode ? -1 : 0}
+      aria-pressed={isSelectedRack}
+      aria-label={`Rack ${displayName}, ${nodes.length} of ${displayCapacity}U occupied`}
       draggable={isInteractive}
       onDragStart={handleRackDragStart}
       onDragEnd={handleDragEnd}
@@ -219,19 +252,15 @@ export function RackCard({
         }
       }}
       onDrop={handleNodeDrop}
-      onClick={() => {
-        if (isWalkwayEditMode) return;
-        if (isSelectedRack && !selectedAssetId && !selectedNodeCode) {
-          setSelectedRackId(null);
-          setActivePanelType(null);
-        } else {
-          setSelectedRackId(rack.rack_id);
-          setSelectedAssetId(null);
-          setSelectedNodeCode(null);
-          setActivePanelType('rack');
+      onClick={handleToggleRackSelection}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleToggleRackSelection();
         }
       }}
-      className={`draggable-rack group/rack relative flex w-full flex-col h-80 justify-between gap-2.5 rounded-lg p-3 transition-colors ${
+      className={`draggable-rack group/rack relative flex w-full min-h-80 h-full flex-col justify-between gap-2.5 rounded-lg p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         isWalkwayEditMode
           ? 'cursor-not-allowed border border-border bg-surface-1/60 opacity-50'
           : isDragOver
@@ -294,16 +323,18 @@ export function RackCard({
           aria-label={`${displayName} U-slot occupancy`}
         >
           <div
-            className="h-full bg-entity-rack transition-[width] duration-200"
+            className="h-full w-full origin-left bg-entity-rack transition-transform duration-200"
             style={{
-              width: `${nodes.length > 0 ? Math.max(6, occupancyPercent) : 0}%`,
+              transform: `scaleX(${
+                (nodes.length > 0 ? Math.max(6, occupancyPercent) : 0) / 100
+              })`,
             }}
           />
         </div>
 
         <RackNodeList
           nodes={nodes}
-          isLoading={assetsQuery.isLoading}
+          isLoading={isNodesLoading}
           isInteractive={isInteractive}
           isWalkwayEditMode={isWalkwayEditMode}
           selectedAssetId={selectedAssetId}

@@ -6,7 +6,7 @@ import { Hexagon } from 'lucide-react';
 import { UserDropdown } from './user-dropdown';
 import { TicketNotificationCenter } from './ticket-notification-center';
 
-function useCurrentTime() {
+function TopBarClock() {
   const [t, setT] = useState(() => new Date());
 
   useEffect(() => {
@@ -16,12 +16,23 @@ function useCurrentTime() {
   const pad = (n: number) => n.toString().padStart(2, '0');
   const time = `${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`;
   const date = `${t.getFullYear()}.${pad(t.getMonth() + 1)}.${pad(t.getDate())}`;
-  return { time, date };
+
+  return (
+    <div className="hidden flex-col items-end leading-tight md:flex">
+      <div className="font-mono text-xs font-medium tabular-nums text-foreground">
+        {time}{' '}
+        <span className="ml-1 font-sans text-xs text-muted-foreground">
+          Viet Nam
+        </span>
+      </div>
+      <div className="font-mono text-xs tabular-nums text-muted-foreground">
+        {date} · Synced
+      </div>
+    </div>
+  );
 }
 
 export default function TopBar() {
-  const { time, date } = useCurrentTime();
-
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-border bg-surface-1 px-4 sm:px-6">
       <div className="flex items-center gap-6">
@@ -43,17 +54,7 @@ export default function TopBar() {
       </div>
 
       <div className="flex items-center gap-4">
-        <div className="hidden flex-col items-end leading-tight md:flex">
-          <div className="font-mono text-xs font-medium tabular-nums text-foreground">
-            {time}{' '}
-            <span className="ml-1 font-sans text-xs text-muted-foreground">
-              Viet Nam
-            </span>
-          </div>
-          <div className="font-mono text-xs tabular-nums text-muted-foreground">
-            {date} · Synced
-          </div>
-        </div>
+        <TopBarClock />
 
         <TicketNotificationCenter />
         <UserDropdown />
