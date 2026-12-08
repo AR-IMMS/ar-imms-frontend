@@ -308,7 +308,7 @@ function QrLookupContent({ onClose }: { onClose: () => void }) {
               ) : null}
             </dl>
 
-            <div className="flex justify-end border-t border-border pt-3">
+            <div className="flex justify-center border-t border-border pt-3">
               <button
                 type="button"
                 onClick={handleOpenInWorkspace}

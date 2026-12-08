@@ -16,6 +16,7 @@ import type {
   AssetApiMoveRackRequest,
   AssetApiUpdateRackRequest,
 } from '@/types/assets';
+import { invalidateActiveTopologyQueries } from './use-asset-topology-mutations';
 
 export function useCreateRackInRoomMutation() {
   return useMutation({
@@ -51,9 +52,7 @@ export function useCreateRackInRoomMutation() {
         void invalidateRoomLayoutQueries([roomId]);
       } else if (isConflictError(error)) {
         queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.assetTopology.all,
-        });
+        void invalidateActiveTopologyQueries();
       }
     },
   });
@@ -73,9 +72,7 @@ export function useUpdateRackApiMutation() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.asset.racks.detail(rackId),
       });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.assetTopology.all,
-      });
+      void invalidateActiveTopologyQueries();
     },
   });
 }
@@ -88,14 +85,12 @@ export function useRetireRackApiMutation() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.asset.racks.detail(rackId),
       });
-      queryClient.invalidateQueries({ queryKey: queryKeys.assetTopology.all });
+      void invalidateActiveTopologyQueries();
     },
     onError: (error) => {
       if (isConflictError(error)) {
         queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.assetTopology.all,
-        });
+        void invalidateActiveTopologyQueries();
       }
     },
   });
@@ -109,14 +104,12 @@ export function useUnretireRackApiMutation() {
       queryClient.invalidateQueries({
         queryKey: queryKeys.asset.racks.detail(rackId),
       });
-      queryClient.invalidateQueries({ queryKey: queryKeys.assetTopology.all });
+      void invalidateActiveTopologyQueries();
     },
     onError: (error) => {
       if (isConflictError(error)) {
         queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.assetTopology.all,
-        });
+        void invalidateActiveTopologyQueries();
       }
     },
   });
@@ -156,18 +149,14 @@ export function useMoveRackMutation() {
       }
 
       queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.assetTopology.all,
-      });
+      void invalidateActiveTopologyQueries();
     },
     onError: (error, { payload, sourceRoomId }) => {
       if (isLayoutConflictError(error)) {
         void invalidateRoomLayoutQueries([payload.room_id, sourceRoomId]);
       } else if (isConflictError(error)) {
         queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.assetTopology.all,
-        });
+        void invalidateActiveTopologyQueries();
       }
     },
   });
@@ -192,18 +181,14 @@ export function useUnplaceRackMutation() {
       }
 
       queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.assetTopology.all,
-      });
+      void invalidateActiveTopologyQueries();
     },
     onError: (error, { roomId }) => {
       if (isLayoutConflictError(error) && roomId) {
         void invalidateRoomLayoutQueries([roomId]);
       } else if (isConflictError(error)) {
         queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.assetTopology.all,
-        });
+        void invalidateActiveTopologyQueries();
       }
     },
   });

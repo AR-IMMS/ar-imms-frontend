@@ -71,7 +71,7 @@ export function RoomGridCell({
             e.dataTransfer.dropEffect = 'none';
           }
         }}
-        className="walkway-hatch flex min-h-80 h-full cursor-not-allowed flex-col items-center justify-center rounded-lg border border-dashed border-amber/50 p-5 text-amber select-none"
+        className="walkway-hatch flex min-h-80 h-full cursor-not-allowed flex-col items-center justify-center rounded-lg border border-dashed border-amber/40 p-5 text-amber select-none"
       >
         <Footprints className="mb-1.5 size-4" aria-hidden="true" />
         <div className="text-xs font-semibold">Walkway</div>

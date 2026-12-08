@@ -119,9 +119,6 @@ export function DrawerHeaderControls({
           <Archive className="size-3.5" aria-hidden="true" />
           <span>{showRetired ? 'Showing retired only' : 'Show retired'}</span>
         </span>
-        <span className="font-mono text-[11px]">
-          {showRetired ? 'Back to unmapped' : ''}
-        </span>
       </button>
     </div>
   );

@@ -26,6 +26,7 @@ export const IAM_API_ENDPOINTS = {
 } as const;
 
 export const ASSET_ENDPOINTS = {
+  ASSET_MODELS: '/api/v1/asset-topology/asset-models',
   ASSETS: '/api/v1/asset-topology/assets',
   ASSET_BY_ID: (assetId: string) =>
     `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}`,

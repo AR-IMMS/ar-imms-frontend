@@ -150,8 +150,8 @@ export function RackCard({
           : isDragOver
             ? 'cursor-pointer border-2 border-primary bg-primary/10'
             : isSelectedRack
-              ? 'cursor-pointer border-2 border-primary bg-surface-1 shadow-sm'
-              : 'cursor-pointer border border-border bg-surface-1 hover:border-primary/60'
+              ? 'cursor-pointer border-2 border-primary bg-primary/7 shadow-sm'
+              : 'cursor-pointer border border-border bg-primary/7 hover:border-primary/60'
       }`}
     >
       <div className="space-y-2.5">

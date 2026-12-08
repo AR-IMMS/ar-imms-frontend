@@ -8,6 +8,7 @@ import { assetService } from '@/services/asset/asset-service';
 import { queryKeys } from '@/lib/react-query/query-keys';
 import type {
   AssetApiListParams,
+  AssetApiModelListParams,
   AssetApiRackListParams,
   AssetSummary,
   NodeContextResult,
@@ -16,6 +17,19 @@ import type {
 } from '@/types/assets';
 
 const DEFAULT_STALE_TIME = 30_000;
+
+export function useAssetModelListQuery(
+  params: AssetApiModelListParams = {},
+  enabled = true
+) {
+  return useQuery({
+    queryKey: queryKeys.asset.models(params),
+    queryFn: () => assetService.listAssetModels(params),
+    enabled,
+    staleTime: DEFAULT_STALE_TIME,
+    meta: { suppressErrorToast: true },
+  });
+}
 
 export function useAssetListQuery(
   params: AssetApiListParams = {},

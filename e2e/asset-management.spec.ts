@@ -691,7 +691,22 @@ test('Phase 5 live QR mapping, QR lookup resolution, bulk PDF/SVG label export, 
   await page.getByRole('button', { name: /Bulk Label Export/i }).click();
   await page.getByLabel('Search export targets').fill(suffix);
   await page.getByLabel(`Select rack ${rackName}`).check();
-  await page.getByLabel(`Select node ${nodeName}`).check();
+  const targetNodeCheckbox = page.getByLabel(`Select node ${nodeName}`);
+  const loadMoreBtn = page.getByRole('button', {
+    name: 'Load more nodes',
+    exact: true,
+  });
+  for (let i = 0; i < 10 && !(await targetNodeCheckbox.isVisible()); i++) {
+    if (!(await loadMoreBtn.isVisible())) break;
+    const nextPagePromise = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'GET' &&
+        res.url().includes('/api/v1/asset-topology/assets')
+    );
+    await loadMoreBtn.click();
+    await nextPagePromise;
+  }
+  await targetNodeCheckbox.check();
 
   await page.getByRole('button', { name: /SVG Vector/i }).click();
   const svgResPromise = page.waitForResponse(
@@ -914,13 +929,15 @@ test('Phase 8 live QR reload persistence, lifecycle retire/unretire, and drag-to
   await page.getByRole('button', { name: 'Create rack', exact: true }).click();
   expect((await createRackRes).status()).toBe(201);
 
-  // 2. Verify Model ID helper warning, register Node (blank Model ID), and place at U2
+  // 2. Verify AssetModelSelect calls GET /asset-models (200), register Node (none model), and place at U2
+  const assetModelsResPromise = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'GET' &&
+      res.url().includes('/api/v1/asset-topology/asset-models')
+  );
   await page.getByRole('button', { name: 'Register Node', exact: true }).click();
-  await expect(
-    page.getByText(
-      'Must match an existing Asset Model ID in the backend catalog; leave blank if unknown.'
-    )
-  ).toBeVisible();
+  expect((await assetModelsResPromise).status()).toBe(200);
+  await expect(page.getByLabel(/Asset model/i)).toBeVisible();
   await page.getByLabel(/Node name/i).fill(nodeName);
   const registerNodeRes = page.waitForResponse(
     (res) =>
@@ -1151,6 +1168,12 @@ test('Phase 8 live QR reload persistence, lifecycle retire/unretire, and drag-to
       page.getByText(/Operation is pending in Fleet gate/i).first()
     ).toBeVisible();
   }
+  const resetRetiredBtn = page.getByRole('button', {
+    name: /Showing retired only/i,
+  });
+  if (await resetRetiredBtn.isVisible()) {
+    await resetRetiredBtn.click();
+  }
 
   // 5. Create empty Room B + Rack B -> Unplace & Retire Rack Now -> Retired Racks -> drag Retired Rack onto C2·R1
   const roomRetireName = `E2E-P8-RoomB-${suffix}`;
@@ -1202,11 +1225,9 @@ test('Phase 8 live QR reload persistence, lifecycle retire/unretire, and drag-to
 
   const rackDetailsPanel = page.locator('[aria-label="Rack details"]');
   await expect(rackDetailsPanel.getByText('RETIRED')).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Restore rack', exact: true })
-  ).toBeVisible();
+  await page.getByRole('button', { name: 'Close rack panel', exact: true }).click();
 
-  // Active Unmapped lane must exclude retired Rack
+  // Active Unmapped lane must exclude retired Rack; Show retired fetches GET /racks?status=RETIRED -> drag to C2·R1 unretire+place
   await page.getByRole('tab', { name: /Unmapped/i }).click();
   const exitRetiredBtn = page.getByRole('button', {
     name: /Showing retired only/i,
@@ -1218,24 +1239,28 @@ test('Phase 8 live QR reload persistence, lifecycle retire/unretire, and drag-to
     page.getByRole('region', { name: 'Unplaced Racks' }).getByText(rackRetireName)
   ).toHaveCount(0);
 
-  // Restore Rack via RackDetailPanel -> POST /racks/{id}/unretire (204) -> drag from Unplaced Racks to C2·R1
-  await page.getByRole('button', { name: 'Restore rack', exact: true }).click();
+  const retiredRacksResPromise = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'GET' &&
+      res.url().includes('/api/v1/asset-topology/racks') &&
+      res.url().includes('status=RETIRED')
+  );
+  await page.getByRole('button', { name: 'Show retired', exact: true }).click();
+  expect((await retiredRacksResPromise).status()).toBe(200);
+
+  const retiredRacksLane = page.getByRole('region', { name: 'Retired Racks' });
+  const retiredRackCard = retiredRacksLane.locator('[role="button"]', {
+    hasText: rackRetireName,
+  });
+  await expect(retiredRackCard).toBeVisible();
+
+  await retiredRackCard.dragTo(page.getByLabel('Place rack at C2·R1'));
   const unretireRackRes = page.waitForResponse(
     (res) =>
       res.request().method() === 'POST' &&
       res.url().includes('/api/v1/asset-topology/racks/') &&
       res.url().endsWith('/unretire')
   );
-  await page.getByRole('button', { name: 'RESTORE RACK', exact: true }).click();
-  expect((await unretireRackRes).status()).toBe(204);
-  await page.getByRole('button', { name: 'Close rack panel', exact: true }).click();
-
-  const restoredRackCard = page
-    .getByRole('region', { name: 'Unplaced Racks' })
-    .locator('[role="button"]', { hasText: rackRetireName });
-  await expect(restoredRackCard).toBeVisible();
-
-  await restoredRackCard.dragTo(page.getByLabel('Place rack at C2·R1'));
   const placeRestoredRackRes = page.waitForResponse(
     (res) =>
       res.request().method() === 'PATCH' &&
@@ -1244,6 +1269,7 @@ test('Phase 8 live QR reload persistence, lifecycle retire/unretire, and drag-to
   await page
     .getByRole('button', { name: 'Confirm Movement', exact: true })
     .click();
+  expect((await unretireRackRes).status()).toBe(204);
   expect((await placeRestoredRackRes).status()).toBe(200);
   await expect(page.locator('[id^="rack-card-"]').first()).toBeVisible();
 

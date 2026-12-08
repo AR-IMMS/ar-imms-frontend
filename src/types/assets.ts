@@ -33,6 +33,16 @@ export type AssetApiCursorListResponse<T> = AssetApiListResponse<T> & {
   pagination: CursorPagination;
 };
 
+export interface AssetApiModel {
+  id: string;
+  asset_type: AssetApiType;
+  name: string;
+}
+
+export interface AssetApiModelListParams {
+  asset_type?: AssetApiType;
+}
+
 export interface AssetApiAsset {
   id: string;
   name: string;
@@ -118,6 +128,7 @@ export interface AssetApiRackLayoutMutation extends AssetApiRack {
 
 export interface AssetApiRackListParams {
   search?: string;
+  status?: AssetApiRackStatus;
 }
 
 export interface AssetApiCreateRackRequest {

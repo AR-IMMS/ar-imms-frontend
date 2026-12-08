@@ -3,6 +3,7 @@ import type { IamListUsersParams } from '@/types/iam';
 import type { ListTicketsParams } from '@/types/ticket';
 import type {
   AssetApiListParams,
+  AssetApiModelListParams,
   AssetApiRackListParams,
 } from '@/types/assets';
 
@@ -26,6 +27,8 @@ export const queryKeys = {
   },
   asset: {
     all: ['asset'] as const,
+    models: (params: AssetApiModelListParams = {}) =>
+      ['asset', 'models', params] as const,
     assets: {
       all: ['asset', 'assets'] as const,
       list: (params: AssetApiListParams = {}) =>

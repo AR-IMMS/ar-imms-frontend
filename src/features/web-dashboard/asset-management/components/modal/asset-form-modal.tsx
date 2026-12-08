@@ -18,6 +18,7 @@ import {
   ASSET_PAGE_SIZE_MAX,
   DEFAULT_ASSET_TYPE,
 } from '../../lib/constant';
+import { AssetModelSelect } from './asset-model-select';
 
 const INPUT_CLASS =
   'w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
@@ -241,29 +242,11 @@ function AssetForm({
           />
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="asset-model" className={LABEL_CLASS}>
-            Model ID{' '}
-            <span className="ml-1 font-normal lowercase text-muted-foreground">
-              (optional)
-            </span>
-          </label>
-          <input
-            id="asset-model"
-            type="text"
-            autoComplete="off"
-            spellCheck={false}
-            disabled={isPending || isRetired}
-            value={modelId}
-            onChange={(e) => setModelId(e.target.value)}
-            placeholder="Registered Asset Model ID (leave blank if none)"
-            className={INPUT_CLASS}
-          />
-          <p className="font-mono text-[10px] leading-relaxed text-amber/85">
-            Must match an existing Asset Model ID in the backend catalog; leave
-            blank if unknown.
-          </p>
-        </div>
+        <AssetModelSelect
+          value={modelId}
+          onChange={setModelId}
+          disabled={isPending || isRetired}
+        />
 
         <div className="space-y-1.5">
           <label htmlFor="asset-serial" className={LABEL_CLASS}>

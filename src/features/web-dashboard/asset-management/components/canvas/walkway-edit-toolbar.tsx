@@ -88,7 +88,7 @@ export function WalkwayEditToolbar({
       <div className="flex items-center gap-2 text-xs">
         <Route className="size-4 shrink-0 text-amber" aria-hidden="true" />
         <span className="font-semibold text-foreground">Walkway edit mode</span>
-        <span className="rounded border border-amber/35 bg-surface-1 px-2 py-0.5 font-mono text-xs tabular-nums text-amber">
+        <span className="rounded border border-amber/35 bg-surface-1 px-2 py-0.5 text-xs tabular-nums text-amber">
           {activeWalkwayCells.length} cell
           {activeWalkwayCells.length === 1 ? '' : 's'}
         </span>

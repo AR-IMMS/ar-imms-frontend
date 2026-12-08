@@ -33,6 +33,10 @@ export function UnmappedAssetsDrawer() {
   const showRetired = activeDrawerSection === 'retired';
 
   const racksQuery = useRackListQuery();
+  const retiredRacksQuery = useRackListQuery(
+    { status: 'RETIRED' },
+    showRetired
+  );
   const unplacedAssetsQuery = useInfiniteAssetListQuery({
     is_placed: false,
     page_size: ASSET_PAGE_SIZE_MAX,
@@ -73,15 +77,15 @@ export function UnmappedAssetsDrawer() {
     (s) => s.setAssignNodeModalState
   );
 
-  const { unplacedRacks, retiredRacks } = useMemo(() => {
-    const allRacks = racksQuery.data?.data ?? [];
-    return {
-      unplacedRacks: allRacks.filter(
+  const unplacedRacks = useMemo(
+    () =>
+      (racksQuery.data?.data ?? []).filter(
         (rack) => rack.status !== 'RETIRED' && rack.current_location === null
       ),
-      retiredRacks: allRacks.filter((rack) => rack.status === 'RETIRED'),
-    };
-  }, [racksQuery.data]);
+    [racksQuery.data]
+  );
+
+  const retiredRacks = retiredRacksQuery.data?.data ?? [];
 
   const activeNodes = useMemo(
     () =>
@@ -165,7 +169,7 @@ export function UnmappedAssetsDrawer() {
           isRoomsLoading={
             dcQuery.isLoading || sitesQuery.isLoading || isRoomsLoading
           }
-          isRacksLoading={racksQuery.isLoading}
+          isRacksLoading={retiredRacksQuery.isLoading}
           isNodesLoading={retiredAssetsQuery.isLoading}
           hasMoreNodes={Boolean(retiredAssetsQuery.hasNextPage)}
           isFetchingMoreNodes={retiredAssetsQuery.isFetchingNextPage}
@@ -179,7 +183,7 @@ export function UnmappedAssetsDrawer() {
           onSelectRetiredRoom={(room) => {
             setSelectedRoomId(room.id, room.site_id);
             setActivePanelType('room');
-            setIsUnmappedDrawerOpen(false);
+            // setIsUnmappedDrawerOpen(false);
           }}
           onSelectRack={(rackId) => {
             setSelectedRackId(rackId);
