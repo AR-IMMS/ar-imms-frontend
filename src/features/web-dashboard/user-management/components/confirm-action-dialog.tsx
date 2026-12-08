@@ -52,11 +52,14 @@ export default function ConfirmActionDialog({
           onCancel();
         }
       }}
-      className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center bg-transparent p-4 backdrop:bg-background/70 backdrop:backdrop-blur-sm"
+      className="fixed inset-0 z-50 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-transparent p-4 backdrop:bg-black/55 light:backdrop:bg-slate-900/35"
     >
-      <section className="glass w-full max-w-md space-y-5 rounded-xl border border-amber/30 bg-surface-2 p-5 shadow-xl">
+      <section className="w-full max-w-md space-y-5 rounded-lg border border-border bg-surface-1 p-6 shadow-xl">
         <div className="space-y-2">
-          <h2 id={titleId} className="title-display text-base text-foreground">
+          <h2
+            id={titleId}
+            className="text-base font-semibold tracking-tight text-foreground"
+          >
             {title}
           </h2>
           <p
@@ -73,13 +76,13 @@ export default function ConfirmActionDialog({
           </p>
         ) : null}
 
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2.5 border-t border-border pt-4">
           <button
             type="button"
             autoFocus
             onClick={onCancel}
             disabled={isPending}
-            className="rounded-md border border-border px-3 py-2 text-xs text-muted-foreground transition hover:bg-white/5 hover:text-foreground disabled:opacity-50"
+            className="inline-flex h-9 cursor-pointer items-center rounded-md border border-border bg-surface-1 px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
           >
             Cancel
           </button>
@@ -87,13 +90,13 @@ export default function ConfirmActionDialog({
             type="button"
             onClick={onConfirm}
             disabled={isPending}
-            className={`rounded-md px-3 py-2 text-xs font-medium text-white transition disabled:opacity-50 ${
+            className={`inline-flex h-9 cursor-pointer items-center rounded-md px-4 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${
               variant === 'danger'
-                ? 'bg-critical hover:bg-critical/90'
-                : 'bg-neon-green text-background hover:bg-neon-green/90'
+                ? 'bg-destructive text-destructive-foreground hover:brightness-110'
+                : 'bg-primary text-primary-foreground hover:brightness-110'
             }`}
           >
-            {isPending ? 'Working...' : confirmLabel}
+            {isPending ? 'Working…' : confirmLabel}
           </button>
         </div>
       </section>

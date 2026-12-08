@@ -11,6 +11,8 @@ import {
   ASSET_ENDPOINTS,
   ASSET_TOPOLOGY_ENDPOINTS,
 } from '@/lib/react-query/api-endpoint';
+import { normalizeQrResolutionResponse } from '@/features/web-dashboard/asset-management/lib/utils/qr-resolution-normalizer';
+import { isApiError } from '@/lib/utils/parseProblemResponse';
 import buildQueryString from '@/lib/utils/buildQueryString';
 import type {
   AssetApiAsset,
@@ -33,6 +35,7 @@ import type {
   AssetApiRackLocationHistory,
   AssetApiRegisterRequest,
   AssetApiSingleResponse,
+  AssetApiSingleResponseWithHeaders,
   AssetApiUpdateRackRequest,
   AssetApiUpdateRequest,
   AssetApiCreateRackRequest,
@@ -80,6 +83,12 @@ export const assetService = {
 
   retireAsset: (assetId: string, idempotencyKey?: string): Promise<void> =>
     httpPostNoContent(ASSET_ENDPOINTS.RETIRE_ASSET(assetId), {
+      ...ASSET_REQUEST_OPTIONS,
+      idempotencyKey,
+    }),
+
+  unretireAsset: (assetId: string, idempotencyKey?: string): Promise<void> =>
+    httpPostNoContent(ASSET_ENDPOINTS.UNRETIRE_ASSET(assetId), {
       ...ASSET_REQUEST_OPTIONS,
       idempotencyKey,
     }),
@@ -136,7 +145,7 @@ export const assetService = {
     roomId: string,
     etag: string,
     payload: AssetApiCreateRackRequest
-  ) =>
+  ): Promise<AssetApiSingleResponseWithHeaders<AssetApiRackLayoutMutation>> =>
     httpRequestSingleWithHeaders<AssetApiRackLayoutMutation>(
       ASSET_TOPOLOGY_ENDPOINTS.ROOM_RACKS(roomId),
       {
@@ -171,12 +180,24 @@ export const assetService = {
       json: payload,
     }),
 
+  retireRack: (rackId: string): Promise<void> =>
+    httpPostNoContent(
+      ASSET_ENDPOINTS.RETIRE_RACK(rackId),
+      ASSET_REQUEST_OPTIONS
+    ),
+
+  unretireRack: (rackId: string): Promise<void> =>
+    httpPostNoContent(
+      ASSET_ENDPOINTS.UNRETIRE_RACK(rackId),
+      ASSET_REQUEST_OPTIONS
+    ),
+
   moveRack: (
     rackId: string,
     etag: string,
     payload: AssetApiMoveRackRequest,
     sourceEtag?: string
-  ) =>
+  ): Promise<AssetApiSingleResponseWithHeaders<AssetApiRackLayoutMutation>> =>
     httpRequestSingleWithHeaders<AssetApiRackLayoutMutation>(
       ASSET_ENDPOINTS.RACK_LOCATION(rackId),
       {
@@ -190,7 +211,10 @@ export const assetService = {
       }
     ),
 
-  unplaceRack: (rackId: string, etag?: string) =>
+  unplaceRack: (
+    rackId: string,
+    etag?: string
+  ): Promise<AssetApiSingleResponseWithHeaders<AssetApiRackLayoutMutation>> =>
     httpRequestSingleWithHeaders<AssetApiRackLayoutMutation>(
       ASSET_ENDPOINTS.RACK_LOCATION(rackId),
       {
@@ -208,6 +232,20 @@ export const assetService = {
       { ...ASSET_REQUEST_OPTIONS, method: 'GET' }
     ),
 
+  getAssetQr: async (
+    assetId: string
+  ): Promise<AssetApiSingleResponse<AssetApiQrMapping> | null> => {
+    try {
+      return await httpRequestSingle<AssetApiQrMapping>(
+        ASSET_ENDPOINTS.ASSET_QR(assetId),
+        { ...ASSET_REQUEST_OPTIONS, method: 'GET' }
+      );
+    } catch (error) {
+      if (isApiError(error) && error.status === 404) return null;
+      throw error;
+    }
+  },
+
   assignAssetQr: (
     assetId: string
   ): Promise<AssetApiSingleResponse<AssetApiQrMapping>> =>
@@ -223,6 +261,20 @@ export const assetService = {
       ASSET_ENDPOINTS.ASSET_QR(assetId),
       { ...ASSET_REQUEST_OPTIONS, method: 'DELETE' }
     ),
+
+  getRackQr: async (
+    rackId: string
+  ): Promise<AssetApiSingleResponse<AssetApiQrMapping> | null> => {
+    try {
+      return await httpRequestSingle<AssetApiQrMapping>(
+        ASSET_ENDPOINTS.RACK_QR(rackId),
+        { ...ASSET_REQUEST_OPTIONS, method: 'GET' }
+      );
+    } catch (error) {
+      if (isApiError(error) && error.status === 404) return null;
+      throw error;
+    }
+  },
 
   assignRackQr: (
     rackId: string
@@ -240,16 +292,18 @@ export const assetService = {
       method: 'DELETE',
     }),
 
-  resolveQr: (
+  resolveQr: async (
     value: string
-  ): Promise<AssetApiSingleResponse<AssetApiQrResolution>> =>
-    httpRequestSingle<AssetApiQrResolution>(
+  ): Promise<AssetApiSingleResponse<AssetApiQrResolution>> => {
+    const raw = await httpRequestSingle<unknown>(
       ASSET_ENDPOINTS.QR_BY_VALUE(value),
       {
         ...ASSET_REQUEST_OPTIONS,
         method: 'GET',
       }
-    ),
+    );
+    return normalizeQrResolutionResponse(raw);
+  },
 
   exportLabels: (
     format: LabelFormat,

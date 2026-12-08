@@ -18,8 +18,8 @@ export function PasswordField({
   id,
   label,
   className,
-  containerClassName = 'space-y-2',
-  labelClassName = 'block text-sm font-medium text-foreground',
+  containerClassName = 'space-y-1.5',
+  labelClassName = 'block text-xs font-medium text-foreground',
   ...inputProps
 }: PasswordFieldProps) {
   const [isVisible, setIsVisible] = useState(false);
@@ -36,7 +36,7 @@ export function PasswordField({
           type={isVisible ? 'text' : 'password'}
           className={`password-field-input ${
             className ??
-            'h-11 w-full rounded-lg border border-border bg-background/60 px-3.5 pr-11 text-sm outline-none transition focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20'
+            'h-10 w-full rounded-lg border border-border bg-background px-3.5 pr-11 text-sm text-foreground placeholder:text-muted-foreground/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60'
           }`}
         />
         <button
@@ -45,7 +45,7 @@ export function PasswordField({
           aria-pressed={isVisible}
           aria-controls={id}
           onClick={() => setIsVisible((visible) => !visible)}
-          className="absolute inset-y-0 right-3 inline-flex items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:text-cyan"
+          className="absolute right-1.5 top-1/2 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {isVisible ? (
             <EyeOff aria-hidden="true" className="size-4" />

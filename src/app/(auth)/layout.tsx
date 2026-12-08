@@ -16,7 +16,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         : user?.role === 'TECHNICIAN'
           ? '/tickets/me'
           : user?.role === 'IT_ADMIN'
-            ? 'users'
+            ? '/users'
             : '/assets';
       if (pathname !== target) {
         router.replace(target);
@@ -32,14 +32,14 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
   ]);
 
   if (!hasHydrated) {
-    return <div className="min-h-dvh bg-(--background)" aria-hidden="true" />;
+    return <div className="min-h-dvh bg-background" aria-hidden="true" />;
   }
 
   if (
     isAuthenticated &&
     !(mustChangePassword && pathname === '/change-password')
   ) {
-    return <div className="min-h-dvh bg-(--background)" aria-hidden="true" />;
+    return <div className="min-h-dvh bg-background" aria-hidden="true" />;
   }
 
   return <>{children}</>;

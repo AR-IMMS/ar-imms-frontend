@@ -29,10 +29,10 @@ export default function EditPermissionsPanel({
   return (
     <section className="space-y-3" aria-label="User permissions by function">
       <div>
-        <h3 className="title-display text-[11px] tracking-wider text-cyan-ice">
+        <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-foreground">
           Permissions
         </h3>
-        <p className="mt-1 text-[10px] text-muted-foreground">
+        <p className="mt-1 text-xs text-muted-foreground">
           Role permissions are fixed. Additional permissions can be changed
           individually or by function.
         </p>
@@ -44,10 +44,10 @@ export default function EditPermissionsPanel({
       ) : null}
       {isLoading ? (
         <p className="text-xs text-muted-foreground">
-          Loading permission catalog...
+          Loading permission catalog…
         </p>
       ) : (
-        <div className="max-h-[55vh] overflow-y-auto pr-1">
+        <div className="custom-scrollbar max-h-[55vh] overflow-y-auto pr-1">
           <PermissionSelector
             mode="edit"
             catalog={catalog}

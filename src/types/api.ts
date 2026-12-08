@@ -8,6 +8,8 @@ export interface MetaResponse {
   trace_id?: string;
 }
 
+export type ApiContractMeta = Partial<MetaResponse>;
+
 export interface CursorPagination {
   type: 'cursor';
   next_cursor: string | null;
@@ -58,6 +60,7 @@ export interface ErrorResponse {
   code: string;
   request_id: string;
   trace_id?: string;
+  operation_id?: string;
   errors?: FieldError[];
 }
 
@@ -70,6 +73,7 @@ export interface ApiError {
   instance?: string;
   requestId?: string;
   traceId?: string;
+  operationId?: string;
   retryAfter?: string;
   errors?: FieldError[];
 }

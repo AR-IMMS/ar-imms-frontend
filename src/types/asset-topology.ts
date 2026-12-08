@@ -1,4 +1,4 @@
-import type { ListResponse, SingleResponse } from './api';
+import type { ApiContractMeta, ListResponse, SingleResponse } from './api';
 
 export type RoomStatus = 'ACTIVE' | 'RETIRED';
 export type GridOrigin = 'lower-left';
@@ -87,9 +87,18 @@ export interface UpdateRoomRequest {
   walkway_cells?: RoomMapCell[];
 }
 
-export type DataCenterResponse = SingleResponse<DataCenter>;
-export type SiteResponse = SingleResponse<Site>;
-export type SiteListResponse = ListResponse<Site>;
-export type RoomResponse = SingleResponse<Room>;
-export type RoomListResponse = ListResponse<Room>;
-export type RoomMapResponse = SingleResponse<RoomMap>;
+export type AssetTopologySingleResponse<T> = Omit<SingleResponse<T>, 'meta'> & {
+  meta?: ApiContractMeta;
+};
+export type AssetTopologySingleResponseWithHeaders<T> =
+  AssetTopologySingleResponse<T> & { headers: Headers };
+export type AssetTopologyListResponse<T> = Omit<ListResponse<T>, 'meta'> & {
+  meta?: ApiContractMeta;
+};
+
+export type DataCenterResponse = AssetTopologySingleResponse<DataCenter>;
+export type SiteResponse = AssetTopologySingleResponse<Site>;
+export type SiteListResponse = AssetTopologyListResponse<Site>;
+export type RoomResponse = AssetTopologySingleResponse<Room>;
+export type RoomListResponse = AssetTopologyListResponse<Room>;
+export type RoomMapResponse = AssetTopologySingleResponse<RoomMap>;

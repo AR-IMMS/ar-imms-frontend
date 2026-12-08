@@ -1,13 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   CircleOff,
   KeyRound,
   Mail,
   Pencil,
   ShieldCheck,
   Trash2,
+  User,
   UserMinus,
   UserPlus,
   X,
@@ -33,6 +35,7 @@ import {
   getIamErrorMessage,
   getResendSetupEmailErrorMessage,
 } from './lib/api-error';
+import { DetailSection } from '@/components/common/detail-section';
 import Stat from '@/components/common/stat';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { useAuth } from '@/hooks/auth/use-auth';
@@ -85,6 +88,19 @@ export default function UserDetailPanel({
     revokeSessionsMutation.isPending ||
     resendSetupEmailMutation.isPending ||
     deleteUserMutation.isPending;
+
+  useEffect(() => {
+    if (isEditOpen || confirmation || isMutating) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [confirmation, isEditOpen, isMutating, onClose]);
 
   function openConfirmation(action: ConfirmedUserAction) {
     if (action === 'status') updateStatusMutation.reset();
@@ -259,226 +275,264 @@ export default function UserDetailPanel({
         <button
           type="button"
           aria-label="Close user details"
+          tabIndex={-1}
           disabled={isMutating}
-          className="absolute inset-0 bg-background/60 backdrop-blur-sm"
+          className="fixed inset-0 bg-black/45 light:bg-slate-900/25"
           onClick={onClose}
         />
-        <section
+        <aside
           aria-label="User details"
-          className="glass relative h-full w-full max-w-md overflow-y-auto border-l border-cyan/20 p-6"
+          className="relative z-10 flex h-full w-full max-w-[400px] flex-col overflow-hidden border-l border-border bg-background shadow-xl"
         >
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="label-mono text-[10px] text-cyan-ice light:text-primary light:font-bold">
-                USER PROFILE
+          {/* Sticky Entity Header */}
+          <div className="shrink-0 space-y-3 border-b border-border bg-surface-1 px-5 py-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <span className="inline-flex items-center gap-1 rounded border border-entity-node/30 bg-entity-node/10 px-1.5 py-0.5 font-mono text-xs font-semibold uppercase text-entity-node">
+                  <User className="size-3" aria-hidden="true" />
+                  User
+                </span>
+                <h2 className="mt-1.5 truncate text-base font-semibold text-foreground text-balance">
+                  {detailUser.display_name || detailUser.username}
+                </h2>
+                <div className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
+                  {detailUser.email}
+                </div>
               </div>
-              <h2 className="title-display mt-1 truncate text-lg text-foreground">
-                {detailUser.display_name || detailUser.username}
-              </h2>
-              <div className="truncate font-mono text-xs text-muted-foreground">
-                {detailUser.email}
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              {canManageUsers || canEditAccess ? (
+              <div className="flex shrink-0 items-center gap-1.5">
+                {canManageUsers || canEditAccess ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditOpen(true)}
+                    disabled={isMutating}
+                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                  >
+                    <Pencil className="size-3.5" aria-hidden="true" />
+                    <span>Edit</span>
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  onClick={() => setIsEditOpen(true)}
+                  onClick={onClose}
                   disabled={isMutating}
-                  aria-label={`Edit ${detailUser.username}`}
-                  className="rounded p-1 hover:bg-white/5 disabled:opacity-50"
+                  aria-label="Close user details"
+                  className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
                 >
-                  <Pencil className="text-amber-400 size-4" />
+                  <X className="size-4" aria-hidden="true" />
                 </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={isMutating}
-                aria-label="Close user details"
-                className="rounded p-1 hover:bg-white/5 disabled:opacity-50"
-              >
-                <X className="size-4 text-muted-foreground" />
-              </button>
+              </div>
             </div>
           </div>
 
-          {detailQuery.isError ? (
-            <p role="alert" className="mt-4 text-xs text-critical">
-              {getIamErrorMessage(
-                detailQuery.error,
-                'Unable to load the latest user details.'
-              )}
-            </p>
-          ) : null}
+          {/* Scrollable Recessed Body */}
+          <div className="custom-scrollbar flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
+            {detailQuery.isError ? (
+              <p
+                role="alert"
+                className="rounded-lg border border-critical/30 bg-critical/10 p-3 text-xs text-critical"
+              >
+                {getIamErrorMessage(
+                  detailQuery.error,
+                  'Unable to load the latest user details.'
+                )}
+              </p>
+            ) : null}
 
-          <div className="mt-6 grid grid-cols-2 gap-3">
-            <Stat label="Username" value={detailUser.username} mono />
-            <div className="panel p-3 light:bg-muted">
-              <div className="label-mono text-[9px] text-muted-foreground">
-                User ID
-              </div>
-              <CopyableUserId value={detailUser.id} className="mt-1" />
+            <div className="grid grid-cols-2 gap-2">
+              <Stat
+                label="Status"
+                value={detailUser.status}
+                mono
+                tone={USER_STATUS_TONE_CLASSES[detailUser.status]}
+              />
+              <Stat
+                label="Password Reset"
+                value={
+                  detailUser.must_change_password ? 'Required' : 'Up to date'
+                }
+                mono
+                tone={
+                  detailUser.must_change_password
+                    ? 'text-amber uppercase text-sm'
+                    : 'text-neon-green uppercase text-sm'
+                }
+              />
             </div>
-            <Stat
-              label="Status"
-              value={detailUser.status}
-              mono
-              tone={USER_STATUS_TONE_CLASSES[detailUser.status]}
-            />
-            <Stat
-              label="Must Change Password"
-              value={detailUser.must_change_password ? 'YES' : 'NO'}
-              mono
-              tone={
-                detailUser.must_change_password
-                  ? 'text-amber light:font-bold'
-                  : 'text-neon-green light:font-bold'
+
+            <DetailSection title="Account metadata">
+              <dl className="divide-y divide-border text-xs">
+                <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+                  <dt className="text-muted-foreground">Username</dt>
+                  <dd className="truncate font-mono font-medium text-foreground">
+                    {detailUser.username}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+                  <dt className="text-muted-foreground">User ID</dt>
+                  <dd>
+                    <CopyableUserId value={detailUser.id} />
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+                  <dt className="text-muted-foreground">Created</dt>
+                  <dd className="font-mono font-medium tabular-nums text-foreground">
+                    {new Date(detailUser.created_at).toLocaleDateString()}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+                  <dt className="text-muted-foreground">Updated</dt>
+                  <dd className="font-mono font-medium tabular-nums text-foreground">
+                    {new Date(detailUser.updated_at).toLocaleDateString()}
+                  </dd>
+                </div>
+              </dl>
+            </DetailSection>
+
+            <DetailSection
+              title="Role & permissions"
+              icon={<ShieldCheck className="size-3.5 text-primary" />}
+              rightSlot={
+                <span
+                  className={`inline-flex items-center rounded border px-2 py-0.5 font-mono text-xs font-medium ${ROLE_COLORS[detailUser.role]}`}
+                >
+                  {detailUser.role.replace(/_/g, ' ')}
+                </span>
               }
-            />
-            <Stat
-              label="Created"
-              value={new Date(detailUser.created_at).toLocaleDateString()}
-              mono
-            />
-            <Stat
-              label="Updated"
-              value={new Date(detailUser.updated_at).toLocaleDateString()}
-              mono
-            />
-          </div>
-
-          <section className="mt-6 space-y-3" aria-labelledby="role-heading">
-            <div
-              className="label-mono text-[10px] text-muted-foreground"
-              id="role-heading"
             >
-              Role Assignment
-            </div>
-            <div
-              className={`inline-flex items-center gap-2 rounded border px-2.5 py-2 ${ROLE_COLORS[detailUser.role]}`}
-            >
-              <ShieldCheck className="size-3.5" />
-              <span className="label-mono text-[10px]">
-                {detailUser.role.replace(/_/g, ' ')}
-              </span>
-            </div>
-            {rolesQuery.isError ? (
-              <p role="alert" className="text-xs text-critical">
-                {getIamErrorMessage(
-                  rolesQuery.error,
-                  'Unable to load the role catalog.'
-                )}
-              </p>
-            ) : null}
-          </section>
-
-          <section
-            className="mt-6 space-y-3"
-            aria-labelledby="permissions-heading"
-          >
-            <div
-              className="label-mono text-[10px] text-muted-foreground"
-              id="permissions-heading"
-            >
-              Permissions
-            </div>
-            {permissionsQuery.isLoading ? (
-              <p className="text-xs text-muted-foreground">
-                Loading permission catalog...
-              </p>
-            ) : null}
-            {permissionsQuery.isError ? (
-              <p role="alert" className="text-xs text-critical">
-                {getIamErrorMessage(
-                  permissionsQuery.error,
-                  'Unable to load the permission catalog.'
-                )}
-              </p>
-            ) : null}
-            {!permissionsQuery.isLoading ? (
-              <div className="max-h-96 overflow-y-auto">
-                <PermissionSelector
-                  mode="view"
-                  catalog={permissionCatalog}
-                  rolePermissions={rolePermissions}
-                  additionalPermissions={detailUser.additional_permissions}
-                  effectivePermissions={detailUser.effective_permissions}
-                />
+              <div className="space-y-3 p-3.5">
+                {rolesQuery.isError ? (
+                  <p role="alert" className="text-xs text-critical">
+                    {getIamErrorMessage(
+                      rolesQuery.error,
+                      'Unable to load the role catalog.'
+                    )}
+                  </p>
+                ) : null}
+                {permissionsQuery.isLoading ? (
+                  <p className="text-xs text-muted-foreground">
+                    Loading permission catalog…
+                  </p>
+                ) : null}
+                {permissionsQuery.isError ? (
+                  <p role="alert" className="text-xs text-critical">
+                    {getIamErrorMessage(
+                      permissionsQuery.error,
+                      'Unable to load the permission catalog.'
+                    )}
+                  </p>
+                ) : null}
+                {!permissionsQuery.isLoading ? (
+                  <div className="custom-scrollbar max-h-80 overflow-y-auto pr-0.5">
+                    <PermissionSelector
+                      mode="view"
+                      catalog={permissionCatalog}
+                      rolePermissions={rolePermissions}
+                      additionalPermissions={detailUser.additional_permissions}
+                      effectivePermissions={detailUser.effective_permissions}
+                    />
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-          </section>
+            </DetailSection>
 
-          {canManageUsers ? (
-            <section
-              className="panel mt-6 space-y-2 p-4"
-              aria-label="Quick actions"
-            >
-              <div className="label-mono text-[10px] text-cyan-ice">
-                Danger Zone
-              </div>
-              {detailUser.status === 'ACTIVE' &&
-              detailUser.must_change_password ? (
-                <button
-                  type="button"
-                  onClick={() => openConfirmation('resend-setup-email')}
-                  disabled={isMutating}
-                  className="inline-flex w-full items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-left text-xs disabled:opacity-50"
+            {canManageUsers ? (
+              <>
+                <DetailSection title="Account actions">
+                  <div className="space-y-2 p-3.5">
+                    {detailUser.status === 'ACTIVE' &&
+                    detailUser.must_change_password ? (
+                      <button
+                        type="button"
+                        onClick={() => openConfirmation('resend-setup-email')}
+                        disabled={isMutating}
+                        className="inline-flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-surface-2/60 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                      >
+                        <Mail
+                          className="size-3.5 shrink-0 text-primary"
+                          aria-hidden="true"
+                        />
+                        <span>Resend account setup email</span>
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => openConfirmation('status')}
+                      disabled={isMutating}
+                      className="inline-flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-surface-2/60 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    >
+                      {detailUser.status === 'ACTIVE' ? (
+                        <UserMinus
+                          className="size-3.5 shrink-0 text-amber"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <UserPlus
+                          className="size-3.5 shrink-0 text-neon-green"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>
+                        {detailUser.status === 'ACTIVE'
+                          ? 'Deactivate user'
+                          : 'Activate user'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openConfirmation('revoke-sessions')}
+                      disabled={isMutating}
+                      className="inline-flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-surface-2/60 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    >
+                      <CircleOff
+                        className="size-3.5 shrink-0 text-amber"
+                        aria-hidden="true"
+                      />
+                      <span>Revoke all sessions</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openConfirmation('reset-password')}
+                      disabled={isMutating}
+                      className="inline-flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-surface-2/60 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    >
+                      <KeyRound
+                        className="size-3.5 shrink-0 text-amber"
+                        aria-hidden="true"
+                      />
+                      <span>Reset password</span>
+                    </button>
+                  </div>
+                </DetailSection>
+
+                <DetailSection
+                  title="Danger zone"
+                  icon={<AlertTriangle className="size-3.5 text-critical" />}
+                  className="border-critical/35"
                 >
-                  <Mail className="size-3.5 text-cyan-ice" />
-                  Resend account setup email
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => openConfirmation('status')}
-                disabled={isMutating}
-                className="inline-flex w-full items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-left text-xs disabled:opacity-50"
-              >
-                {detailUser.status === 'ACTIVE' ? (
-                  <UserMinus className="size-3.5 text-amber" />
-                ) : (
-                  <UserPlus className="size-3.5 text-neon-green" />
-                )}
-                {detailUser.status === 'ACTIVE'
-                  ? 'Deactivate user'
-                  : 'Activate user'}
-              </button>
-              <button
-                type="button"
-                onClick={() => openConfirmation('revoke-sessions')}
-                disabled={isMutating}
-                className="inline-flex w-full items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-left text-xs disabled:opacity-50"
-              >
-                <CircleOff className="size-3.5 text-amber" />
-                Revoke all sessions
-              </button>
-              <button
-                type="button"
-                onClick={() => openConfirmation('reset-password')}
-                disabled={isMutating}
-                className="inline-flex w-full items-center gap-2 rounded-md border border-border bg-surface-1 px-3 py-2 text-left text-xs disabled:opacity-50"
-              >
-                <KeyRound className="size-3.5 text-amber" />
-                Reset password
-              </button>
-              <button
-                type="button"
-                onClick={() => openConfirmation('delete-user')}
-                disabled={isMutating || isCurrentUser}
-                className="inline-flex w-full items-center gap-2 rounded-md border border-critical/40 bg-critical/5 px-3 py-2 text-left text-xs text-critical disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Trash2 className="size-3.5" />
-                Delete user permanently
-              </button>
-              {isCurrentUser ? (
-                <p className="text-[11px] text-muted-foreground">
-                  You cannot delete your own account.
-                </p>
-              ) : null}
-            </section>
-          ) : null}
-        </section>
+                  <div className="space-y-2 p-3.5">
+                    <button
+                      type="button"
+                      onClick={() => openConfirmation('delete-user')}
+                      disabled={isMutating || isCurrentUser}
+                      className="inline-flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-md border border-critical/35 bg-critical/10 px-3 py-2 text-left text-xs font-medium text-critical transition-colors hover:bg-critical/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Trash2
+                        className="size-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>Delete user permanently</span>
+                    </button>
+                    {isCurrentUser ? (
+                      <p className="text-xs text-muted-foreground">
+                        You cannot delete your own account.
+                      </p>
+                    ) : null}
+                  </div>
+                </DetailSection>
+              </>
+            ) : null}
+          </div>
+        </aside>
       </div>
       {isEditOpen && (canManageUsers || canEditAccess) ? (
         <AddUserModal

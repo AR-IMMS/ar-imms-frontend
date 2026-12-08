@@ -2,251 +2,250 @@
 
 import { useMemo } from 'react';
 import { Server } from 'lucide-react';
-import { RackTopologyResult } from '@/types/assets';
-import { useAssetStore } from '../hooks/useAssetStore';
 import {
-  LIFECYCLE_COLOR,
-  LIFECYCLE_COLOR_DOT,
-  LIFECYCLE_COLOR_BORDER,
-} from '../lib/constant';
-
-// Parses slot number from Uxx (e.g. U05 -> 5)
-function parseSlotNumber(posCode: string | undefined | null): number {
-  if (!posCode) return 0;
-  const match = posCode.match(/\d+/);
-  return match ? parseInt(match[0], 10) : 0;
-}
+  useAssetListQuery,
+  useRackListQuery,
+} from '@/hooks/asset/use-asset-queries';
+import type { RoomMapRack } from '@/types/asset-topology';
+import type { AssetApiAsset, AssetApiRack } from '@/types/assets';
+import { useAssetStore } from '../hooks/useAssetStore';
+import { useRackCardDrag } from '../hooks/useRackCardDrag';
+import { ASSET_PAGE_SIZE_MAX, RACK_ROTATION_LABEL } from '../lib/constant';
+import { RackNodeList } from './canvas/rack-node-list';
+import { RackCardActions } from './rack-card-actions';
 
 interface RackCardProps {
-  rackResult: RackTopologyResult;
+  rack: RoomMapRack;
+  roomId: string;
+  // roomName: string;
+  isRoomRetired: boolean;
+  isWalkwayEditMode: boolean;
+  canManageAssets: boolean;
+  prefetchedNodes?: AssetApiAsset[];
+  isPrefetchedNodesLoading?: boolean;
+  prefetchedRackDetail?: AssetApiRack;
 }
 
-export function RackCard({ rackResult }: RackCardProps) {
-  const rack = rackResult.rack;
-  const nodes = rackResult.nodes;
+export function RackCard({
+  rack,
+  roomId,
+  // roomName,
+  isRoomRetired,
+  isWalkwayEditMode,
+  canManageAssets,
+  prefetchedNodes,
+  isPrefetchedNodesLoading,
+  prefetchedRackDetail,
+}: RackCardProps) {
+  const selectedRackId = useAssetStore((s) => s.selectedRackId);
+  const selectedAssetId = useAssetStore((s) => s.selectedAssetId);
+  const selectedNodeCode = useAssetStore((s) => s.selectedNodeCode);
+  const draggedAsset = useAssetStore((s) => s.draggedAsset);
+  const dragOverRackId = useAssetStore((s) => s.dragOverRackId);
+
+  const setSelectedRackId = useAssetStore((s) => s.setSelectedRackId);
+  const setSelectedAssetId = useAssetStore((s) => s.setSelectedAssetId);
+  const setSelectedNodeCode = useAssetStore((s) => s.setSelectedNodeCode);
+  const setActivePanelType = useAssetStore((s) => s.setActivePanelType);
+  const setDragOverRackId = useAssetStore((s) => s.setDragOverRackId);
+  const setCreateEditRackModal = useAssetStore((s) => s.setCreateEditRackModal);
+  const setRelocateRackModalState = useAssetStore(
+    (s) => s.setRelocateRackModalState
+  );
+
+  const shouldFetchPerRackNodes = prefetchedNodes === undefined;
+  const assetsQuery = useAssetListQuery(
+    { rack_id: rack.rack_id, page_size: ASSET_PAGE_SIZE_MAX },
+    shouldFetchPerRackNodes
+  );
+  const racksQuery = useRackListQuery({}, prefetchedRackDetail === undefined);
+
+  const rackDetail = useMemo(
+    () =>
+      prefetchedRackDetail ??
+      racksQuery.data?.data.find((item) => item.id === rack.rack_id),
+    [prefetchedRackDetail, racksQuery.data, rack.rack_id]
+  );
+  const displayName = rackDetail?.name ?? rack.name;
+  const displayCapacity = rackDetail?.u_capacity ?? rack.u_capacity;
+
+  const nodes = useMemo(() => {
+    const items = prefetchedNodes ?? assetsQuery.data?.data ?? [];
+    return [...items].sort(
+      (a, b) =>
+        (b.current_placement?.u_position ?? 0) -
+        (a.current_placement?.u_position ?? 0)
+    );
+  }, [prefetchedNodes, assetsQuery.data]);
+  const isNodesLoading = shouldFetchPerRackNodes
+    ? assetsQuery.isLoading
+    : Boolean(isPrefetchedNodesLoading);
+
+  const isSelectedRack = selectedRackId === rack.rack_id;
+  const isDragOver = dragOverRackId === rack.rack_id;
+  const isInteractive = !isRoomRetired && !isWalkwayEditMode && canManageAssets;
+  const occupancyPercent =
+    displayCapacity > 0
+      ? Math.min(100, Math.round((nodes.length / displayCapacity) * 100))
+      : 0;
 
   const {
-    selectedRackId,
-    selectedNodeCode,
-    setSelectedNodeCode,
-    setSelectedRackId,
-    draggedAsset,
-    setDraggedAsset,
-    dragOverRackId,
-    setDragOverRackId,
-    setIsUnmappedDrawerOpen,
-    setActivePanelType,
-    setSelectedSiteCode,
-    setSelectedRoomCode,
-    setAssignNodeModalState,
-    setDragOverGridCell,
-  } = useAssetStore();
+    isRotating,
+    handleQuickRotate,
+    handleRackDragStart,
+    handleNodeDragStart,
+    handleDragEnd,
+    handleNodeDrop,
+  } = useRackCardDrag({ rack, roomId, displayName, isInteractive });
 
-  // Filter & Sort nodes by slot number (e.g. U10 down to U01)
-  const sortedNodes = useMemo(() => {
-    return [...nodes].sort((a, b) => {
-      const slotA = parseSlotNumber(a.positionCode);
-      const slotB = parseSlotNumber(b.positionCode);
-      return slotB - slotA; // Descending order (highest slot at top of rack card)
-    });
-  }, [nodes]);
-
-  const isSelectedRack = selectedRackId === rack.id;
-  const isDragOver = dragOverRackId === rack.id;
-
-  // #region - handle drag and drop events
-
-  const handleAssetDragStart = (
-    e: React.DragEvent,
-    assetId: string,
-    assetType: 'rack' | 'node'
-  ) => {
-    if (assetType === 'node') {
-      e.stopPropagation();
-    }
-    setDraggedAsset({
-      type: assetType,
-      id: assetId,
-      origin: 'canvas',
-    });
-    e.dataTransfer.setData(
-      'application/react-dnd',
-      JSON.stringify({ type: assetType, id: assetId })
-    );
-    e.dataTransfer.effectAllowed = 'move';
-  };
-
-  const handleDragEnd = () => {
-    setDraggedAsset(null);
-    setDragOverGridCell(null);
-    setDragOverRackId(null);
-  };
-
-  // drag node inside the same rack - reposition slot
-  const handleDragOver = (e: React.DragEvent) => {
-    if (draggedAsset?.type === 'node') {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'move';
-      if (dragOverRackId !== rack.id) {
-        setDragOverRackId(rack.id);
-      }
+  const handleToggleRackSelection = () => {
+    if (isWalkwayEditMode) return;
+    if (isSelectedRack && !selectedAssetId && !selectedNodeCode) {
+      setSelectedRackId(null);
+      setActivePanelType(null);
+    } else {
+      setSelectedRackId(rack.rack_id);
+      setSelectedAssetId(null);
+      setSelectedNodeCode(null);
+      setActivePanelType('rack');
     }
   };
-
-  // drag node to a new rack - reposition location
-  const handleDragLeave = () => {
-    if (dragOverRackId === rack.id) {
-      setDragOverRackId(null);
-    }
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    if (!draggedAsset || draggedAsset.type !== 'node') return;
-
-    // Trigger offset assignment modal
-    setAssignNodeModalState({
-      nodeId: draggedAsset.id,
-      rackId: rack.id,
-    });
-
-    setDraggedAsset(null);
-    setDragOverRackId(null);
-  };
-
-  // #endregion - handle drag and drop events
-
-  // #region - render section
 
   return (
     <div
-      id={`rack-card-${rack.id}`}
-      draggable={true}
-      onDragStart={(e) => handleAssetDragStart(e, rack.id, 'rack')}
+      id={`rack-card-${rack.rack_id}`}
+      role="button"
+      tabIndex={isWalkwayEditMode ? -1 : 0}
+      aria-pressed={isSelectedRack}
+      aria-label={`Rack ${displayName}, ${nodes.length} of ${displayCapacity}U occupied`}
+      draggable={isInteractive}
+      onDragStart={handleRackDragStart}
       onDragEnd={handleDragEnd}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-      onClick={() => {
-        if (isSelectedRack && selectedNodeCode === null) {
-          setSelectedRackId(null);
-          setSelectedNodeCode(null);
-          setActivePanelType(null);
-        } else {
-          setSelectedSiteCode(rack.siteCode ?? null);
-          setSelectedRoomCode(rack.roomCode ?? null);
-          setSelectedRackId(rack.id);
-          setActivePanelType('rack');
-          setSelectedNodeCode(null);
-          setIsUnmappedDrawerOpen(false);
+      onDragOver={(e) => {
+        if (isInteractive && draggedAsset?.type === 'node') {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          if (dragOverRackId !== rack.rack_id) {
+            setDragOverRackId(rack.rack_id);
+          }
         }
       }}
-      className={`relative w-full rounded-2xl border p-3 flex flex-col justify-between cursor-pointer hover:border-cyan/50 hover:light:border-cyan/70 ${
-        isDragOver
-          ? 'border-cyan bg-cyan/5 shadow-[0_0_12px_rgba(0,209,255,0.6)]'
-          : isSelectedRack
-            ? 'border-cyan/50 bg-accent/60 light:bg-primary/40 light:border-cyan/70 shadow-[0_0_12px_rgba(0,209,255,0.6)] light:shadow-[0_0_12px_rgba(32,100,138,0.8)]'
-            : 'border-cyan/20 bg-accent/30 light:bg-accent/80'
+      onDragLeave={() => {
+        if (dragOverRackId === rack.rack_id) {
+          setDragOverRackId(null);
+        }
+      }}
+      onDrop={handleNodeDrop}
+      onClick={handleToggleRackSelection}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleToggleRackSelection();
+        }
+      }}
+      className={`draggable-rack group/rack relative flex w-full min-h-80 h-full flex-col justify-between gap-2.5 rounded-lg p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+        isWalkwayEditMode
+          ? 'cursor-not-allowed border border-border bg-surface-1/60 opacity-50'
+          : isDragOver
+            ? 'cursor-pointer border-2 border-primary bg-primary/10'
+            : isSelectedRack
+              ? 'cursor-pointer border-2 border-primary bg-surface-1 shadow-sm'
+              : 'cursor-pointer border border-border bg-surface-1 hover:border-primary/60'
       }`}
     >
-      <div>
-        {/* Header */}
-        <div className="flex items-start justify-between mb-3.5 gap-2 select-none">
-          <div className="flex flex-col">
-            <span className="text-xs text-[11px] font-bold text-foreground truncate uppercase">
-              {rack.displayName || rack.rackCode}
-            </span>
-            <span className="text-xs text-[8px] text-muted-foreground light:text-foreground">
-              Capacity:{' '}
-              <span className="text-cyan-ice/70 light:text-cyan-ice font-bold">
-                {nodes.length}/{rack.capacityLimit || 42}U
+      <div className="space-y-2.5">
+        <div className="flex items-start justify-between gap-2 select-none">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <Server
+                className="size-3.5 shrink-0 text-entity-rack"
+                aria-hidden="true"
+              />
+              <span className="truncate max-w-25 text-[13px] font-semibold text-foreground">
+                {displayName}
               </span>
-            </span>
-          </div>
-          <Server className="flex items-end shrink-0 h-3.5 w-3.5 text-cyan-ice/75" />
-        </div>
-
-        {/* Nodes slot list */}
-        <div className="space-y-1 max-h-70 overflow-y-auto custom-scrollbar pr-0.5">
-          {sortedNodes.map((node) => {
-            const state = node.lifecycleState || 'UNKNOWN';
-            const color = LIFECYCLE_COLOR_DOT[state];
-            const isSelected = selectedNodeCode === node.id;
-
-            return (
-              <button
-                key={node.id}
-                draggable={true}
-                onDragStart={(e) => handleAssetDragStart(e, node.id, 'node')}
-                onDragEnd={handleDragEnd}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (isSelected) {
-                    setSelectedNodeCode(null);
-                    setActivePanelType('rack');
-                  } else {
-                    setSelectedSiteCode(rack.siteCode ?? null);
-                    setSelectedRoomCode(rack.roomCode ?? null);
-                    setSelectedRackId(rack.id);
-                    setSelectedNodeCode(node.id);
-                    setActivePanelType('node');
-                    setIsUnmappedDrawerOpen(false);
-                  }
-                }}
-                className={`relative flex w-full items-center gap-2 rounded bg-accent/70 light:bg-background border-l-3 ${LIFECYCLE_COLOR_BORDER[state]} hover:bg-cyan/10 px-2 py-1 text-left hover:border-cyan/40 cursor-pointer ${
-                  isSelected ? 'bg-cyan/20 light:bg-primary' : ''
-                }`}
-              >
-                {/* Health Dot */}
-                <span
-                  className={`h-1 w-1 shrink-0 rounded-full animate-pulse ${color}`}
-                />
-
-                {/* Node name */}
-                <span
-                  className={`font-mono grow truncate text-[9px] text-foreground/80 ${
-                    isSelected ? 'light:text-white font-bold' : ''
-                  }`}
-                >
-                  {node.displayName || node.nodeCode}
-                </span>
-
-                {/* Slot/Unit label */}
-                <span
-                  className={`font-mono text-[7.5px] text-muted-foreground/70 shrink-0 ${
-                    isSelected ? 'light:text-white' : ''
-                  }`}
-                >
-                  {node.positionCode || 'U--'}
-                </span>
-              </button>
-            );
-          })}
-
-          {/* Empty indicator */}
-          {nodes.length === 0 && (
-            <div className="text-center py-6 font-mono text-[9px] text-muted-foreground/30 light:text-muted-foreground/50">
-              NO ASSETS ASSIGNED
             </div>
-          )}
+            <div className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+              <span className="font-semibold text-entity-rack">
+                {nodes.length}
+              </span>
+              /{displayCapacity}U
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            {isInteractive && (
+              <RackCardActions
+                displayName={displayName}
+                isRotating={isRotating}
+                onQuickRotate={handleQuickRotate}
+                onEdit={() =>
+                  setCreateEditRackModal({
+                    isOpen: true,
+                    rackId: rack.rack_id,
+                  })
+                }
+                onRelocate={() =>
+                  setRelocateRackModalState({
+                    isOpen: true,
+                    rackId: rack.rack_id,
+                  })
+                }
+              />
+            )}
+          </div>
         </div>
+
+        {/* CAD U-slot Elevation Occupancy Bar */}
+        <div
+          className="h-1.5 w-full overflow-hidden rounded-sm border border-border bg-surface-2"
+          role="progressbar"
+          aria-valuenow={occupancyPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={`${displayName} U-slot occupancy`}
+        >
+          <div
+            className="h-full w-full origin-left bg-entity-rack transition-transform duration-200"
+            style={{
+              transform: `scaleX(${
+                (nodes.length > 0 ? Math.max(6, occupancyPercent) : 0) / 100
+              })`,
+            }}
+          />
+        </div>
+
+        <RackNodeList
+          nodes={nodes}
+          isLoading={isNodesLoading}
+          isInteractive={isInteractive}
+          isWalkwayEditMode={isWalkwayEditMode}
+          selectedAssetId={selectedAssetId}
+          selectedNodeCode={selectedNodeCode}
+          onSelectNode={(nodeId, isSelected) => {
+            if (isSelected) {
+              setSelectedAssetId(null);
+              setSelectedNodeCode(null);
+              setActivePanelType(null);
+            } else {
+              setSelectedRackId(rack.rack_id);
+              setSelectedAssetId(nodeId);
+              setSelectedNodeCode(nodeId);
+              setActivePanelType('node');
+            }
+          }}
+          onDragNodeStart={handleNodeDragStart}
+          onDragEnd={handleDragEnd}
+        />
       </div>
 
-      {/* Bottom specs */}
-      <div className="font-mono mt-3.5 border-t border-border/20 pt-2 flex items-center justify-between select-none">
-        <span className="flex items-center gap-1.5 text-[8.5px] text-muted-foreground/70 light:text-muted-foreground">
-          {rack.siteCode}·{rack.roomCode}
-        </span>
-        <span
-          className={`px-1.5 py-0.5 border rounded-[3px] text-[7.5px] font-bold ${
-            LIFECYCLE_COLOR[rack.lifecycleState]
-          }`}
-        >
-          {rack.lifecycleState}
+      <div className="flex items-center justify-between gap-2 border-t border-border pt-2 text-xs tabular-nums text-muted-foreground select-none">
+        <span className="truncate">{rack.location_label}</span>
+        <span className="shrink-0 rounded border border-border bg-surface-2 px-1.5 py-0.5 text-xs font-medium text-foreground">
+          {RACK_ROTATION_LABEL[rack.rotation]}
         </span>
       </div>
     </div>
   );
-
-  // #endregion - render section
 }

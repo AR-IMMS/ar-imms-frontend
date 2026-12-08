@@ -1,118 +1,204 @@
 'use client';
 
+import { useMemo } from 'react';
 import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
-import { ChevronDown, ChevronRight, MapPin } from 'lucide-react';
-import { SiteGroup } from './types';
+import { useRoomsQuery } from '@/hooks/asset/use-asset-topology-queries';
+import { ChevronDown, ChevronRight, MapPin, Pencil, Plus } from 'lucide-react';
+import type { Site } from '@/types/asset-topology';
+import type { AssetApiRack } from '@/types/assets';
 import { RoomItem } from './RoomItem';
 
 interface SiteItemProps {
-  site: SiteGroup;
+  site: Site;
   maxLevel: 'rack' | 'node';
-  siteKey: string;
-  siteOpen: boolean;
-  toggleSite: (siteKey: string) => void;
+  query: string;
+  racksByRoom: Map<string, AssetApiRack[]>;
   openNodes: Record<string, boolean>;
-  toggleRoom: (roomKey: string) => void;
-  toggleRack: (rackKey: string) => void;
+  onToggle: (_key: string, _currentlyOpen: boolean) => void;
+  enableTopologyActions: boolean;
 }
+
+const ACTION_BTN =
+  'inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:size-9';
 
 export function SiteItem({
   site,
   maxLevel,
-  siteKey,
-  siteOpen,
-  toggleSite,
+  query,
+  racksByRoom,
   openNodes,
-  toggleRoom,
-  toggleRack,
+  onToggle,
+  enableTopologyActions,
 }: SiteItemProps) {
-  const selectedSiteCode = useAssetStore((s) => s.selectedSiteCode);
-  const selectedRoomCode = useAssetStore((s) => s.selectedRoomCode);
+  const selectedSiteId = useAssetStore((s) => s.selectedSiteId);
+  const selectedRoomId = useAssetStore((s) => s.selectedRoomId);
   const selectedRackId = useAssetStore((s) => s.selectedRackId);
+  const selectedAssetId = useAssetStore((s) => s.selectedAssetId);
   const selectedNodeCode = useAssetStore((s) => s.selectedNodeCode);
 
-  const setSelectedSiteCode = useAssetStore((s) => s.setSelectedSiteCode);
-  const setSelectedRoomCode = useAssetStore((s) => s.setSelectedRoomCode);
-  const setSelectedRackId = useAssetStore((s) => s.setSelectedRackId);
-  const setSelectedNodeCode = useAssetStore((s) => s.setSelectedNodeCode);
+  const setSelectedSiteId = useAssetStore((s) => s.setSelectedSiteId);
+  const resetSelection = useAssetStore((s) => s.resetSelection);
   const setIsUnmappedDrawerOpen = useAssetStore(
     (s) => s.setIsUnmappedDrawerOpen
   );
-  const setActivePanelType = useAssetStore((s) => s.setActivePanelType);
+  const setSiteModalState = useAssetStore((s) => s.setSiteModalState);
+  const setRoomModalState = useAssetStore((s) => s.setRoomModalState);
+
+  const explicitOpen = openNodes[site.id];
+  const loadRooms =
+    explicitOpen === true ||
+    selectedSiteId === site.id ||
+    !!query ||
+    !!selectedRackId;
+
+  const roomsQuery = useRoomsQuery(site.id, undefined, loadRooms);
+  const rooms = useMemo(() => roomsQuery.data?.data ?? [], [roomsQuery.data]);
+
+  const siteMatches = !query || site.name.toLowerCase().includes(query);
+  const visibleRooms = useMemo(
+    () =>
+      rooms.filter((room) => {
+        if (siteMatches) return true;
+        if (room.name.toLowerCase().includes(query)) return true;
+        return (racksByRoom.get(room.id) ?? []).some((rack) =>
+          rack.name.toLowerCase().includes(query)
+        );
+      }),
+    [rooms, siteMatches, query, racksByRoom]
+  );
+
+  const containsSelectedRack =
+    !!selectedRackId &&
+    rooms.some((room) =>
+      (racksByRoom.get(room.id) ?? []).some(
+        (rack) => rack.id === selectedRackId
+      )
+    );
+  const siteOpen =
+    explicitOpen ??
+    (selectedSiteId === site.id ||
+      containsSelectedRack ||
+      (!!query && !siteMatches && visibleRooms.length > 0));
 
   const isActive =
-    selectedSiteCode === site.siteCode &&
-    !selectedRoomCode &&
+    selectedSiteId === site.id &&
+    !selectedRoomId &&
     !selectedRackId &&
+    !selectedAssetId &&
     !selectedNodeCode;
+
+  if (
+    query &&
+    !siteMatches &&
+    roomsQuery.isSuccess &&
+    visibleRooms.length === 0
+  ) {
+    return null;
+  }
 
   const handleSiteClick = () => {
     if (isActive) {
-      setSelectedSiteCode(null);
-      setSelectedRoomCode(null);
-      setSelectedRackId(null);
-      setSelectedNodeCode(null);
-      setActivePanelType(null);
+      resetSelection();
       return;
     }
-    setSelectedSiteCode(site.siteCode || '');
+    setSelectedSiteId(site.id);
     setIsUnmappedDrawerOpen(false);
+    if (!siteOpen) onToggle(site.id, siteOpen);
   };
 
   return (
     <div className="w-full">
-      {/* Site Header */}
-      <div className="flex items-center w-full min-w-0 group/site">
+      <div className="group/site flex w-full min-w-0 items-center gap-0.5">
         <button
-          onClick={() => toggleSite(siteKey)}
-          className="p-1 shrink-0 text-muted-foreground hover:text-cyan-ice"
+          type="button"
+          onClick={() => onToggle(site.id, siteOpen)}
+          aria-expanded={siteOpen}
+          aria-label={`${siteOpen ? 'Collapse' : 'Expand'} ${site.name}`}
+          className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {siteOpen ? (
-            <ChevronDown className="size-3" />
+            <ChevronDown className="size-3.5" aria-hidden="true" />
           ) : (
-            <ChevronRight className="size-3" />
+            <ChevronRight className="size-3.5" aria-hidden="true" />
           )}
         </button>
 
         <button
-          onClick={() => {
-            handleSiteClick();
-            if (!openNodes[siteKey]) toggleSite(siteKey);
-          }}
-          className={`flex-1 text-left px-2 py-1.5 rounded flex items-center gap-2 min-w-0 transition-colors ${
+          type="button"
+          onClick={handleSiteClick}
+          className={`flex min-h-8 flex-1 min-w-0 items-center gap-2 rounded-md border px-2 py-1.5 text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
             isActive
-              ? 'bg-cyan/10 text-cyan border border-cyan/30 font-semibold light:bg-primary/30 hover:light:bg-primary/40 shadow-[0_0_8px_rgba(0,209,255,0.15)]'
-              : 'text-foreground hover:bg-white/3 hover:light:bg-primary/15 border border-transparent'
+              ? 'border-primary/30 bg-primary/10 font-semibold text-foreground'
+              : 'border-transparent text-foreground hover:bg-surface-2'
           }`}
         >
-          <MapPin className="size-3.5 text-purple shrink-0" />
-          <span className="truncate flex-1 font-semibold">
-            {site.displayName}
-          </span>
+          <MapPin
+            className="size-3.5 shrink-0 text-entity-site"
+            aria-hidden="true"
+          />
+          <span className="flex-1 truncate font-medium">{site.name}</span>
         </button>
+
+        {enableTopologyActions && (
+          <div className="ml-0.5 flex shrink-0 items-center opacity-0 transition-opacity duration-150 group-hover/site:opacity-100 group-focus-within/site:opacity-100 [@media(hover:none)]:opacity-100">
+            <button
+              type="button"
+              onClick={() =>
+                setRoomModalState({
+                  isOpen: true,
+                  mode: 'create',
+                  siteId: site.id,
+                })
+              }
+              aria-label={`Add room to ${site.name}`}
+              title="Add room"
+              className={ACTION_BTN}
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setSiteModalState({
+                  isOpen: true,
+                  mode: 'edit',
+                  siteId: site.id,
+                })
+              }
+              aria-label={`Edit site ${site.name}`}
+              title="Edit site"
+              className={ACTION_BTN}
+            >
+              <Pencil className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Rooms List */}
       {siteOpen && (
-        <div className="ml-2 border-l border-border/40 pl-2 space-y-0.5 mt-0.5">
-          {Object.values(site.rooms).map((room) => {
-            const roomKey = `${siteKey}/${room.roomCode || 'unknown-room'}`;
-            const roomOpen = !!openNodes[roomKey];
-
-            return (
-              <RoomItem
-                key={room.roomCode}
-                room={room}
-                siteCode={site.siteCode}
-                maxLevel={maxLevel}
-                roomKey={roomKey}
-                roomOpen={roomOpen}
-                toggleRoom={toggleRoom}
-                openNodes={openNodes}
-                toggleRack={toggleRack}
-              />
-            );
-          })}
+        <div className="ml-3 mt-0.5 space-y-0.5 border-l border-border pl-2.5">
+          {roomsQuery.isLoading && (
+            <div className="h-7 rounded-md bg-surface-2 animate-pulse" />
+          )}
+          {roomsQuery.isSuccess && visibleRooms.length === 0 && (
+            <p className="px-2 py-1 text-xs text-muted-foreground">
+              No rooms yet
+            </p>
+          )}
+          {visibleRooms.map((room) => (
+            <RoomItem
+              key={room.id}
+              room={room}
+              siteId={site.id}
+              maxLevel={maxLevel}
+              racks={racksByRoom.get(room.id) ?? []}
+              query={query}
+              parentMatches={siteMatches}
+              openNodes={openNodes}
+              onToggle={onToggle}
+              enableTopologyActions={enableTopologyActions}
+            />
+          ))}
         </div>
       )}
     </div>

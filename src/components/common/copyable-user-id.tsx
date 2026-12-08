@@ -41,7 +41,8 @@ export default function CopyableUserId({
   return (
     <div className={cn('flex min-w-0 items-center gap-2', className)}>
       <span
-        className="min-w-0 max-w-30 truncate font-mono text-xs tabular-nums text-cyan-ice light:font-bold"
+        translate="no"
+        className="min-w-0 max-w-36 truncate font-mono text-xs tabular-nums text-muted-foreground"
         title={value}
       >
         {value}
@@ -49,14 +50,14 @@ export default function CopyableUserId({
       <button
         type="button"
         onClick={handleCopy}
-        className="inline-flex size-6 shrink-0 items-center justify-center rounded border border-border bg-surface-1 text-muted-foreground transition hover:border-cyan/30 hover:text-cyan-ice hover:light:text-primary hover:light:bg-primary/10"
+        className="inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-surface-1 text-muted-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`Copy ID ${value}`}
         title={copied ? 'Copied' : 'Copy ID'}
       >
         {copied ? (
-          <Check className="size-3.5" />
+          <Check className="size-3.5 text-neon-green" aria-hidden="true" />
         ) : (
-          <Copy className="size-3.5" />
+          <Copy className="size-3.5" aria-hidden="true" />
         )}
       </button>
     </div>

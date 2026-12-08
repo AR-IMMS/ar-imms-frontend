@@ -1,4 +1,9 @@
-import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  skipToken,
+  useInfiniteQuery,
+  useQuery,
+} from '@tanstack/react-query';
 import { assetService } from '@/services/asset/asset-service';
 import { queryKeys } from '@/lib/react-query/query-keys';
 import type {
@@ -18,9 +23,29 @@ export function useAssetListQuery(
 ) {
   return useQuery({
     queryKey: queryKeys.asset.assets.list(params),
-    queryFn: enabled ? () => assetService.listAssets(params) : skipToken,
+    queryFn: () => assetService.listAssets(params),
+    enabled,
     staleTime: DEFAULT_STALE_TIME,
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useInfiniteAssetListQuery(
+  params: Omit<AssetApiListParams, 'cursor'> = {},
+  enabled = true
+) {
+  return useInfiniteQuery({
+    queryKey: [...queryKeys.asset.assets.list(params), 'infinite'] as const,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      assetService.listAssets({
+        ...params,
+        ...(pageParam ? { cursor: pageParam } : {}),
+      }),
+    getNextPageParam: (lastPage) =>
+      lastPage.pagination.next_cursor ?? undefined,
+    enabled,
+    staleTime: DEFAULT_STALE_TIME,
   });
 }
 
@@ -29,10 +54,8 @@ export function useAssetQuery(assetId: string, enabled = true) {
 
   return useQuery({
     queryKey: queryKeys.asset.assets.detail(normalizedAssetId),
-    queryFn:
-      enabled && normalizedAssetId
-        ? () => assetService.getAsset(normalizedAssetId)
-        : skipToken,
+    queryFn: () => assetService.getAsset(normalizedAssetId),
+    enabled: Boolean(enabled && normalizedAssetId),
     staleTime: DEFAULT_STALE_TIME,
   });
 }
@@ -42,10 +65,8 @@ export function useAssetPlacementHistoryQuery(assetId: string, enabled = true) {
 
   return useQuery({
     queryKey: queryKeys.asset.assets.placementHistory(normalizedAssetId),
-    queryFn:
-      enabled && normalizedAssetId
-        ? () => assetService.getAssetPlacementHistory(normalizedAssetId)
-        : skipToken,
+    queryFn: () => assetService.getAssetPlacementHistory(normalizedAssetId),
+    enabled: Boolean(enabled && normalizedAssetId),
     staleTime: DEFAULT_STALE_TIME,
   });
 }
@@ -56,10 +77,10 @@ export function useNodeLifecycleOperationsQuery(
 ) {
   return useQuery({
     queryKey: queryKeys.asset.nodeLifecycleOperations(limit),
-    queryFn: enabled
-      ? () => assetService.listNodeLifecycleOperations(limit)
-      : skipToken,
+    queryFn: () => assetService.listNodeLifecycleOperations(limit),
+    enabled,
     staleTime: DEFAULT_STALE_TIME,
+    meta: { suppressErrorToast: true },
   });
 }
 
@@ -69,7 +90,8 @@ export function useRackListQuery(
 ) {
   return useQuery({
     queryKey: queryKeys.asset.racks.list(params),
-    queryFn: enabled ? () => assetService.listRacks(params) : skipToken,
+    queryFn: () => assetService.listRacks(params),
+    enabled,
     staleTime: DEFAULT_STALE_TIME,
     placeholderData: keepPreviousData,
   });
@@ -80,10 +102,8 @@ export function useRackQuery(rackId: string, enabled = true) {
 
   return useQuery({
     queryKey: queryKeys.asset.racks.detail(normalizedRackId),
-    queryFn:
-      enabled && normalizedRackId
-        ? () => assetService.getRack(normalizedRackId)
-        : skipToken,
+    queryFn: () => assetService.getRack(normalizedRackId),
+    enabled: Boolean(enabled && normalizedRackId),
     staleTime: DEFAULT_STALE_TIME,
   });
 }
@@ -93,10 +113,8 @@ export function useRackLocationHistoryQuery(rackId: string, enabled = true) {
 
   return useQuery({
     queryKey: queryKeys.asset.racks.locationHistory(normalizedRackId),
-    queryFn:
-      enabled && normalizedRackId
-        ? () => assetService.getRackLocationHistory(normalizedRackId)
-        : skipToken,
+    queryFn: () => assetService.getRackLocationHistory(normalizedRackId),
+    enabled: Boolean(enabled && normalizedRackId),
     staleTime: DEFAULT_STALE_TIME,
   });
 }
@@ -106,11 +124,34 @@ export function useQrResolutionQuery(value: string, enabled = true) {
 
   return useQuery({
     queryKey: queryKeys.asset.qrResolution(normalizedValue),
-    queryFn:
-      enabled && normalizedValue
-        ? () => assetService.resolveQr(normalizedValue)
-        : skipToken,
+    queryFn: () => assetService.resolveQr(normalizedValue),
+    enabled: Boolean(enabled && normalizedValue),
     staleTime: DEFAULT_STALE_TIME,
+    meta: { suppressErrorToast: true },
+  });
+}
+
+export function useAssetQrQuery(assetId: string, enabled = true) {
+  const normalizedAssetId = assetId.trim();
+
+  return useQuery({
+    queryKey: queryKeys.asset.assets.qr(normalizedAssetId),
+    queryFn: () => assetService.getAssetQr(normalizedAssetId),
+    enabled: Boolean(enabled && normalizedAssetId),
+    staleTime: DEFAULT_STALE_TIME,
+    meta: { suppressErrorToast: true },
+  });
+}
+
+export function useRackQrQuery(rackId: string, enabled = true) {
+  const normalizedRackId = rackId.trim();
+
+  return useQuery({
+    queryKey: queryKeys.asset.racks.qr(normalizedRackId),
+    queryFn: () => assetService.getRackQr(normalizedRackId),
+    enabled: Boolean(enabled && normalizedRackId),
+    staleTime: DEFAULT_STALE_TIME,
+    meta: { suppressErrorToast: true },
   });
 }
 

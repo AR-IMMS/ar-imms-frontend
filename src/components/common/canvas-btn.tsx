@@ -9,11 +9,13 @@ export function CanvasBtn({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       aria-label={label}
-      className="glass flex h-10 w-10 items-center justify-center rounded-xl text-cyan-ice hover:text-cyan border border-cyan/20 hover:border-cyan/50 shadow-[0_0_10px_rgba(0,209,255,0.05)] transition-all cursor-pointer bg-background/80 hover:bg-background"
+      title={label}
+      className="flex size-8 touch-manipulation items-center justify-center rounded-md border border-transparent bg-surface-1 text-foreground transition-colors hover:border-border hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
     >
-      <I className="h-4 w-4" />
+      <I className="size-4" aria-hidden="true" />
     </button>
   );
 }

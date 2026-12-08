@@ -28,7 +28,7 @@ const PRESENCE_PREFERENCE_OPTIONS = [
 const PRESENCE_STATUS_STYLES: Record<IamPresenceStatus, string> = {
   ONLINE: 'bg-neon-green',
   BUSY: 'bg-amber',
-  AWAY: 'bg-cyan-ice',
+  AWAY: 'bg-primary',
   OFFLINE: 'bg-muted-foreground',
 };
 
@@ -76,7 +76,7 @@ export function UserDropdown() {
   if (!mounted) {
     // Static loading placeholder that perfectly matches the trigger button structure to avoid layout shift
     return (
-      <div className="flex items-center gap-2 border-l border-cyan/15 pl-3 select-none opacity-50">
+      <div className="flex items-center gap-2 border-l border-border pl-3 select-none opacity-50">
         <Avatar
           avatarUrl={null}
           fullName={user?.display_name || user?.username || 'N/A'}
@@ -87,11 +87,14 @@ export function UserDropdown() {
           <div className="text-xs font-medium text-foreground">
             {user?.username || 'N/A'}
           </div>
-          <div className="label-mono text-[9px] text-muted-foreground">
+          <div className="text-xs text-muted-foreground">
             {getRoleName(user?.role) || 'N/A'}
           </div>
         </div>
-        <ChevronDown className="size-3.5 text-muted-foreground" />
+        <ChevronDown
+          className="size-3.5 text-muted-foreground"
+          aria-hidden="true"
+        />
       </div>
     );
   }
@@ -105,7 +108,7 @@ export function UserDropdown() {
         <button
           type="button"
           aria-label="Account menu"
-          className="flex items-center gap-2 border-l border-cyan/15 pl-3 select-none focus:outline-none group cursor-pointer text-left"
+          className="group flex cursor-pointer items-center gap-2 rounded-md border-l border-border pl-3 text-left select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Avatar
             avatarUrl={null}
@@ -114,14 +117,17 @@ export function UserDropdown() {
             variant="square"
           />
           <div className="hidden md:block leading-tight">
-            <div className="text-xs font-medium text-foreground group-hover:text-cyan group-hover:text-glow-cyan transition-colors">
+            <div className="text-xs font-medium text-foreground transition-colors group-hover:text-primary">
               {user?.username || 'N/A'}
             </div>
-            <div className="label-mono text-[9px] text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               {getRoleName(user?.role) || 'N/A'}
             </div>
           </div>
-          <ChevronDown className="size-3.5 text-muted-foreground group-hover:text-cyan transition-colors" />
+          <ChevronDown
+            className="size-3.5 text-muted-foreground transition-colors group-hover:text-primary"
+            aria-hidden="true"
+          />
         </button>
       </DropdownMenu.Trigger>
 
@@ -129,15 +135,15 @@ export function UserDropdown() {
         <DropdownMenu.Content
           align="end"
           sideOffset={8}
-          className="z-50 min-w-56 overflow-hidden rounded-xl bg-accent border border-cyan/20 light:border-primary backdrop-blur-md p-1 shadow-lg transition duration-200 outline-none select-none font-mono"
+          className="z-50 min-w-56 overflow-hidden rounded-lg border border-border bg-surface-1 p-1 shadow-lg outline-none select-none"
         >
           {/* User Info Header (Static, non-clickable) */}
-          <div className="flex items-center gap-2.5 px-3 py-2.5 border-b border-foreground/15">
-            <div className="leading-tight min-w-0">
-              <div className="text-sm font-semibold text-foreground truncate">
+          <div className="flex items-center gap-2.5 border-b border-border px-3 py-2.5">
+            <div className="min-w-0 leading-tight">
+              <div className="truncate text-sm font-semibold text-foreground">
                 {user?.display_name || user?.username || 'N/A'}
               </div>
-              <div className="text-[11px] text-muted-foreground font-semibold truncate">
+              <div className="truncate text-xs text-muted-foreground">
                 {user?.email || 'N/A'}
               </div>
             </div>
@@ -146,10 +152,10 @@ export function UserDropdown() {
           {user ? (
             <>
               <div className="px-3 py-2">
-                <div className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest label-mono">
-                  Presence Status
+                <div className="text-xs font-medium text-muted-foreground">
+                  Presence status
                 </div>
-                <div className="mt-3 flex items-center gap-2 text-xs text-foreground">
+                <div className="mt-2 flex items-center gap-2 text-xs text-foreground">
                   <span
                     className={`size-2 rounded-full ${PRESENCE_STATUS_STYLES[user.presence_status]}`}
                   />
@@ -159,8 +165,8 @@ export function UserDropdown() {
                 </div>
               </div>
 
-              <div className="px-3 pt-1 pb-1 text-[9px] font-bold text-muted-foreground uppercase tracking-widest label-mono">
-                Presence Preference
+              <div className="px-3 pt-1 pb-1 text-xs font-medium text-muted-foreground">
+                Presence preference
               </div>
               <DropdownMenu.RadioGroup
                 value={user.presence_preference}
@@ -172,23 +178,23 @@ export function UserDropdown() {
                     key={option.value}
                     value={option.value}
                     disabled={presencePreferenceMutation.isPending}
-                    className="flex items-center justify-between px-6 py-2 text-xs rounded-md cursor-pointer outline-none transition text-foreground/75 data-[highlighted]:bg-cyan/10 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+                    className="flex cursor-pointer items-center justify-between rounded-md px-5 py-1.5 text-xs text-foreground/85 outline-none transition-colors data-[highlighted]:bg-surface-2 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
                   >
                     <span>{option.label}</span>
                     <DropdownMenu.ItemIndicator>
-                      <Check className="size-3.5 text-cyan" />
+                      <Check className="size-3.5 text-primary" />
                     </DropdownMenu.ItemIndicator>
                   </DropdownMenu.RadioItem>
                 ))}
               </DropdownMenu.RadioGroup>
 
-              <DropdownMenu.Separator className="h-px bg-foreground/10 my-1" />
+              <DropdownMenu.Separator className="my-1 h-px bg-border" />
             </>
           ) : null}
 
           {/* Theme Title */}
-          <div className="px-3 pt-2 pb-1 text-[9px] font-bold text-muted-foreground uppercase tracking-widest label-mono">
-            System Appearance
+          <div className="px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground">
+            Appearance
           </div>
 
           {/* Theme Toggle Item with Switch */}
@@ -197,15 +203,15 @@ export function UserDropdown() {
               e.preventDefault();
               handleThemeToggle(!isDark);
             }}
-            className="flex items-center justify-between px-3 py-2 text-sm rounded-md cursor-pointer outline-none transition text-foreground/75 light:hover:bg-slate-50 hover:bg-cyan/10"
+            className="flex cursor-pointer items-center justify-between rounded-md px-3 py-2 text-xs text-foreground outline-none transition-colors hover:bg-surface-2 data-[highlighted]:bg-surface-2"
           >
             <div className="flex items-center gap-2">
               {isDark ? (
-                <Moon className="size-3.5 text-cyan dark:text-glow-cyan" />
+                <Moon className="size-3.5 text-primary" aria-hidden="true" />
               ) : (
-                <Sun className="size-3.5 text-amber-500" />
+                <Sun className="size-3.5 text-amber" aria-hidden="true" />
               )}
-              <span>Theme Mode</span>
+              <span>Dark mode</span>
             </div>
             <Switch
               checked={isDark}
@@ -219,18 +225,18 @@ export function UserDropdown() {
           </DropdownMenu.Item>
 
           {/* Separator */}
-          <DropdownMenu.Separator className="h-px bg-foreground/10 my-1" />
+          <DropdownMenu.Separator className="my-1 h-px bg-border" />
 
           {/* Logout sequence */}
           <DropdownMenu.Item
             onSelect={handleLogout}
             disabled={logoutMutation.isPending}
-            className="flex items-center gap-2 px-3 py-2 text-sm text-red-500 hover:text-red-400 light:hover:bg-red-50 hover:bg-red-700/25 rounded-md cursor-pointer transition outline-none border border-transparent"
+            className="flex cursor-pointer items-center gap-2 rounded-md border border-transparent px-3 py-2 text-xs font-medium text-critical outline-none transition-colors hover:bg-critical/10 data-[highlighted]:bg-critical/10"
           >
-            <LogOut className="size-3.5" />
-            <span>Logout</span>
+            <LogOut className="size-3.5" aria-hidden="true" />
+            <span>Log out</span>
             {logoutMutation.isPending && (
-              <span className="ml-auto text-xs opacity-70">...logging out</span>
+              <span className="ml-auto text-xs opacity-70">Logging out…</span>
             )}
           </DropdownMenu.Item>
         </DropdownMenu.Content>
