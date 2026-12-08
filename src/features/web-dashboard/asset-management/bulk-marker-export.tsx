@@ -73,8 +73,10 @@ export default function BulkMarkerExport({ onClose }: { onClose: () => void }) {
   );
 
   const retiredCount = useMemo(
-    () => allNodes.filter((n) => n.lifecycle_state === 'RETIRED').length,
-    [allNodes]
+    () =>
+      allNodes.filter((n) => n.lifecycle_state === 'RETIRED').length +
+      allRacks.filter((r) => r.status === 'RETIRED').length,
+    [allNodes, allRacks]
   );
 
   const query = searchQuery.trim().toLowerCase();
@@ -83,11 +85,12 @@ export default function BulkMarkerExport({ onClose }: { onClose: () => void }) {
     () =>
       allRacks.filter(
         (r) =>
-          !query ||
-          r.name.toLowerCase().includes(query) ||
-          (r.location_label ?? '').toLowerCase().includes(query)
+          (showRetired || r.status !== 'RETIRED') &&
+          (!query ||
+            r.name.toLowerCase().includes(query) ||
+            (r.location_label ?? '').toLowerCase().includes(query))
       ),
-    [allRacks, query]
+    [allRacks, showRetired, query]
   );
 
   const visibleNodes = useMemo(
@@ -112,6 +115,7 @@ export default function BulkMarkerExport({ onClose }: { onClose: () => void }) {
         hasSessionQr: Boolean(
           qrMappings[buildQrTargetKey('rack', r.id)]?.active
         ),
+        isRetired: r.status === 'RETIRED',
       }));
 
     const nodeItems: SelectedExportItem[] = allNodes

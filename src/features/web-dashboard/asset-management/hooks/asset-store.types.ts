@@ -50,16 +50,28 @@ export type AssignNodeModalState = {
   nodeId: string;
   rackId: string;
   isMove?: boolean;
+  isRetired?: boolean;
   currentPlacement?: { rackId: string; uPosition: number } | null;
 } | null;
 
 export type LifecycleModalState = {
-  entityType: 'rack' | 'node';
+  entityType: 'room' | 'rack' | 'node';
   entityId: string;
-  action: 'activate' | 'retire' | 'unplace-rack' | 'unmap-node' | 'retire-node';
+  action:
+    | 'activate'
+    | 'retire'
+    | 'unplace-rack'
+    | 'retire-rack'
+    | 'unretire-rack'
+    | 'unmap-node'
+    | 'retire-node'
+    | 'unretire-node'
+    | 'unretire-room';
   displayName: string;
   isPlaced?: boolean;
+  placedNodeCount?: number;
   roomId?: string | null;
+  siteId?: string | null;
 } | null;
 
 export interface ConfirmMoveTargetCoords {
@@ -89,11 +101,14 @@ export type ConfirmMoveModalState = {
 } | null;
 
 export type DraggedAssetState = {
-  type: 'rack' | 'node';
+  type: 'room' | 'rack' | 'node';
   id: string;
   origin: 'drawer' | 'canvas';
+  isRetired?: boolean;
+  sourceSiteId?: string | null;
   sourceRoomId?: string | null;
   sourceRackId?: string | null;
+  roomName?: string | null;
   currentRotation?: RackRotation;
   currentUPosition?: number | null;
 } | null;

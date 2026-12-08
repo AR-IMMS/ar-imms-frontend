@@ -1,6 +1,14 @@
 'use client';
 
-import { X, Pencil, Archive, Server, Grid3x3, Route } from 'lucide-react';
+import {
+  Archive,
+  Grid3x3,
+  Pencil,
+  RotateCcw,
+  Route,
+  Server,
+  X,
+} from 'lucide-react';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { useAssetPermissions } from '../../hooks/useAssetPermissions';
 import { useRoomMapWithEtag } from '../../hooks/useRoomMapWithEtag';
@@ -29,6 +37,7 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
   const setRetireRoomModalState = useAssetStore(
     (s) => s.setRetireRoomModalState
   );
+  const setLifecycleModalState = useAssetStore((s) => s.setLifecycleModalState);
   const { canManageAssets } = useAssetPermissions();
 
   const roomId = selectedRoomId ?? '';
@@ -135,22 +144,46 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
               <Route className="size-3.5" aria-hidden="true" />
               <span>{isWalkwayEditMode ? 'Stop editing' : 'Walkways'}</span>
             </button>
-            <button
-              type="button"
-              onClick={() =>
-                room &&
-                setRetireRoomModalState({
-                  roomId: room.id,
-                  roomName: room.name,
-                  activeRackCount: capacity?.active_rack_count ?? 0,
-                })
-              }
-              disabled={!room || !roomMap || isRetired}
-              className="ml-auto inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-critical/35 bg-critical/10 px-2.5 text-xs font-medium text-critical transition-colors hover:bg-critical/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-            >
-              <Archive className="size-3.5" aria-hidden="true" />
-              <span>Retire</span>
-            </button>
+            {isRetired ? (
+              <button
+                type="button"
+                aria-label="Restore room"
+                title="Restore room"
+                disabled={!room}
+                onClick={() =>
+                  room &&
+                  setLifecycleModalState({
+                    entityType: 'room',
+                    entityId: room.id,
+                    action: 'unretire-room',
+                    displayName: room.name,
+                    siteId: room.site_id,
+                  })
+                }
+                className="ml-auto inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-neon-green/35 bg-neon-green/10 px-2.5 text-xs font-medium text-neon-green transition-colors hover:bg-neon-green/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+              >
+                <RotateCcw className="size-3.5" aria-hidden="true" />
+                <span>Restore</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                aria-label="Retire room"
+                onClick={() =>
+                  room &&
+                  setRetireRoomModalState({
+                    roomId: room.id,
+                    roomName: room.name,
+                    activeRackCount: capacity?.active_rack_count ?? 0,
+                  })
+                }
+                disabled={!room || !roomMap}
+                className="ml-auto inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-critical/35 bg-critical/10 px-2.5 text-xs font-medium text-critical transition-colors hover:bg-critical/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+              >
+                <Archive className="size-3.5" aria-hidden="true" />
+                <span>Retire</span>
+              </button>
+            )}
           </div>
         )}
       </div>

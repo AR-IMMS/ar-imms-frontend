@@ -80,6 +80,48 @@ export function useUpdateRackApiMutation() {
   });
 }
 
+export function useRetireRackApiMutation() {
+  return useMutation({
+    mutationFn: (rackId: string) => assetService.retireRack(rackId),
+    onSuccess: (_, rackId) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.racks.detail(rackId),
+      });
+      queryClient.invalidateQueries({ queryKey: queryKeys.assetTopology.all });
+    },
+    onError: (error) => {
+      if (isConflictError(error)) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.assetTopology.all,
+        });
+      }
+    },
+  });
+}
+
+export function useUnretireRackApiMutation() {
+  return useMutation({
+    mutationFn: (rackId: string) => assetService.unretireRack(rackId),
+    onSuccess: (_, rackId) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.racks.detail(rackId),
+      });
+      queryClient.invalidateQueries({ queryKey: queryKeys.assetTopology.all });
+    },
+    onError: (error) => {
+      if (isConflictError(error)) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.assetTopology.all,
+        });
+      }
+    },
+  });
+}
+
 export function useMoveRackMutation() {
   return useMutation({
     mutationFn: ({

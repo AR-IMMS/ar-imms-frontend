@@ -1,5 +1,6 @@
 import {
   AssetApiLifecycleState,
+  AssetApiRackStatus,
   AssetApiType,
   LabelFormat,
   NodeAssignmentState,
@@ -109,6 +110,11 @@ export const ROOM_STATUS_COLOR: Record<RoomStatus, string> = {
   RETIRED: 'text-critical border-critical/30 bg-critical/10',
 };
 
+export const RACK_STATUS_COLOR: Record<AssetApiRackStatus, string> = {
+  ACTIVE: 'text-neon-green border-neon-green/30 bg-neon-green/10',
+  RETIRED: 'text-critical border-critical/30 bg-critical/10',
+};
+
 export const RACK_ROTATIONS: readonly RackRotation[] = [0, 90, 180, 270];
 
 export const RACK_ROTATION_LABEL: Record<RackRotation, string> = {
@@ -147,13 +153,19 @@ export type DrawerFilterTab = (typeof DRAWER_FILTER_TABS)[number];
 export const DRAWER_SECTION_TABS = ['unmapped', 'retired'] as const;
 export type DrawerSectionTab = (typeof DRAWER_SECTION_TABS)[number];
 
-export const RETIRED_DRAWER_FILTER_TABS = ['all', 'rooms', 'nodes'] as const;
+export const RETIRED_DRAWER_FILTER_TABS = [
+  'all',
+  'rooms',
+  'racks',
+  'nodes',
+] as const;
 export type RetiredDrawerFilterTab =
   (typeof RETIRED_DRAWER_FILTER_TABS)[number];
 
 export const NODE_OPERATION_ACTION_LABEL: Record<NodeLifecycleAction, string> =
   {
     RETIRE: 'Retire Node',
+    UNRETIRE: 'Restore Node',
     UNMAP: 'Unmap Node',
     ENTER_MAINTENANCE: 'Enter Maintenance',
     EXIT_MAINTENANCE: 'Exit Maintenance',

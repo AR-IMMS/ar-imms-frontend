@@ -1,9 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Server } from 'lucide-react';
-import { toast } from 'sonner';
-import { useMoveRackMutation } from '@/hooks/asset/use-asset-mutations';
 import {
   useAssetListQuery,
   useRackListQuery,
@@ -11,10 +9,8 @@ import {
 import type { RoomMapRack } from '@/types/asset-topology';
 import type { AssetApiAsset, AssetApiRack } from '@/types/assets';
 import { useAssetStore } from '../hooks/useAssetStore';
-import { resolveRoomEtag } from '../hooks/useRoomMapWithEtag';
+import { useRackCardDrag } from '../hooks/useRackCardDrag';
 import { ASSET_PAGE_SIZE_MAX, RACK_ROTATION_LABEL } from '../lib/constant';
-import { handleRoomLayoutConflict } from '../lib/utils/etag';
-import { getNextRackRotation } from '../lib/utils/room-grid';
 import { RackNodeList } from './canvas/rack-node-list';
 import { RackCardActions } from './rack-card-actions';
 
@@ -51,12 +47,7 @@ export function RackCard({
   const setSelectedAssetId = useAssetStore((s) => s.setSelectedAssetId);
   const setSelectedNodeCode = useAssetStore((s) => s.setSelectedNodeCode);
   const setActivePanelType = useAssetStore((s) => s.setActivePanelType);
-  const setDraggedAsset = useAssetStore((s) => s.setDraggedAsset);
-  const setDragOverGridCell = useAssetStore((s) => s.setDragOverGridCell);
   const setDragOverRackId = useAssetStore((s) => s.setDragOverRackId);
-  const setAssignNodeModalState = useAssetStore(
-    (s) => s.setAssignNodeModalState
-  );
   const setCreateEditRackModal = useAssetStore((s) => s.setCreateEditRackModal);
   const setRelocateRackModalState = useAssetStore(
     (s) => s.setRelocateRackModalState
@@ -64,10 +55,7 @@ export function RackCard({
 
   const shouldFetchPerRackNodes = prefetchedNodes === undefined;
   const assetsQuery = useAssetListQuery(
-    {
-      rack_id: rack.rack_id,
-      page_size: ASSET_PAGE_SIZE_MAX,
-    },
+    { rack_id: rack.rack_id, page_size: ASSET_PAGE_SIZE_MAX },
     shouldFetchPerRackNodes
   );
   const racksQuery = useRackListQuery({}, prefetchedRackDetail === undefined);
@@ -81,16 +69,13 @@ export function RackCard({
   const displayName = rackDetail?.name ?? rack.name;
   const displayCapacity = rackDetail?.u_capacity ?? rack.u_capacity;
 
-  const moveRackMutation = useMoveRackMutation();
-  const [isResolvingRotate, setIsResolvingRotate] = useState(false);
-
   const nodes = useMemo(() => {
     const items = prefetchedNodes ?? assetsQuery.data?.data ?? [];
-    return [...items].sort((a, b) => {
-      const posA = a.current_placement?.u_position ?? 0;
-      const posB = b.current_placement?.u_position ?? 0;
-      return posB - posA;
-    });
+    return [...items].sort(
+      (a, b) =>
+        (b.current_placement?.u_position ?? 0) -
+        (a.current_placement?.u_position ?? 0)
+    );
   }, [prefetchedNodes, assetsQuery.data]);
   const isNodesLoading = shouldFetchPerRackNodes
     ? assetsQuery.isLoading
@@ -98,121 +83,20 @@ export function RackCard({
 
   const isSelectedRack = selectedRackId === rack.rack_id;
   const isDragOver = dragOverRackId === rack.rack_id;
-  const isRotating = moveRackMutation.isPending || isResolvingRotate;
   const isInteractive = !isRoomRetired && !isWalkwayEditMode && canManageAssets;
   const occupancyPercent =
     displayCapacity > 0
       ? Math.min(100, Math.round((nodes.length / displayCapacity) * 100))
       : 0;
 
-  const handleQuickRotate = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!isInteractive || isRotating) return;
-
-    const nextRotation = getNextRackRotation(rack.rotation);
-    setIsResolvingRotate(true);
-    let etag: string;
-    try {
-      etag = await resolveRoomEtag(roomId);
-    } catch {
-      toast.error('Could not resolve room layout ETag.');
-      setIsResolvingRotate(false);
-      return;
-    }
-    setIsResolvingRotate(false);
-
-    moveRackMutation.mutate(
-      {
-        rackId: rack.rack_id,
-        etag,
-        payload: {
-          room_id: roomId,
-          column: rack.column,
-          row: rack.row,
-          rotation: nextRotation,
-        },
-      },
-      {
-        onSuccess: () => {
-          toast.success(`Rotated ${displayName} to ${nextRotation}°.`);
-        },
-        onError: (error) => {
-          handleRoomLayoutConflict(error, [roomId]);
-        },
-      }
-    );
-  };
-
-  const handleRackDragStart = (e: React.DragEvent) => {
-    if (!isInteractive) {
-      e.preventDefault();
-      return;
-    }
-    setDraggedAsset({
-      type: 'rack',
-      id: rack.rack_id,
-      origin: 'canvas',
-      sourceRoomId: roomId,
-      currentRotation: rack.rotation,
-    });
-    e.dataTransfer.setData(
-      'application/react-dnd',
-      JSON.stringify({ type: 'rack', id: rack.rack_id })
-    );
-    e.dataTransfer.effectAllowed = 'move';
-  };
-
-  const handleNodeDragStart = (
-    e: React.DragEvent,
-    assetId: string,
-    uPosition: number | null
-  ) => {
-    if (!isInteractive) {
-      e.preventDefault();
-      return;
-    }
-    e.stopPropagation();
-    setDraggedAsset({
-      type: 'node',
-      id: assetId,
-      origin: 'canvas',
-      sourceRoomId: roomId,
-      sourceRackId: rack.rack_id,
-      currentUPosition: uPosition,
-    });
-    e.dataTransfer.setData(
-      'application/react-dnd',
-      JSON.stringify({ type: 'node', id: assetId })
-    );
-    e.dataTransfer.effectAllowed = 'move';
-  };
-
-  const handleDragEnd = () => {
-    setDraggedAsset(null);
-    setDragOverGridCell(null);
-    setDragOverRackId(null);
-  };
-
-  const handleNodeDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    if (!isInteractive || !draggedAsset || draggedAsset.type !== 'node') return;
-
-    setAssignNodeModalState({
-      nodeId: draggedAsset.id,
-      rackId: rack.rack_id,
-      isMove: draggedAsset.origin === 'canvas',
-      currentPlacement:
-        draggedAsset.sourceRackId && draggedAsset.currentUPosition
-          ? {
-              rackId: draggedAsset.sourceRackId,
-              uPosition: draggedAsset.currentUPosition,
-            }
-          : null,
-    });
-
-    setDraggedAsset(null);
-    setDragOverRackId(null);
-  };
+  const {
+    isRotating,
+    handleQuickRotate,
+    handleRackDragStart,
+    handleNodeDragStart,
+    handleDragEnd,
+    handleNodeDrop,
+  } = useRackCardDrag({ rack, roomId, displayName, isInteractive });
 
   const handleToggleRackSelection = () => {
     if (isWalkwayEditMode) return;

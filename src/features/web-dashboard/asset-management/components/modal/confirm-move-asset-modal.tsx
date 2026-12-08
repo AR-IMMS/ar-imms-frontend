@@ -72,6 +72,9 @@ export default function ConfirmMoveAsset() {
     }
   };
 
+  const isRestoreAndPlace =
+    rack?.status === 'RETIRED' || asset?.lifecycle_state === 'RETIRED';
+
   const currentRows =
     assetType === 'rack'
       ? [
@@ -80,7 +83,9 @@ export default function ConfirmMoveAsset() {
             value: rack?.current_location
               ? (currentRoomQuery.data?.data.name ??
                 rack.current_location.room_id)
-              : 'UNPLACED',
+              : rack?.status === 'RETIRED'
+                ? 'RETIRED (Drawer)'
+                : 'UNPLACED',
           },
           {
             label: 'CELL',
@@ -104,7 +109,9 @@ export default function ConfirmMoveAsset() {
             value: asset?.current_placement
               ? (currentNodeRackQuery.data?.data.name ??
                 asset.current_placement.rack_id)
-              : 'UNMAPPED',
+              : asset?.lifecycle_state === 'RETIRED'
+                ? 'RETIRED (Drawer)'
+                : 'UNMAPPED',
           },
           {
             label: 'U-SLOT',
@@ -176,7 +183,13 @@ export default function ConfirmMoveAsset() {
       title={`Confirm Movement for ${assetType === 'rack' ? 'RACK' : 'NODE'} ${assetName}`}
       maxWidth="max-w-xl"
     >
-      <div className="p-6">
+      <div className="space-y-4 p-6">
+        {isRestoreAndPlace && !isLoading && (
+          <div className="rounded-lg border border-neon-green/35 bg-neon-green/10 px-3.5 py-2.5 text-xs text-neon-green">
+            Confirming will restore this retired {assetType} to ACTIVE and place
+            it at the target location.
+          </div>
+        )}
         {isLoading ? (
           <div className="grid grid-cols-7 items-center gap-2" aria-busy="true">
             <div className="col-span-3 h-28 animate-pulse rounded-lg bg-surface-2" />

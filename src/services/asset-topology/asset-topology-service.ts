@@ -1,6 +1,7 @@
 import {
   httpDeleteNoContent,
   httpGetList,
+  httpPostNoContent,
   httpRequestSingle,
   httpRequestSingleWithHeaders,
 } from '@/lib/http/http-methods';
@@ -16,6 +17,7 @@ import type {
   RoomListResponse,
   RoomMap,
   RoomResponse,
+  RoomStatus,
   Site,
   SiteListResponse,
   SiteResponse,
@@ -23,7 +25,10 @@ import type {
   UpdateSiteRequest,
 } from '@/types/asset-topology';
 
-const ASSET_TOPOLOGY_REQUEST_OPTIONS = { service: 'asset' } as const;
+const ASSET_TOPOLOGY_REQUEST_OPTIONS = {
+  service: 'asset',
+  cache: 'no-store',
+} as const;
 
 export const assetTopologyService = {
   getDefaultDataCenter: (): Promise<DataCenterResponse> =>
@@ -70,9 +75,13 @@ export const assetTopologyService = {
       json: payload,
     }),
 
-  listRooms: (siteId: string, search?: string): Promise<RoomListResponse> =>
+  listRooms: (
+    siteId: string,
+    search?: string,
+    status?: RoomStatus
+  ): Promise<RoomListResponse> =>
     httpGetList<Room>(
-      `${ASSET_TOPOLOGY_ENDPOINTS.ROOMS_BY_SITE(siteId)}${buildQueryString({ search })}`,
+      `${ASSET_TOPOLOGY_ENDPOINTS.ROOMS_BY_SITE(siteId)}${buildQueryString({ search, status })}`,
       ASSET_TOPOLOGY_REQUEST_OPTIONS
     ),
 
@@ -116,6 +125,12 @@ export const assetTopologyService = {
     httpDeleteNoContent(ASSET_TOPOLOGY_ENDPOINTS.ROOM_BY_ID(roomId), {
       ...ASSET_TOPOLOGY_REQUEST_OPTIONS,
     }),
+
+  unretireRoom: (roomId: string): Promise<void> =>
+    httpPostNoContent(
+      ASSET_TOPOLOGY_ENDPOINTS.UNRETIRE_ROOM(roomId),
+      ASSET_TOPOLOGY_REQUEST_OPTIONS
+    ),
 
   getRoomMap: (
     roomId: string

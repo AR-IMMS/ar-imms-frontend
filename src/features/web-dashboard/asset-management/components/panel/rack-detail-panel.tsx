@@ -1,17 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import {
-  ArrowLeftRight,
-  Cpu,
-  CpuIcon,
-  Pencil,
-  QrCode,
-  Server,
-  StoreIcon,
-  Unlink,
-  X,
-} from 'lucide-react';
+import { Cpu, CpuIcon, Server, StoreIcon, X } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import Stat from '@/components/common/stat';
 import {
@@ -22,10 +12,15 @@ import {
 import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { useAssetPermissions } from '../../hooks/useAssetPermissions';
-import { ASSET_PAGE_SIZE_MAX, RACK_ROTATION_LABEL } from '../../lib/constant';
+import {
+  ASSET_PAGE_SIZE_MAX,
+  RACK_ROTATION_LABEL,
+  RACK_STATUS_COLOR,
+} from '../../lib/constant';
 import { formatCellLabel } from '../../lib/utils/room-grid';
 import AssetQrModal from '../modal/asset-qr-modal';
 import { DetailSection } from './detail-section';
+import { RackDetailActions } from './rack-detail-actions';
 import { RackHistoryList } from './rack-history-list';
 import { RackPlacedNodes } from './rack-placed-nodes';
 
@@ -70,6 +65,7 @@ export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
 
   if (!selectedRackId) return null;
 
+  const isRetired = rack?.status === 'RETIRED';
   const activeCount = sortedNodes.filter(
     (n) => n.lifecycle_state === 'ACTIVE'
   ).length;
@@ -99,9 +95,16 @@ export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
               </span>
               {rack ? (
                 <>
-                  <h2 className="mt-1.5 truncate text-base font-semibold text-foreground text-balance">
-                    {rack.name}
-                  </h2>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <h2 className="truncate text-base font-semibold text-foreground text-balance">
+                      {rack.name}
+                    </h2>
+                    <span
+                      className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-medium ${RACK_STATUS_COLOR[rack.status]}`}
+                    >
+                      {rack.status}
+                    </span>
+                  </div>
                   <div className="mt-1 flex items-center gap-1.5">
                     <span className="text-xs text-muted-foreground">ID</span>
                     <CopyableUserId value={rack.id} />
@@ -127,65 +130,51 @@ export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
 
           {/* Action Strip */}
           {canManageAssets && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                disabled={!rack}
-                onClick={() => setIsQrOpen(true)}
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-              >
-                <QrCode className="size-3.5" aria-hidden="true" />
-                {/* <span>QR</span> */}
-              </button>
-              <button
-                type="button"
-                disabled={!rack}
-                onClick={() =>
-                  rack &&
-                  setCreateEditRackModal({
-                    isOpen: true,
-                    rackId: rack.id,
-                  })
-                }
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-              >
-                <Pencil className="size-3.5" aria-hidden="true" />
-                {/* <span>Edit</span> */}
-              </button>
-              <button
-                type="button"
-                disabled={!rack}
-                onClick={() =>
-                  rack &&
-                  setRelocateRackModalState({
-                    isOpen: true,
-                    rackId: rack.id,
-                  })
-                }
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-              >
-                <ArrowLeftRight className="size-3.5" aria-hidden="true" />
-                {/* <span>Relocate</span> */}
-              </button>
-              <button
-                type="button"
-                disabled={!rack || !rack.current_location}
-                onClick={() =>
-                  rack?.current_location &&
-                  setLifecycleModalState({
-                    entityType: 'rack',
-                    entityId: rack.id,
-                    action: 'unplace-rack',
-                    displayName: rack.name,
-                    roomId: rack.current_location.room_id,
-                  })
-                }
-                className="ml-auto inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-amber/35 bg-amber/10 px-2.5 text-xs font-medium text-amber transition-colors hover:bg-amber/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-              >
-                <Unlink className="size-3.5" aria-hidden="true" />
-                <span>Unplace</span>
-              </button>
-            </div>
+            <RackDetailActions
+              rack={rack}
+              isRetired={isRetired}
+              placedNodeCount={sortedNodes.length}
+              onOpenQr={() => setIsQrOpen(true)}
+              onEdit={() =>
+                rack &&
+                setCreateEditRackModal({ isOpen: true, rackId: rack.id })
+              }
+              onRelocate={() =>
+                rack &&
+                setRelocateRackModalState({ isOpen: true, rackId: rack.id })
+              }
+              onUnplace={() =>
+                rack?.current_location &&
+                setLifecycleModalState({
+                  entityType: 'rack',
+                  entityId: rack.id,
+                  action: 'unplace-rack',
+                  displayName: rack.name,
+                  roomId: rack.current_location.room_id,
+                })
+              }
+              onRetire={() =>
+                rack &&
+                setLifecycleModalState({
+                  entityType: 'rack',
+                  entityId: rack.id,
+                  action: 'retire-rack',
+                  displayName: rack.name,
+                  isPlaced: Boolean(rack.current_location),
+                  placedNodeCount: sortedNodes.length,
+                  roomId: rack.current_location?.room_id,
+                })
+              }
+              onRestore={() =>
+                rack &&
+                setLifecycleModalState({
+                  entityType: 'rack',
+                  entityId: rack.id,
+                  action: 'unretire-rack',
+                  displayName: rack.name,
+                })
+              }
+            />
           )}
         </div>
 
@@ -268,6 +257,7 @@ export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
             type: 'rack',
             code: rack.id,
             name: rack.name,
+            isRetired,
           }}
           onClose={() => setIsQrOpen(false)}
         />

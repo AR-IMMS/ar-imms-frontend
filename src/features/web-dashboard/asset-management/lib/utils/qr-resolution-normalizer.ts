@@ -60,6 +60,7 @@ function normalizeRackTarget(raw: JsonRecord): AssetApiRack {
     id: readString(raw.id) ?? '',
     name: readString(raw.name) ?? '',
     u_capacity: readNumber(raw.u_capacity ?? raw.uCapacity) ?? 0,
+    status: raw.status === 'RETIRED' ? 'RETIRED' : 'ACTIVE',
     location_label: readString(raw.location_label ?? raw.locationLabel) ?? null,
     current_location: normalizeRackLocation(
       raw.current_location ?? raw.currentLocation

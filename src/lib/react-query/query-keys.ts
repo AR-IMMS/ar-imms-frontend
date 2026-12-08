@@ -1,3 +1,4 @@
+import type { RoomStatus } from '@/types/asset-topology';
 import type { IamListUsersParams } from '@/types/iam';
 import type { ListTicketsParams } from '@/types/ticket';
 import type {
@@ -31,6 +32,7 @@ export const queryKeys = {
         ['asset', 'assets', 'list', params] as const,
       detail: (assetId: string) =>
         ['asset', 'assets', 'detail', assetId] as const,
+      qr: (assetId: string) => ['asset', 'assets', 'qr', assetId] as const,
       placementHistory: (assetId: string) =>
         ['asset', 'assets', 'placement-history', assetId] as const,
     },
@@ -39,6 +41,7 @@ export const queryKeys = {
       list: (params: AssetApiRackListParams = {}) =>
         ['asset', 'racks', 'list', params] as const,
       detail: (rackId: string) => ['asset', 'racks', 'detail', rackId] as const,
+      qr: (rackId: string) => ['asset', 'racks', 'qr', rackId] as const,
       locationHistory: (rackId: string) =>
         ['asset', 'racks', 'location-history', rackId] as const,
     },
@@ -71,8 +74,14 @@ export const queryKeys = {
       ['asset-topology', 'sites', dataCenterId, search ?? ''] as const,
     site: (siteId: string) => ['asset-topology', 'site', siteId] as const,
     roomLists: (siteId: string) => ['asset-topology', 'rooms', siteId] as const,
-    rooms: (siteId: string, search?: string) =>
-      ['asset-topology', 'rooms', siteId, search ?? ''] as const,
+    rooms: (siteId: string, search?: string, status?: RoomStatus) =>
+      [
+        'asset-topology',
+        'rooms',
+        siteId,
+        search ?? '',
+        status ?? 'ACTIVE',
+      ] as const,
     room: (roomId: string) => ['asset-topology', 'room', roomId] as const,
     roomMap: (roomId: string) =>
       ['asset-topology', 'room', roomId, 'map'] as const,

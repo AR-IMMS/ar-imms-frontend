@@ -72,6 +72,36 @@ export function useRetireAssetMutation() {
   });
 }
 
+export function useUnretireAssetMutation() {
+  return useMutation({
+    mutationFn: ({
+      assetId,
+      idempotencyKey,
+    }: {
+      assetId: string;
+      idempotencyKey?: string;
+    }) => assetService.unretireAsset(assetId, idempotencyKey),
+    onSuccess: (_, { assetId }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.asset.assets.all });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.assets.detail(assetId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
+      });
+    },
+    onError: (error, { assetId }) => {
+      if (isConflictError(error)) {
+        invalidateAssetPlacement(assetId);
+      } else if (isNodeLifecyclePendingError(error)) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
+        });
+      }
+    },
+  });
+}
+
 export function usePlaceAssetMutation() {
   return useMutation({
     mutationFn: ({

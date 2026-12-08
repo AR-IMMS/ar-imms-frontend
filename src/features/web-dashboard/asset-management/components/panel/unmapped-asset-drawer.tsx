@@ -5,30 +5,63 @@ import {
   useInfiniteAssetListQuery,
   useRackListQuery,
 } from '@/hooks/asset/use-asset-queries';
+import {
+  useAllRetiredRoomsQuery,
+  useDefaultDataCenterQuery,
+  useSitesQuery,
+  type RetiredRoomWithSite,
+} from '@/hooks/asset/use-asset-topology-queries';
 import { useAssetPermissions } from '../../hooks/useAssetPermissions';
 import { useAssetStore } from '../../hooks/useAssetStore';
-import { ASSET_PAGE_SIZE_MAX, type DrawerFilterTab } from '../../lib/constant';
+import {
+  ASSET_PAGE_SIZE_MAX,
+  type DrawerFilterTab,
+  type RetiredDrawerFilterTab,
+} from '../../lib/constant';
 import { DrawerHeaderControls } from '../drawer/drawer-header-controls';
+import { RetiredAssetsLanes } from '../drawer/retired-assets-lanes';
 import { UnplacedAssetsLanes } from '../drawer/unplaced-assets-lanes';
 
 export function UnmappedAssetsDrawer() {
   const [activeTab, setActiveTab] = useState<DrawerFilterTab>('all');
-  const [showRetired, setShowRetired] = useState(false);
+  const [retiredFilter, setRetiredFilter] =
+    useState<RetiredDrawerFilterTab>('all');
 
   const { canManageAssets } = useAssetPermissions();
+  const activeDrawerSection = useAssetStore((s) => s.activeDrawerSection);
+  const setActiveDrawerSection = useAssetStore((s) => s.setActiveDrawerSection);
+  const showRetired = activeDrawerSection === 'retired';
+
   const racksQuery = useRackListQuery();
-  const assetsQuery = useInfiniteAssetListQuery({
+  const unplacedAssetsQuery = useInfiniteAssetListQuery({
     is_placed: false,
     page_size: ASSET_PAGE_SIZE_MAX,
   });
+  const retiredAssetsQuery = useInfiniteAssetListQuery(
+    { lifecycle_state: 'RETIRED', page_size: ASSET_PAGE_SIZE_MAX },
+    showRetired
+  );
+  const dcQuery = useDefaultDataCenterQuery(showRetired);
+  const sitesQuery = useSitesQuery(
+    dcQuery.data?.data.id ?? '',
+    undefined,
+    showRetired && Boolean(dcQuery.data?.data.id)
+  );
+  const { rooms: retiredRooms, isLoading: isRoomsLoading } =
+    useAllRetiredRoomsQuery(sitesQuery.data?.data ?? [], showRetired);
 
+  const selectedRoomId = useAssetStore((s) => s.selectedRoomId);
   const selectedRackId = useAssetStore((s) => s.selectedRackId);
   const selectedAssetId = useAssetStore((s) => s.selectedAssetId);
   const selectedNodeCode = useAssetStore((s) => s.selectedNodeCode);
 
+  const setSelectedRoomId = useAssetStore((s) => s.setSelectedRoomId);
   const setSelectedRackId = useAssetStore((s) => s.setSelectedRackId);
   const setSelectedAssetId = useAssetStore((s) => s.setSelectedAssetId);
   const setSelectedNodeCode = useAssetStore((s) => s.setSelectedNodeCode);
+  const setIsUnmappedDrawerOpen = useAssetStore(
+    (s) => s.setIsUnmappedDrawerOpen
+  );
   const setActivePanelType = useAssetStore((s) => s.setActivePanelType);
   const setDraggedAsset = useAssetStore((s) => s.setDraggedAsset);
   const setDragOverGridCell = useAssetStore((s) => s.setDragOverGridCell);
@@ -39,38 +72,58 @@ export function UnmappedAssetsDrawer() {
   const setAssignNodeModalState = useAssetStore(
     (s) => s.setAssignNodeModalState
   );
-  const setAssetModalState = useAssetStore((s) => s.setAssetModalState);
 
-  const unplacedRacks = useMemo(
-    () =>
-      (racksQuery.data?.data ?? []).filter(
-        (rack) => rack.current_location === null
-      ),
-    [racksQuery.data]
-  );
-
-  const { activeNodes, retiredNodes } = useMemo(() => {
-    const pages = assetsQuery.data?.pages ?? [];
-    const items = pages
-      .flatMap((page) => page.data)
-      .filter((a) => a.current_placement === null);
+  const { unplacedRacks, retiredRacks } = useMemo(() => {
+    const allRacks = racksQuery.data?.data ?? [];
     return {
-      activeNodes: items.filter((a) => a.lifecycle_state !== 'RETIRED'),
-      retiredNodes: items.filter((a) => a.lifecycle_state === 'RETIRED'),
+      unplacedRacks: allRacks.filter(
+        (rack) => rack.status !== 'RETIRED' && rack.current_location === null
+      ),
+      retiredRacks: allRacks.filter((rack) => rack.status === 'RETIRED'),
     };
-  }, [assetsQuery.data]);
+  }, [racksQuery.data]);
 
-  const visibleNodes = useMemo(
-    () => (showRetired ? [...activeNodes, ...retiredNodes] : activeNodes),
-    [showRetired, activeNodes, retiredNodes]
+  const activeNodes = useMemo(
+    () =>
+      (unplacedAssetsQuery.data?.pages ?? [])
+        .flatMap((page) => page.data)
+        .filter(
+          (a) => a.current_placement === null && a.lifecycle_state !== 'RETIRED'
+        ),
+    [unplacedAssetsQuery.data]
   );
+
+  const retiredNodes = useMemo(
+    () => (retiredAssetsQuery.data?.pages ?? []).flatMap((page) => page.data),
+    [retiredAssetsQuery.data]
+  );
+
+  const handleDragStartRoom = (
+    e: React.DragEvent,
+    room: RetiredRoomWithSite
+  ) => {
+    setDraggedAsset({
+      type: 'room',
+      id: room.id,
+      origin: 'drawer',
+      isRetired: true,
+      sourceSiteId: room.site_id,
+      roomName: room.name,
+    });
+    e.dataTransfer.setData(
+      'application/react-dnd',
+      JSON.stringify({ type: 'room', id: room.id })
+    );
+    e.dataTransfer.effectAllowed = 'move';
+  };
 
   const handleDragStart = (
     e: React.DragEvent,
     type: 'rack' | 'node',
-    id: string
+    id: string,
+    isRetired?: boolean
   ) => {
-    setDraggedAsset({ type, id, origin: 'drawer' });
+    setDraggedAsset({ type, id, origin: 'drawer', isRetired });
     e.dataTransfer.setData(
       'application/react-dnd',
       JSON.stringify({ type, id })
@@ -87,58 +140,96 @@ export function UnmappedAssetsDrawer() {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <DrawerHeaderControls
-        isOpen={true}
-        canManageAssets={canManageAssets}
         activeTab={activeTab}
-        unplacedRacksCount={unplacedRacks.length}
-        visibleNodesCount={visibleNodes.length}
-        retiredNodesCount={retiredNodes.length}
+        retiredFilter={retiredFilter}
         showRetired={showRetired}
+        unplacedRacksCount={unplacedRacks.length}
+        unplacedNodesCount={activeNodes.length}
+        retiredRoomsCount={retiredRooms.length}
+        retiredRacksCount={retiredRacks.length}
+        retiredNodesCount={retiredNodes.length}
         onChangeTab={setActiveTab}
-        onToggleShowRetired={() => setShowRetired((prev) => !prev)}
-        onOpenRegisterNode={() =>
-          setAssetModalState({ isOpen: true, mode: 'create' })
+        onChangeRetiredFilter={setRetiredFilter}
+        onToggleShowRetired={() =>
+          setActiveDrawerSection(showRetired ? 'unmapped' : 'retired')
         }
-        onToggleOpen={() => undefined}
       />
 
-      <UnplacedAssetsLanes
-        activeTab={activeTab}
-        canManageAssets={canManageAssets}
-        unplacedRacks={unplacedRacks}
-        visibleNodes={visibleNodes}
-        isRacksLoading={racksQuery.isLoading}
-        isNodesLoading={assetsQuery.isLoading}
-        hasMoreNodes={Boolean(assetsQuery.hasNextPage)}
-        isFetchingMoreNodes={assetsQuery.isFetchingNextPage}
-        selectedRackId={selectedRackId}
-        selectedNodeId={selectedAssetId ?? selectedNodeCode}
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
-        onSelectRack={(rackId) => {
-          setSelectedRackId(rackId);
-          setSelectedAssetId(null);
-          setSelectedNodeCode(null);
-          setActivePanelType('rack');
-        }}
-        onRelocateRack={(rackId) =>
-          setRelocateRackModalState({ isOpen: true, rackId })
-        }
-        onSelectNode={(nodeId) => {
-          setSelectedRackId(null);
-          setSelectedAssetId(nodeId);
-          setSelectedNodeCode(nodeId);
-          setActivePanelType('node');
-        }}
-        onPlaceNode={(nodeId) =>
-          setAssignNodeModalState({
-            nodeId,
-            rackId: '',
-            isMove: false,
-          })
-        }
-        onLoadMoreNodes={() => void assetsQuery.fetchNextPage()}
-      />
+      {showRetired ? (
+        <RetiredAssetsLanes
+          activeFilter={retiredFilter}
+          canManageAssets={canManageAssets}
+          retiredRooms={retiredRooms}
+          retiredRacks={retiredRacks}
+          retiredNodes={retiredNodes}
+          isRoomsLoading={
+            dcQuery.isLoading || sitesQuery.isLoading || isRoomsLoading
+          }
+          isRacksLoading={racksQuery.isLoading}
+          isNodesLoading={retiredAssetsQuery.isLoading}
+          hasMoreNodes={Boolean(retiredAssetsQuery.hasNextPage)}
+          isFetchingMoreNodes={retiredAssetsQuery.isFetchingNextPage}
+          selectedRoomId={selectedRoomId}
+          selectedRackId={selectedRackId}
+          selectedNodeId={selectedAssetId ?? selectedNodeCode}
+          onDragStartRoom={handleDragStartRoom}
+          onDragStartRack={(e, id) => handleDragStart(e, 'rack', id, true)}
+          onDragStartNode={(e, id) => handleDragStart(e, 'node', id, true)}
+          onDragEnd={handleDragEnd}
+          onSelectRetiredRoom={(room) => {
+            setSelectedRoomId(room.id, room.site_id);
+            setActivePanelType('room');
+            setIsUnmappedDrawerOpen(false);
+          }}
+          onSelectRack={(rackId) => {
+            setSelectedRackId(rackId);
+            setSelectedAssetId(null);
+            setSelectedNodeCode(null);
+            setActivePanelType('rack');
+          }}
+          onSelectNode={(nodeId) => {
+            setSelectedRackId(null);
+            setSelectedAssetId(nodeId);
+            setSelectedNodeCode(nodeId);
+            setActivePanelType('node');
+          }}
+          onLoadMoreNodes={() => void retiredAssetsQuery.fetchNextPage()}
+        />
+      ) : (
+        <UnplacedAssetsLanes
+          activeTab={activeTab}
+          canManageAssets={canManageAssets}
+          unplacedRacks={unplacedRacks}
+          visibleNodes={activeNodes}
+          isRacksLoading={racksQuery.isLoading}
+          isNodesLoading={unplacedAssetsQuery.isLoading}
+          hasMoreNodes={Boolean(unplacedAssetsQuery.hasNextPage)}
+          isFetchingMoreNodes={unplacedAssetsQuery.isFetchingNextPage}
+          selectedRackId={selectedRackId}
+          selectedNodeId={selectedAssetId ?? selectedNodeCode}
+          onDragStart={(e, type, id) => handleDragStart(e, type, id, false)}
+          onDragEnd={handleDragEnd}
+          onSelectRack={(rackId) => {
+            setSelectedRackId(rackId);
+            setSelectedAssetId(null);
+            setSelectedNodeCode(null);
+            setActivePanelType('rack');
+          }}
+          onRelocateRack={(rackId) =>
+            setRelocateRackModalState({ isOpen: true, rackId })
+          }
+          onSelectNode={(nodeId) => {
+            setSelectedRackId(null);
+            setSelectedAssetId(nodeId);
+            setSelectedNodeCode(nodeId);
+            setActivePanelType('node');
+          }}
+          onPlaceNode={(nodeId) =>
+            setAssignNodeModalState({ nodeId, rackId: '', isMove: false })
+          }
+          onLoadMoreNodes={() => void unplacedAssetsQuery.fetchNextPage()}
+        />
+      )}
     </div>
   );
 }

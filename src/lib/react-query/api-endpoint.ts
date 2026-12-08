@@ -31,6 +31,8 @@ export const ASSET_ENDPOINTS = {
     `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}`,
   RETIRE_ASSET: (assetId: string) =>
     `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/retire`,
+  UNRETIRE_ASSET: (assetId: string) =>
+    `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/unretire`,
   ASSET_PLACEMENT: (assetId: string) =>
     `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/placement`,
   ASSET_PLACEMENT_HISTORY: (assetId: string) =>
@@ -41,6 +43,10 @@ export const ASSET_ENDPOINTS = {
   RACKS: '/api/v1/asset-topology/racks',
   RACK_BY_ID: (rackId: string) =>
     `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}`,
+  RETIRE_RACK: (rackId: string) =>
+    `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}/retire`,
+  UNRETIRE_RACK: (rackId: string) =>
+    `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}/unretire`,
   RACK_LOCATION: (rackId: string) =>
     `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}/location`,
   RACK_LOCATIONS: (rackId: string) =>
@@ -64,6 +70,8 @@ export const ASSET_TOPOLOGY_ENDPOINTS = {
     `/api/v1/asset-topology/sites/${encodeURIComponent(siteId)}/rooms`,
   ROOM_BY_ID: (roomId: string) =>
     `/api/v1/asset-topology/rooms/${encodeURIComponent(roomId)}`,
+  UNRETIRE_ROOM: (roomId: string) =>
+    `/api/v1/asset-topology/rooms/${encodeURIComponent(roomId)}/unretire`,
   ROOM_MAP: (roomId: string) =>
     `/api/v1/asset-topology/rooms/${encodeURIComponent(roomId)}/map`,
   ROOM_RACKS: (roomId: string) =>

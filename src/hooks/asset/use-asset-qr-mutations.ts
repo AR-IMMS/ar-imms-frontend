@@ -29,6 +29,9 @@ export function useAssignAssetQrMutation() {
         queryKey: queryKeys.asset.assets.detail(assetId),
       });
       queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.assets.qr(assetId),
+      });
+      queryClient.invalidateQueries({
         queryKey: queryKeys.asset.qrResolutions,
       });
     },
@@ -41,6 +44,9 @@ export function useDeactivateAssetQrMutation() {
     onSuccess: (_, assetId) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.asset.assets.detail(assetId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.assets.qr(assetId),
       });
       queryClient.invalidateQueries({
         queryKey: queryKeys.asset.qrResolutions,
@@ -57,6 +63,9 @@ export function useAssignRackQrMutation() {
         queryKey: queryKeys.asset.racks.detail(rackId),
       });
       queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.racks.qr(rackId),
+      });
+      queryClient.invalidateQueries({
         queryKey: queryKeys.asset.qrResolutions,
       });
     },
@@ -69,6 +78,9 @@ export function useDeactivateRackQrMutation() {
     onSuccess: (_, rackId) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.asset.racks.detail(rackId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.racks.qr(rackId),
       });
       queryClient.invalidateQueries({
         queryKey: queryKeys.asset.qrResolutions,

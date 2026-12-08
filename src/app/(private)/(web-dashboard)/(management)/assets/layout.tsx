@@ -22,8 +22,6 @@ export default function AssetManagementLayout({
   );
   const setQrLookupModalOpen = useAssetStore((s) => s.setQrLookupModalOpen);
   const selectedRoomId = useAssetStore((s) => s.selectedRoomId);
-  const activePanelType = useAssetStore((s) => s.activePanelType);
-  const isWalkwayEditMode = useAssetStore((s) => s.isWalkwayEditMode);
   const { canManageAssets } = useAssetPermissions();
   const [exportOpen, setExportOpen] = useState(false);
 
@@ -136,15 +134,9 @@ export default function AssetManagementLayout({
         <AssetLeftRail />
 
         <div className="relative flex flex-1 min-w-0 flex-col overflow-hidden">
-          <WorkspaceBreadcrumbs
-            className={`absolute left-4 z-20 shadow-sm ${
-              isWalkwayEditMode ? 'top-14' : 'top-3'
-            } ${
-              activePanelType
-                ? 'max-w-[calc(100%-2rem)] xl:max-w-[calc(100%-25.5rem)]'
-                : 'max-w-[calc(100%-2rem)]'
-            }`}
-          />
+          <div className="flex shrink-0 items-center border-b border-border bg-surface-1/70 px-4 py-1.5">
+            <WorkspaceBreadcrumbs className="max-w-full border-0 bg-transparent px-0 shadow-none" />
+          </div>
           {children}
         </div>
       </div>

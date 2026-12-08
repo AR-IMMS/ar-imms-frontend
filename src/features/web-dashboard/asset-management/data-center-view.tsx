@@ -1,19 +1,14 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
-import { toast } from 'sonner';
 import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
-import { useMoveRackMutation } from '@/hooks/asset/use-asset-mutations';
 import { useAssetStore } from './hooks/useAssetStore';
 import { useAssetPermissions } from './hooks/useAssetPermissions';
-import {
-  resolveRoomEtag,
-  useRoomMapWithEtag,
-} from './hooks/useRoomMapWithEtag';
-import { CANVAS_ZOOM_CONFIG, RACK_ROTATIONS } from './lib/constant';
-import { handleRoomLayoutConflict } from './lib/utils/etag';
-import { formatCellLabel, toggleWalkwayCell } from './lib/utils/room-grid';
+import { useCanvasDropHandlers } from './hooks/useCanvasDropHandlers';
+import { useRoomMapWithEtag } from './hooks/useRoomMapWithEtag';
+import { CANVAS_ZOOM_CONFIG } from './lib/constant';
+import { toggleWalkwayCell } from './lib/utils/room-grid';
 import { RoomCanvasViewport } from './components/canvas/room-canvas-viewport';
 import { SiteDetailPanel } from './components/panel/site-detail-panel';
 import { RoomDetailPanel } from './components/panel/room-detail-panel';
@@ -30,17 +25,12 @@ export function TopologyPage() {
     activePanelType,
     isWalkwayEditMode,
     draftWalkwayCells,
-    draggedAsset,
-    dragOverGridCell,
     setSelectedRackId,
     setSelectedAssetId,
     setSelectedNodeCode,
     setActivePanelType,
     setIsWalkwayEditMode,
     setDraftWalkwayCells,
-    setDraggedAsset,
-    setDragOverGridCell,
-    setConfirmMoveModalState,
     setCreateEditRackModal,
     setRoomModalState,
   } = useAssetStore();
@@ -55,10 +45,19 @@ export function TopologyPage() {
     refetch: refetchMap,
   } = useRoomMapWithEtag(roomId, !!roomId);
 
-  const moveRackMutation = useMoveRackMutation();
   const transformComponentRef = useRef<ReactZoomPanPinchRef>(null);
-
   const roomName = roomQuery.data?.data.name ?? 'Room';
+  const {
+    draggedAsset,
+    dragOverGridCell,
+    isRoomDragOver,
+    canDropRetiredRoom,
+    setIsRoomDragOver,
+    handleRackDragOver,
+    handleRackDragLeave,
+    handleRackDrop,
+    handleCanvasRoomDrop,
+  } = useCanvasDropHandlers({ roomMap, roomName, canManageAssets });
   const activeWalkwayCells = useMemo(
     () =>
       isWalkwayEditMode
@@ -169,77 +168,32 @@ export function TopologyPage() {
     });
   };
 
-  const handleRackDragOver = (column: number, row: number) => {
-    if (dragOverGridCell?.row !== row || dragOverGridCell?.col !== column) {
-      setDragOverGridCell({ row, col: column });
-    }
-  };
-
-  const handleRackDragLeave = (column: number, row: number) => {
-    if (dragOverGridCell?.row === row && dragOverGridCell?.col === column) {
-      setDragOverGridCell(null);
-    }
-  };
-
-  const handleRackDrop = (e: React.DragEvent, column: number, row: number) => {
-    e.preventDefault();
-    if (
-      !canManageAssets ||
-      !draggedAsset ||
-      draggedAsset.type !== 'rack' ||
-      !roomMap
-    )
-      return;
-
-    const rackId = draggedAsset.id;
-    const sourceRoomId = draggedAsset.sourceRoomId ?? null;
-    const rotation = draggedAsset.currentRotation ?? RACK_ROTATIONS[0];
-    const targetLabel = formatCellLabel(column, row);
-
-    setConfirmMoveModalState({
-      assetType: 'rack',
-      assetId: rackId,
-      targetCoords: {
-        siteCode: null,
-        roomCode: roomName,
-        rowCode: `R${row}`,
-        positionCode: `C${column}`,
-        roomId: roomMap.id,
-        roomName,
-        column,
-        row,
-        rotation,
-      },
-      onConfirm: async () => {
-        try {
-          const destEtag = await resolveRoomEtag(roomMap.id);
-          const sourceEtag =
-            sourceRoomId && sourceRoomId !== roomMap.id
-              ? await resolveRoomEtag(sourceRoomId)
-              : undefined;
-
-          await moveRackMutation.mutateAsync({
-            rackId,
-            etag: destEtag,
-            sourceEtag,
-            sourceRoomId: sourceRoomId ?? undefined,
-            payload: { room_id: roomMap.id, column, row, rotation },
-          });
-
-          toast.success(`Rack moved to ${roomName} (${targetLabel}).`);
-        } catch (error) {
-          handleRoomLayoutConflict(error, [roomMap.id, sourceRoomId]);
-        }
-      },
-    });
-
-    setDraggedAsset(null);
-    setDragOverGridCell(null);
-  };
-
   return (
     <div className="relative flex h-full w-full flex-1 min-h-0 overflow-hidden">
-      <div className="relative flex flex-1 min-w-0 flex-col overflow-hidden">
+      <div
+        onDragOver={(e) => {
+          if (canDropRetiredRoom) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            setIsRoomDragOver(true);
+          }
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setIsRoomDragOver(false);
+          }
+        }}
+        onDrop={handleCanvasRoomDrop}
+        className="relative flex flex-1 min-w-0 flex-col overflow-hidden"
+      >
+        {isRoomDragOver && (
+          <div className="pointer-events-none absolute inset-4 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-primary/10 backdrop-blur-[2px]">
+            <span className="rounded-lg border border-primary/40 bg-background/95 px-4 py-2 text-xs font-semibold text-primary shadow-sm">
+              Drop to restore room &ldquo;{draggedAsset?.roomName ?? 'Room'}
+              &rdquo;
+            </span>
+          </div>
+        )}
         <RoomCanvasViewport
           transformRef={transformComponentRef}
           selectedSiteId={selectedSiteId}

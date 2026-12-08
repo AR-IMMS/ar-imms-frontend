@@ -256,9 +256,13 @@ function AssetForm({
             disabled={isPending || isRetired}
             value={modelId}
             onChange={(e) => setModelId(e.target.value)}
-            placeholder="e.g. Dell-R750…"
+            placeholder="Registered Asset Model ID (leave blank if none)"
             className={INPUT_CLASS}
           />
+          <p className="font-mono text-[10px] leading-relaxed text-amber/85">
+            Must match an existing Asset Model ID in the backend catalog; leave
+            blank if unknown.
+          </p>
         </div>
 
         <div className="space-y-1.5">

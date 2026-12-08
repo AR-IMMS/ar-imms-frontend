@@ -105,14 +105,33 @@ export function useUpdateRoomMutation() {
   });
 }
 
+async function syncRoomLifecycleQueries(roomId: string): Promise<void> {
+  useAssetStore.getState().clearRoomEtag(roomId);
+  await queryClient.invalidateQueries({
+    queryKey: queryKeys.assetTopology.room(roomId),
+    refetchType: 'all',
+  });
+  await queryClient.invalidateQueries({
+    queryKey: queryKeys.assetTopology.all,
+    refetchType: 'none',
+  });
+  void queryClient.refetchQueries({
+    predicate: (query) =>
+      query.queryKey[0] === 'asset-topology' && query.queryKey[4] !== 'RETIRED',
+    type: 'active',
+  });
+}
+
 export function useRetireRoomMutation() {
   return useMutation({
     mutationFn: (roomId: string) => assetTopologyService.retireRoom(roomId),
-    onSuccess: (_, roomId) => {
-      useAssetStore.getState().clearRoomEtag(roomId);
-      return queryClient.invalidateQueries({
-        queryKey: queryKeys.assetTopology.all,
-      });
-    },
+    onSuccess: (_, roomId) => syncRoomLifecycleQueries(roomId),
+  });
+}
+
+export function useUnretireRoomMutation() {
+  return useMutation({
+    mutationFn: (roomId: string) => assetTopologyService.unretireRoom(roomId),
+    onSuccess: (_, roomId) => syncRoomLifecycleQueries(roomId),
   });
 }

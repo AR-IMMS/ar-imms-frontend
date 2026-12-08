@@ -95,6 +95,7 @@ interface UnplacedNodeCardProps {
   asset: AssetApiAsset;
   isSelected: boolean;
   canManageAssets: boolean;
+  allowRetiredDrag?: boolean;
   onSelect: () => void;
   onPlace: () => void;
   onDragStart: (_e: React.DragEvent) => void;
@@ -105,13 +106,13 @@ export function UnplacedNodeCard({
   asset,
   isSelected,
   canManageAssets,
+  allowRetiredDrag = false,
   onSelect,
-  onPlace,
   onDragStart,
   onDragEnd,
 }: UnplacedNodeCardProps) {
   const isRetired = asset.lifecycle_state === 'RETIRED';
-  const canDrag = canManageAssets && !isRetired;
+  const canDrag = canManageAssets && (!isRetired || allowRetiredDrag);
 
   return (
     <div
@@ -128,10 +129,10 @@ export function UnplacedNodeCard({
         }
       }}
       className={`flex w-full flex-col gap-2 rounded-lg border bg-surface-2/60 p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-        isRetired
-          ? 'cursor-pointer border-border opacity-60'
-          : isSelected
-            ? `${canDrag ? 'cursor-grab' : 'cursor-pointer'} border-primary bg-primary/10`
+        isSelected
+          ? `${canDrag ? 'cursor-grab' : 'cursor-pointer'} border-primary bg-primary/10`
+          : isRetired
+            ? `${canDrag ? 'cursor-grab active:cursor-grabbing hover:border-critical/50' : 'cursor-pointer opacity-60'} border-border`
             : `${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} border-border hover:border-primary/50`
       }`}
     >

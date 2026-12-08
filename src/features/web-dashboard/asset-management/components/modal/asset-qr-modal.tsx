@@ -22,11 +22,11 @@ import {
 } from '@/hooks/asset/use-asset-mutations';
 import { isApiError } from '@/lib/utils/parseProblemResponse';
 import type { LabelFormat, MarkerTargetType } from '@/types/assets';
+import { useActiveQrMapping } from '../../hooks/useActiveQrMapping';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { QR_PNG_FILENAME_PREFIX, QR_RENDER_OPTIONS } from '../../lib/constant';
 import {
   buildLabelExportFilename,
-  buildQrTargetKey,
   toApiQrTargetType,
   triggerBlobDownload,
   triggerDataUrlDownload,
@@ -49,9 +49,8 @@ export default function AssetQrModal({
   onClose: () => void;
 }) {
   const apiTargetType = toApiQrTargetType(target.type);
-  const targetKey = buildQrTargetKey(apiTargetType, target.id);
 
-  const mapping = useAssetStore((s) => s.qrMappings[targetKey] ?? null);
+  const { mapping } = useActiveQrMapping(apiTargetType, target.id);
   const setQrMapping = useAssetStore((s) => s.setQrMapping);
   const removeQrMapping = useAssetStore((s) => s.removeQrMapping);
 
@@ -206,7 +205,8 @@ export default function AssetQrModal({
 
           {target.isRetired && (
             <div className="rounded-lg border border-critical/30 bg-critical/10 p-3 text-xs text-critical">
-              Retired nodes cannot be assigned a new QR mapping.
+              Retired {target.type === 'rack' ? 'racks' : 'nodes'} cannot be
+              assigned a new QR mapping.
             </div>
           )}
 

@@ -1,40 +1,81 @@
 'use client';
 
-import { Plus } from 'lucide-react';
-import { DRAWER_FILTER_TABS, type DrawerFilterTab } from '../../lib/constant';
+import { Archive } from 'lucide-react';
+import {
+  DRAWER_FILTER_TABS,
+  RETIRED_DRAWER_FILTER_TABS,
+  type DrawerFilterTab,
+  type RetiredDrawerFilterTab,
+} from '../../lib/constant';
 
 interface DrawerHeaderControlsProps {
-  isOpen: boolean;
-  canManageAssets: boolean;
   activeTab: DrawerFilterTab;
-  unplacedRacksCount: number;
-  visibleNodesCount: number;
-  retiredNodesCount: number;
+  retiredFilter: RetiredDrawerFilterTab;
   showRetired: boolean;
+  unplacedRacksCount: number;
+  unplacedNodesCount: number;
+  retiredRoomsCount: number;
+  retiredRacksCount: number;
+  retiredNodesCount: number;
   onChangeTab: (_tab: DrawerFilterTab) => void;
+  onChangeRetiredFilter: (_tab: RetiredDrawerFilterTab) => void;
   onToggleShowRetired: () => void;
-  onOpenRegisterNode: () => void;
-  onToggleOpen: () => void;
 }
 
 export function DrawerHeaderControls({
-  canManageAssets,
   activeTab,
-  unplacedRacksCount,
-  visibleNodesCount,
-  retiredNodesCount,
+  retiredFilter,
   showRetired,
+  unplacedRacksCount,
+  unplacedNodesCount,
+  retiredRoomsCount,
+  retiredRacksCount,
+  retiredNodesCount,
   onChangeTab,
+  onChangeRetiredFilter,
   onToggleShowRetired,
-  onOpenRegisterNode,
 }: DrawerHeaderControlsProps) {
   return (
     <div className="shrink-0 space-y-2 border-b border-border p-3">
-      <div className="flex items-center justify-between gap-2">
+      {showRetired ? (
+        <div
+          role="tablist"
+          aria-label="Filter retired assets"
+          className="grid grid-cols-4 gap-0.5 rounded-md border border-border bg-surface-2 p-0.5"
+        >
+          {RETIRED_DRAWER_FILTER_TABS.map((tab) => {
+            const label =
+              tab === 'all'
+                ? 'All'
+                : tab === 'rooms'
+                  ? `Rooms (${retiredRoomsCount})`
+                  : tab === 'racks'
+                    ? `Racks (${retiredRacksCount})`
+                    : `Nodes (${retiredNodesCount})`;
+            const isSelected = retiredFilter === tab;
+            return (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => onChangeRetiredFilter(tab)}
+                className={`cursor-pointer truncate rounded px-1 py-1 text-[11px] font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  isSelected
+                    ? 'bg-critical/15 text-critical shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
         <div
           role="tablist"
           aria-label="Filter unmapped assets"
-          className="flex flex-1 items-center rounded-md border border-border bg-surface-2 p-0.5"
+          className="flex items-center rounded-md border border-border bg-surface-2 p-0.5"
         >
           {DRAWER_FILTER_TABS.map((tab) => {
             const label =
@@ -42,7 +83,7 @@ export function DrawerHeaderControls({
                 ? 'All'
                 : tab === 'racks'
                   ? `Racks (${unplacedRacksCount})`
-                  : `Nodes (${visibleNodesCount})`;
+                  : `Nodes (${unplacedNodesCount})`;
             const isSelected = activeTab === tab;
             return (
               <button
@@ -62,37 +103,26 @@ export function DrawerHeaderControls({
             );
           })}
         </div>
-
-        {/* {canManageAssets && (
-          <button
-            type="button"
-            onClick={onOpenRegisterNode}
-            aria-label="Register node"
-            title="Register node"
-            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-2 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            <span>Node</span>
-          </button>
-        )} */}
-      </div>
-
-      {activeTab !== 'racks' && retiredNodesCount > 0 && (
-        <button
-          type="button"
-          aria-pressed={showRetired}
-          onClick={onToggleShowRetired}
-          className={`w-full cursor-pointer rounded-md border px-2.5 py-1.5 text-left text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-            showRetired
-              ? 'border-critical/40 bg-critical/10 text-critical'
-              : 'border-border bg-surface-1 text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          {showRetired
-            ? `Showing retired (${retiredNodesCount})`
-            : `Show retired (${retiredNodesCount})`}
-        </button>
       )}
+
+      <button
+        type="button"
+        aria-pressed={showRetired}
+        onClick={onToggleShowRetired}
+        className={`flex w-full cursor-pointer items-center justify-between rounded-md border px-2.5 py-1.5 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+          showRetired
+            ? 'border-critical/40 bg-critical/10 text-critical'
+            : 'border-border bg-surface-1 text-muted-foreground hover:text-foreground'
+        }`}
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <Archive className="size-3.5" aria-hidden="true" />
+          <span>{showRetired ? 'Showing retired only' : 'Show retired'}</span>
+        </span>
+        <span className="font-mono text-[11px]">
+          {showRetired ? 'Back to unmapped' : ''}
+        </span>
+      </button>
     </div>
   );
 }

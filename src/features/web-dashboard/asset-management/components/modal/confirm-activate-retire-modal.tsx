@@ -1,14 +1,18 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { AlertTriangle, Unlink } from 'lucide-react';
+import { AlertTriangle, RotateCcw, Unlink } from 'lucide-react';
 import { toast } from 'sonner';
 import ModalLayout from '@/components/layout/modal-layout';
 import {
   useRetireAssetMutation,
+  useRetireRackApiMutation,
   useUnmapAssetMutation,
   useUnplaceRackMutation,
+  useUnretireAssetMutation,
+  useUnretireRackApiMutation,
 } from '@/hooks/asset/use-asset-mutations';
+import { useUnretireRoomMutation } from '@/hooks/asset/use-asset-topology-mutations';
 import { isApiError } from '@/lib/utils/parseProblemResponse';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { resolveRoomEtag } from '../../hooks/useRoomMapWithEtag';
@@ -16,6 +20,7 @@ import {
   handleRoomLayoutConflict,
   isNodeLifecyclePendingError,
 } from '../../lib/utils/etag';
+import { getLifecycleCopy } from './lifecycle-modal-copy';
 
 export default function ConfirmRetireModal() {
   const lifecycleModalState = useAssetStore((s) => s.lifecycleModalState);
@@ -23,12 +28,21 @@ export default function ConfirmRetireModal() {
   const setPendingLifecycleOpsOpen = useAssetStore(
     (s) => s.setPendingLifecycleOpsOpen
   );
+  const setSelectedRoomId = useAssetStore((s) => s.setSelectedRoomId);
+  const setActivePanelType = useAssetStore((s) => s.setActivePanelType);
+  const setIsUnmappedDrawerOpen = useAssetStore(
+    (s) => s.setIsUnmappedDrawerOpen
+  );
 
   const unplaceRack = useUnplaceRackMutation();
+  const retireRack = useRetireRackApiMutation();
+  const unretireRack = useUnretireRackApiMutation();
   const unmapAsset = useUnmapAssetMutation();
   const retireAsset = useRetireAssetMutation();
+  const unretireAsset = useUnretireAssetMutation();
+  const unretireRoom = useUnretireRoomMutation();
   const [isExecuting, setIsExecuting] = useState(false);
-  const idempotencyKeysRef = useRef<{
+  const keysRef = useRef<{
     scope: string;
     primary: string;
     retire: string;
@@ -36,49 +50,62 @@ export default function ConfirmRetireModal() {
 
   if (!lifecycleModalState) return null;
 
-  const { entityType, entityId, action, displayName, isPlaced, roomId } =
-    lifecycleModalState;
+  const {
+    entityType,
+    entityId,
+    action,
+    displayName,
+    isPlaced,
+    placedNodeCount,
+    roomId,
+    siteId,
+  } = lifecycleModalState;
   const scopeKey = `${entityId}:${action}`;
   const getStableKeys = () => {
-    if (idempotencyKeysRef.current?.scope !== scopeKey) {
-      idempotencyKeysRef.current = {
+    if (keysRef.current?.scope !== scopeKey) {
+      keysRef.current = {
         scope: scopeKey,
         primary: crypto.randomUUID(),
         retire: crypto.randomUUID(),
       };
     }
-    return idempotencyKeysRef.current;
+    return keysRef.current;
   };
   const showPendingToast = (message: string, error: unknown) => {
-    const operationId = isApiError(error) ? error.operationId : undefined;
-    toast.warning(
-      operationId ? `${message} (Operation ID: ${operationId})` : message,
-      {
-        action: {
-          label: 'Open Pending Ops',
-          onClick: () => setPendingLifecycleOpsOpen(true),
-        },
-      }
-    );
+    const opId = isApiError(error) ? error.operationId : undefined;
+    toast.warning(opId ? `${message} (Operation ID: ${opId})` : message, {
+      action: {
+        label: 'Open Pending Ops',
+        onClick: () => setPendingLifecycleOpsOpen(true),
+      },
+    });
   };
   const isPending =
     isExecuting ||
     unplaceRack.isPending ||
+    retireRack.isPending ||
+    unretireRack.isPending ||
     unmapAsset.isPending ||
-    retireAsset.isPending;
+    retireAsset.isPending ||
+    unretireAsset.isPending ||
+    unretireRoom.isPending;
 
-  const isRetireBlocked = action === 'retire-node' && isPlaced === true;
+  const isNodeBlocked = action === 'retire-node' && isPlaced === true;
+  const hasNodesInRack = action === 'retire-rack' && (placedNodeCount ?? 0) > 0;
+  const isRackUnplaceNeeded =
+    action === 'retire-rack' && isPlaced === true && !hasNodesInRack;
+  const copy = getLifecycleCopy(action, { isPlaced, placedNodeCount });
 
   const handleClose = () => {
     if (isPending) return;
-    idempotencyKeysRef.current = null;
+    keysRef.current = null;
     setLifecycleModalState(null);
   };
 
   const handlePrimaryConfirm = async () => {
-    if (isPending || isRetireBlocked) return;
+    if (isPending || isNodeBlocked || hasNodesInRack || isRackUnplaceNeeded)
+      return;
     setIsExecuting(true);
-
     try {
       if (action === 'unplace-rack') {
         const etag = roomId ? await resolveRoomEtag(roomId) : undefined;
@@ -87,31 +114,40 @@ export default function ConfirmRetireModal() {
           etag,
           roomId: roomId ?? undefined,
         });
-        toast.success(`Rack "${displayName}" unplaced and moved to drawer.`);
-        setLifecycleModalState(null);
-        return;
-      }
-
-      if (action === 'unmap-node') {
+        toast.success(`Rack "${displayName}" unplaced and moved to Unmapped.`);
+      } else if (action === 'retire-rack') {
+        await retireRack.mutateAsync(entityId);
+        toast.success(`Rack "${displayName}" retired.`);
+      } else if (action === 'unretire-rack') {
+        await unretireRack.mutateAsync(entityId);
+        toast.success(`Rack "${displayName}" restored to ACTIVE.`);
+      } else if (action === 'unmap-node') {
         await unmapAsset.mutateAsync({
           assetId: entityId,
           idempotencyKey: getStableKeys().primary,
         });
-        toast.success(`Node "${displayName}" unmapped and moved to drawer.`);
-        idempotencyKeysRef.current = null;
-        setLifecycleModalState(null);
-        return;
-      }
-
-      if (action === 'retire-node') {
+        toast.success(`Node "${displayName}" unmapped to Unmapped.`);
+      } else if (action === 'retire-node') {
         await retireAsset.mutateAsync({
           assetId: entityId,
           idempotencyKey: getStableKeys().retire,
         });
         toast.success(`Node "${displayName}" retired.`);
-        idempotencyKeysRef.current = null;
-        setLifecycleModalState(null);
+      } else if (action === 'unretire-node') {
+        await unretireAsset.mutateAsync({
+          assetId: entityId,
+          idempotencyKey: getStableKeys().primary,
+        });
+        toast.success(`Node "${displayName}" restored to ACTIVE.`);
+      } else if (action === 'unretire-room') {
+        await unretireRoom.mutateAsync(entityId);
+        toast.success(`Room "${displayName}" restored to ACTIVE.`);
+        setIsUnmappedDrawerOpen(false);
+        setSelectedRoomId(entityId, siteId ?? undefined);
+        setActivePanelType('room');
       }
+      keysRef.current = null;
+      setLifecycleModalState(null);
     } catch (error) {
       if (action === 'unplace-rack') {
         handleRoomLayoutConflict(error, [roomId]);
@@ -120,7 +156,7 @@ export default function ConfirmRetireModal() {
           'Operation is pending in Fleet gate. Retry it from Pending Ops.',
           error
         );
-        idempotencyKeysRef.current = null;
+        keysRef.current = null;
         setLifecycleModalState(null);
       }
     } finally {
@@ -128,54 +164,76 @@ export default function ConfirmRetireModal() {
     }
   };
 
-  const handleUnmapAndRetire = async () => {
-    if (isPending || !isRetireBlocked) return;
+  const handleUnmapOrUnplaceAndRetire = async () => {
+    if (isPending || (!isNodeBlocked && !isRackUnplaceNeeded)) return;
     setIsExecuting(true);
-    let unmapped = false;
-
+    let detached = false;
     try {
+      if (isRackUnplaceNeeded) {
+        const etag = roomId ? await resolveRoomEtag(roomId) : undefined;
+        await unplaceRack.mutateAsync({
+          rackId: entityId,
+          etag,
+          roomId: roomId ?? undefined,
+        });
+        detached = true;
+        await retireRack.mutateAsync(entityId);
+        toast.success(`Rack "${displayName}" unplaced and retired.`);
+        keysRef.current = null;
+        setLifecycleModalState(null);
+        return;
+      }
+
       const keys = getStableKeys();
       await unmapAsset.mutateAsync({
         assetId: entityId,
         idempotencyKey: keys.primary,
       });
-      unmapped = true;
-
+      detached = true;
       await retireAsset.mutateAsync({
         assetId: entityId,
         idempotencyKey: keys.retire,
       });
       toast.success(`Node "${displayName}" unmapped and retired.`);
-      idempotencyKeysRef.current = null;
+      keysRef.current = null;
       setLifecycleModalState(null);
     } catch (error) {
-      if (isNodeLifecyclePendingError(error)) {
+      if (isRackUnplaceNeeded) {
+        if (!detached) handleRoomLayoutConflict(error, [roomId]);
+        if (detached) {
+          setLifecycleModalState({ ...lifecycleModalState, isPlaced: false });
+        }
+      } else if (isNodeLifecyclePendingError(error)) {
         showPendingToast(
-          unmapped
+          detached
             ? 'Node was unmapped, but retirement is pending in Pending Ops.'
             : 'Unmap is pending in Fleet gate. Retry it from Pending Ops before retiring.',
           error
         );
-        idempotencyKeysRef.current = null;
+        keysRef.current = null;
         setLifecycleModalState(null);
-      } else if (unmapped) {
-        setLifecycleModalState({
-          ...lifecycleModalState,
-          isPlaced: false,
-        });
+      } else if (detached) {
+        setLifecycleModalState({ ...lifecycleModalState, isPlaced: false });
       }
     } finally {
       setIsExecuting(false);
     }
   };
 
-  const titlePrefix = entityType === 'rack' ? 'RACK' : 'NODE';
-  const actionLabel =
-    action === 'unplace-rack'
-      ? 'UNPLACE RACK'
-      : action === 'unmap-node'
-        ? 'UNMAP NODE'
-        : 'RETIRE NODE';
+  const titlePrefix =
+    entityType === 'room' ? 'ROOM' : entityType === 'rack' ? 'RACK' : 'NODE';
+  const boxTone =
+    copy.tone === 'critical'
+      ? 'border-critical/30 bg-critical/10'
+      : copy.tone === 'restore'
+        ? 'border-neon-green/30 bg-neon-green/10'
+        : 'border-amber/30 bg-amber/10';
+  const textTone =
+    copy.tone === 'critical'
+      ? 'text-critical'
+      : copy.tone === 'restore'
+        ? 'text-neon-green'
+        : 'text-amber';
 
   return (
     <ModalLayout
@@ -187,15 +245,16 @@ export default function ConfirmRetireModal() {
     >
       <div className="space-y-5 p-6">
         <div
-          className={`flex items-start gap-3 rounded-lg border p-4 ${
-            action === 'retire-node'
-              ? 'border-critical/30 bg-critical/10'
-              : 'border-amber/30 bg-amber/10'
-          }`}
+          className={`flex items-start gap-3 rounded-lg border p-4 ${boxTone}`}
         >
-          {action === 'retire-node' ? (
+          {copy.tone === 'critical' ? (
             <AlertTriangle
               className="mt-0.5 size-5 shrink-0 text-critical"
+              aria-hidden="true"
+            />
+          ) : copy.tone === 'restore' ? (
+            <RotateCcw
+              className="mt-0.5 size-5 shrink-0 text-neon-green"
               aria-hidden="true"
             />
           ) : (
@@ -206,26 +265,12 @@ export default function ConfirmRetireModal() {
           )}
           <div className="space-y-1">
             <div
-              className={`text-xs font-semibold uppercase tracking-wider ${
-                action === 'retire-node' ? 'text-critical' : 'text-amber'
-              }`}
+              className={`text-xs font-semibold uppercase tracking-wider ${textTone}`}
             >
-              {isRetireBlocked
-                ? 'Unmap required before retiring'
-                : action === 'retire-node'
-                  ? 'Retire this node?'
-                  : action === 'unplace-rack'
-                    ? 'Unplace this rack?'
-                    : 'Unmap this node?'}
+              {copy.heading}
             </div>
             <p className="text-xs leading-relaxed text-foreground/85">
-              {isRetireBlocked
-                ? 'This node is currently placed in a rack. Direct retirement is blocked until it is unmapped, or you can unmap and retire it in one sequence below.'
-                : action === 'retire-node'
-                  ? 'Retired nodes stay in placement history and cannot be placed back into a rack.'
-                  : action === 'unplace-rack'
-                    ? 'The rack will be removed from the room floor grid and moved to the Unmapped rail while keeping its location history.'
-                    : 'The node will be detached from its rack U-slot and moved to the Unmapped rail while keeping placement history.'}
+              {copy.description}
             </p>
           </div>
         </div>
@@ -239,15 +284,7 @@ export default function ConfirmRetireModal() {
           </div>
           <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
             <dt className="text-muted-foreground">Operation</dt>
-            <dd
-              className={
-                action === 'retire-node'
-                  ? 'font-semibold text-critical'
-                  : 'font-semibold text-amber'
-              }
-            >
-              {actionLabel}
-            </dd>
+            <dd className={`font-semibold ${textTone}`}>{copy.actionLabel}</dd>
           </div>
         </dl>
 
@@ -261,36 +298,36 @@ export default function ConfirmRetireModal() {
             Cancel
           </button>
 
-          {isRetireBlocked ? (
+          {isNodeBlocked || isRackUnplaceNeeded ? (
             <>
               <button
                 type="button"
                 disabled={true}
                 className="min-h-9 cursor-not-allowed rounded-lg bg-destructive/40 px-3.5 py-2 text-xs font-medium text-destructive-foreground/70"
               >
-                Retire Node
+                {isRackUnplaceNeeded ? 'Retire Rack' : 'Retire Node'}
               </button>
               <button
                 type="button"
                 disabled={isPending}
-                onClick={handleUnmapAndRetire}
+                onClick={handleUnmapOrUnplaceAndRetire}
                 className="min-h-9 rounded-lg bg-destructive px-3.5 py-2 text-xs font-medium text-destructive-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
               >
-                {isPending ? 'Processing…' : 'Unmap & Retire Node Now'}
+                {isPending
+                  ? 'Processing…'
+                  : isRackUnplaceNeeded
+                    ? 'Unplace & Retire Rack Now'
+                    : 'Unmap & Retire Node Now'}
               </button>
             </>
           ) : (
             <button
               type="button"
-              disabled={isPending}
+              disabled={isPending || hasNodesInRack}
               onClick={handlePrimaryConfirm}
-              className={`min-h-9 rounded-lg px-4 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${
-                action === 'retire-node'
-                  ? 'bg-destructive text-destructive-foreground hover:brightness-110'
-                  : 'bg-amber text-amber-foreground hover:brightness-110'
-              }`}
+              className={`min-h-9 rounded-lg px-4 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${copy.tone === 'critical' ? 'bg-destructive text-destructive-foreground hover:brightness-110' : copy.tone === 'restore' ? 'bg-neon-green text-slate-950 font-semibold hover:brightness-110' : 'bg-amber text-slate-950 font-semibold hover:brightness-110'}`}
             >
-              {isPending ? 'Processing…' : actionLabel}
+              {isPending ? 'Processing…' : copy.confirmLabel}
             </button>
           )}
         </div>

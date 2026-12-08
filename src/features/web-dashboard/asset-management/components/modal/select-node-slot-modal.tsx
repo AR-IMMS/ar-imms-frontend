@@ -6,6 +6,7 @@ import ModalLayout from '@/components/layout/modal-layout';
 import {
   useMoveAssetPlacementMutation,
   usePlaceAssetMutation,
+  useUnretireAssetMutation,
 } from '@/hooks/asset/use-asset-mutations';
 import {
   useAssetListQuery,
@@ -13,12 +14,14 @@ import {
   useRackListQuery,
   useRackQuery,
 } from '@/hooks/asset/use-asset-queries';
+import { isApiError } from '@/lib/utils/parseProblemResponse';
 import type { AssetApiAsset } from '@/types/assets';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import {
   ASSET_PAGE_SIZE_MAX,
   RACK_DEFAULT_U_CAPACITY,
 } from '../../lib/constant';
+import { isNodeLifecyclePendingError } from '../../lib/utils/etag';
 
 export default function SelectNodeSlotModal() {
   const modalState = useAssetStore((s) => s.assignNodeModalState);
@@ -29,6 +32,7 @@ export default function SelectNodeSlotModal() {
       key={`${modalState.nodeId}-${modalState.rackId || 'pick'}`}
       nodeId={modalState.nodeId}
       initialRackId={modalState.rackId}
+      isRetired={modalState.isRetired}
     />
   );
 }
@@ -36,9 +40,11 @@ export default function SelectNodeSlotModal() {
 function SlotSelectionForm({
   nodeId,
   initialRackId,
+  isRetired,
 }: {
   nodeId: string;
   initialRackId: string;
+  isRetired?: boolean;
 }) {
   const setAssignNodeModalState = useAssetStore(
     (s) => s.setAssignNodeModalState
@@ -46,15 +52,19 @@ function SlotSelectionForm({
   const setConfirmMoveModalState = useAssetStore(
     (s) => s.setConfirmMoveModalState
   );
+  const setPendingLifecycleOpsOpen = useAssetStore(
+    (s) => s.setPendingLifecycleOpsOpen
+  );
 
   const placeAsset = usePlaceAssetMutation();
   const moveAsset = useMoveAssetPlacementMutation();
+  const unretireAsset = useUnretireAssetMutation();
 
   const racksQuery = useRackListQuery();
   const placedRacks = useMemo(
     () =>
       (racksQuery.data?.data ?? []).filter(
-        (rack) => rack.current_location !== null
+        (rack) => rack.status !== 'RETIRED' && rack.current_location !== null
       ),
     [racksQuery.data]
   );
@@ -76,6 +86,9 @@ function SlotSelectionForm({
   const capacity = rack?.u_capacity ?? RACK_DEFAULT_U_CAPACITY;
   const rackName = rack?.name ?? effectiveRackId;
   const isAlreadyPlaced = !!asset?.current_placement;
+  const isRetiredNode = Boolean(
+    isRetired || asset?.lifecycle_state === 'RETIRED'
+  );
 
   const occupiedMap = useMemo(() => {
     const map = new Map<number, AssetApiAsset>();
@@ -104,6 +117,7 @@ function SlotSelectionForm({
       return;
     }
 
+    const unretireKey = crypto.randomUUID();
     handleClose();
     setConfirmMoveModalState({
       assetType: 'node',
@@ -122,6 +136,34 @@ function SlotSelectionForm({
           rack_id: effectiveRackId,
           u_position: selectedSlot,
         };
+        if (isRetiredNode) {
+          try {
+            await unretireAsset.mutateAsync({
+              assetId: nodeId,
+              idempotencyKey: unretireKey,
+            });
+          } catch (error) {
+            if (isNodeLifecyclePendingError(error)) {
+              const opId = isApiError(error) ? error.operationId : undefined;
+              toast.warning(
+                `Restore operation is pending in Fleet gate${opId ? ` (Operation ID: ${opId})` : ''}. Retry it from Pending Ops before placing.`,
+                {
+                  action: {
+                    label: 'Open Pending Ops',
+                    onClick: () => setPendingLifecycleOpsOpen(true),
+                  },
+                }
+              );
+              return;
+            }
+            throw error;
+          }
+          await placeAsset.mutateAsync({ assetId: nodeId, payload });
+          toast.success(
+            `Restored and placed ${asset?.name ?? 'node'} in ${rackName} (U${selectedSlot}).`
+          );
+          return;
+        }
         if (isAlreadyPlaced) {
           await moveAsset.mutateAsync({ assetId: nodeId, payload });
           toast.success(

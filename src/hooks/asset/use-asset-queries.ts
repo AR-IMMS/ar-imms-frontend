@@ -131,6 +131,30 @@ export function useQrResolutionQuery(value: string, enabled = true) {
   });
 }
 
+export function useAssetQrQuery(assetId: string, enabled = true) {
+  const normalizedAssetId = assetId.trim();
+
+  return useQuery({
+    queryKey: queryKeys.asset.assets.qr(normalizedAssetId),
+    queryFn: () => assetService.getAssetQr(normalizedAssetId),
+    enabled: Boolean(enabled && normalizedAssetId),
+    staleTime: DEFAULT_STALE_TIME,
+    meta: { suppressErrorToast: true },
+  });
+}
+
+export function useRackQrQuery(rackId: string, enabled = true) {
+  const normalizedRackId = rackId.trim();
+
+  return useQuery({
+    queryKey: queryKeys.asset.racks.qr(normalizedRackId),
+    queryFn: () => assetService.getRackQr(normalizedRackId),
+    enabled: Boolean(enabled && normalizedRackId),
+    staleTime: DEFAULT_STALE_TIME,
+    meta: { suppressErrorToast: true },
+  });
+}
+
 // These UI hooks stay exported, but their former endpoints are not in the new contract.
 export function useTopologyTreeQuery(_enabled = true) {
   return useQuery<RackTopologyResult[]>({

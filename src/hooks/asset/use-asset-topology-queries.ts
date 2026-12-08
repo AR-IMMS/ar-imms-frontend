@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { assetTopologyService } from '@/services/asset-topology/asset-topology-service';
 import { queryKeys } from '@/lib/react-query/query-keys';
+import type { Room, RoomStatus, Site } from '@/types/asset-topology';
 
 const DEFAULT_STALE_TIME = 30_000;
 
@@ -40,15 +41,50 @@ export function useSiteQuery(siteId: string, enabled = true) {
   });
 }
 
-export function useRoomsQuery(siteId: string, search?: string, enabled = true) {
+export function useRoomsQuery(
+  siteId: string,
+  search?: string,
+  enabled = true,
+  status?: RoomStatus
+) {
   const normalizedSiteId = siteId.trim();
 
   return useQuery({
-    queryKey: queryKeys.assetTopology.rooms(normalizedSiteId, search),
-    queryFn: () => assetTopologyService.listRooms(normalizedSiteId, search),
+    queryKey: queryKeys.assetTopology.rooms(normalizedSiteId, search, status),
+    queryFn: () =>
+      assetTopologyService.listRooms(normalizedSiteId, search, status),
     enabled: Boolean(enabled && normalizedSiteId),
     staleTime: DEFAULT_STALE_TIME,
   });
+}
+
+export interface RetiredRoomWithSite extends Room {
+  siteName: string;
+}
+
+export function useAllRetiredRoomsQuery(sites: Site[], enabled = true) {
+  const queries = useQueries({
+    queries: sites.map((site) => ({
+      queryKey: queryKeys.assetTopology.rooms(site.id, undefined, 'RETIRED'),
+      queryFn: () =>
+        assetTopologyService.listRooms(site.id, undefined, 'RETIRED'),
+      enabled: Boolean(enabled && site.id),
+      staleTime: DEFAULT_STALE_TIME,
+    })),
+  });
+
+  const rooms: RetiredRoomWithSite[] = [];
+  queries.forEach((query, index) => {
+    const siteName = sites[index]?.name ?? 'Site';
+    for (const room of query.data?.data ?? []) {
+      rooms.push({ ...room, siteName });
+    }
+  });
+
+  return {
+    rooms,
+    isLoading: queries.some((query) => query.isLoading),
+  };
 }
 
 export function useRoomQuery(roomId: string, enabled = true) {

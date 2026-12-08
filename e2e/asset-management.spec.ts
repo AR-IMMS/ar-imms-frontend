@@ -25,13 +25,16 @@ test('Phase 2 & 3 live asset topology, room map, walkway, and rack lifecycle', a
   await signIn(page, ADMIN_IDENTIFIER!, ADMIN_PASSWORD!);
   await page.goto('/assets');
 
-  // 1. Verify tree, page load, and drawer starts collapsed by default
+  // 1. Verify tree, page load, and Unmapped rail tab starts inactive by default
   await expect(
     page.getByRole('button', { name: 'New site' })
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Expand drawer', exact: true })
-  ).toBeVisible();
+    page.getByRole('tab', { name: 'Topology' })
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    page.getByRole('tab', { name: /Unmapped/i })
+  ).toHaveAttribute('aria-selected', 'false');
 
   // 2. Create Site
   await page.getByRole('button', { name: 'New site' }).click();
@@ -42,15 +45,15 @@ test('Phase 2 & 3 live asset topology, room map, walkway, and rack lifecycle', a
       res.url().includes('/api/v1/asset-topology/data-centers/') &&
       res.url().endsWith('/sites')
   );
-  await page.getByRole('button', { name: 'CREATE SITE' }).click();
+  await page.getByRole('button', { name: 'Create site', exact: true }).click();
   expect((await createSiteRes).status()).toBe(201);
-  await expect(page.getByText('SITE PROFILE')).toBeVisible();
+  await expect(page.locator('[aria-label="Site details"]')).toBeVisible();
 
   // 3. Create Room A & Room B (4000x3000 mm, 1000 mm snap -> 4x3 cells)
   await createRoomFromSitePanel(page, roomAName, '4000', '3000', '1000');
-  await expect(page.getByText('ROOM PROFILE')).toBeVisible();
+  await expect(page.locator('[aria-label="Room details"]')).toBeVisible();
   await expect(page.getByText('4 × 3 cells').first()).toBeVisible();
-  await expect(page.getByText('ORIGIN (0,0)')).toBeVisible();
+  await expect(page.getByText('Origin').first()).toBeVisible();
 
   // Create Room B from tree Add Room button (hover site row to reveal action)
   await page.getByRole('button', { name: siteName, exact: true }).first().hover();
@@ -89,7 +92,7 @@ test('Phase 2 & 3 live asset topology, room map, walkway, and rack lifecycle', a
       res.request().method() === 'POST' &&
       res.url().includes('/racks')
   );
-  await page.getByRole('button', { name: 'CREATE RACK' }).click();
+  await page.getByRole('button', { name: 'Create rack', exact: true }).click();
   expect((await createRackRes).status()).toBe(201);
   await expect(page.getByText(rackName).first()).toBeVisible();
   await expect(page.getByText('0° N').first()).toBeVisible();
@@ -125,15 +128,15 @@ test('Phase 2 & 3 live asset topology, room map, walkway, and rack lifecycle', a
       res.request().method() === 'PATCH' &&
       res.url().includes('/location')
   );
-  await page.getByRole('button', { name: 'MOVE RACK' }).click();
+  await page.getByRole('button', { name: 'Move rack', exact: true }).click();
   expect((await moveRes).status()).toBe(200);
   await expect(page.getByText('180° S').first()).toBeVisible();
 
-  // 8. Edit Rack name & u_capacity
-  await page.locator('[id^="rack-card-"]').first().hover();
-  await page
-    .getByRole('button', { name: `Edit ${rackName}` })
-    .click();
+  // 8. Edit Rack name & u_capacity via Rack details panel
+  if (!(await page.locator('[aria-label="Rack details"]').isVisible())) {
+    await page.locator('[id^="rack-card-"]').first().getByText(rackName).first().click();
+  }
+  await page.getByRole('button', { name: 'Edit rack', exact: true }).click();
   await page.getByLabel('Rack name').fill(renamedRack);
   await page.getByLabel('Capacity (U)').fill('48');
   const updateRackRes = page.waitForResponse(
@@ -142,22 +145,26 @@ test('Phase 2 & 3 live asset topology, room map, walkway, and rack lifecycle', a
       res.url().includes('/api/v1/asset-topology/racks/') &&
       !res.url().includes('/location')
   );
-  await page.getByRole('button', { name: 'SAVE CHANGES' }).click();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   expect((await updateRackRes).status()).toBe(200);
   await expect(page.getByText(renamedRack).first()).toBeVisible();
   await expect(page.getByText('0/48U').first()).toBeVisible();
 
-  // 9. Drag-and-drop Rack onto Unmapped Drawer to unplace
+  // 9. Drag-and-drop Rack onto Left Rail to unplace
   const rackCard = page.locator('[id^="rack-card-"]').first();
-  const drawerHeader = page.getByRole('button', { name: /UNMAPPED ASSETS/i });
-  await rackCard.dragTo(drawerHeader);
-  await expect(page.getByText('RE-LOCATION ASSET // VERIFICATION')).toBeVisible();
+  const railDropTarget = page.locator(
+    'aside[aria-label="Topology and unmapped assets"]'
+  );
+  await rackCard.dragTo(railDropTarget);
+  await expect(page.getByText(/Confirm Movement for RACK/i)).toBeVisible();
   const unplaceRes = page.waitForResponse(
     (res) =>
       res.request().method() === 'DELETE' &&
       res.url().includes('/location')
   );
-  await page.getByRole('button', { name: 'CONFIRM MOVEMENT' }).click();
+  await page
+    .getByRole('button', { name: 'Confirm Movement', exact: true })
+    .click();
   expect((await unplaceRes).status()).toBe(200);
   await expect(page.locator('[id^="rack-card-"]')).toHaveCount(0);
 
@@ -197,7 +204,7 @@ test('Phase 4 live node registration, placement, detail panels, unmap & retire, 
       res.url().includes('/api/v1/asset-topology/data-centers/') &&
       res.url().endsWith('/sites')
   );
-  await page.getByRole('button', { name: 'CREATE SITE' }).click();
+  await page.getByRole('button', { name: 'Create site', exact: true }).click();
   expect((await createSiteRes).status()).toBe(201);
 
   await createRoomFromSitePanel(page, roomName, '4000', '3000', '1000');
@@ -208,12 +215,12 @@ test('Phase 4 live node registration, placement, detail panels, unmap & retire, 
       res.request().method() === 'POST' &&
       res.url().includes('/racks')
   );
-  await page.getByRole('button', { name: 'CREATE RACK' }).click();
+  await page.getByRole('button', { name: 'Create rack', exact: true }).click();
   expect((await createRackRes).status()).toBe(201);
   await expect(page.getByText(rackName).first()).toBeVisible();
 
-  // 2. Register Node 1 via Header button -> verify required indicator & separated Drawer lanes
-  await page.getByRole('button', { name: 'Register New Node' }).click();
+  // 2. Register Node 1 via Header button -> verify required indicator & separated Unmapped lanes
+  await page.getByRole('button', { name: 'Register Node', exact: true }).click();
   const assetNameInput = page.getByLabel(/Node name/i);
   await expect(assetNameInput).toHaveAttribute('required', '');
   await assetNameInput.fill(node1Name);
@@ -223,9 +230,13 @@ test('Phase 4 live node registration, placement, detail panels, unmap & retire, 
       res.request().method() === 'POST' &&
       res.url().endsWith('/api/v1/asset-topology/assets')
   );
-  await page.getByRole('button', { name: 'REGISTER NODE' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Register Node', exact: true })
+    .click();
   expect((await registerNode1Res).status()).toBe(201);
 
+  await page.getByRole('tab', { name: /Unmapped/i }).click();
   await expect(
     page.getByRole('region', { name: 'Unplaced Racks' })
   ).toBeVisible();
@@ -247,7 +258,7 @@ test('Phase 4 live node registration, placement, detail panels, unmap & retire, 
       res.url().includes('/api/v1/asset-topology/assets/') &&
       !res.url().includes('/placement')
   );
-  await page.getByRole('button', { name: 'SAVE CHANGES' }).click();
+  await page.getByRole('button', { name: 'Save Changes', exact: true }).click();
   expect((await updateNodeRes).status()).toBe(200);
   await expect(page.getByText(`SN-${suffix}-ED`).first()).toBeVisible();
   await expect(page.getByText('N/A').first()).toBeVisible();
@@ -261,13 +272,17 @@ test('Phase 4 live node registration, placement, detail panels, unmap & retire, 
   expect(targetRackVal).toBeTruthy();
   await targetRackSelect.selectOption(targetRackVal!);
   await page.getByRole('button', { name: 'U5', exact: true }).click();
-  await page.getByRole('button', { name: 'REVIEW MOVEMENT' }).click();
+  await page
+    .getByRole('button', { name: 'Review Movement', exact: true })
+    .click();
   const placeNode1Res = page.waitForResponse(
     (res) =>
       res.request().method() === 'POST' &&
       res.url().includes('/placement')
   );
-  await page.getByRole('button', { name: 'CONFIRM MOVEMENT' }).click();
+  await page
+    .getByRole('button', { name: 'Confirm Movement', exact: true })
+    .click();
   expect((await placeNode1Res).status()).toBe(201);
 
   const rackCard = page.locator('[id^="rack-card-"]').first();
@@ -276,111 +291,205 @@ test('Phase 4 live node registration, placement, detail panels, unmap & retire, 
 
   // Open RackDetailPanel by clicking rack header & verify placed node + history
   await rackCard.getByText(rackName).first().click();
-  await expect(page.getByText('PLACED NODES (1)')).toBeVisible();
-  await expect(page.getByText('LOCATION HISTORY')).toBeVisible();
+  const rackDetailsPanel = page.locator('[aria-label="Rack details"]');
+  await expect(
+    rackDetailsPanel.getByText('Placed nodes', { exact: true })
+  ).toBeVisible();
+  await expect(
+    rackDetailsPanel.getByText('Location history', { exact: true })
+  ).toBeVisible();
 
   // Select Node 1 from RackCard, verify sidebar highlight still works after canvas node click, then re-select Node 1
   await rackCard
     .locator('.draggable-node', { hasText: node1EditedName })
     .click();
+  await page.getByRole('tab', { name: 'Topology', exact: true }).click();
   const sidebarRackBtn = page
     .locator('aside')
     .getByRole('button', { name: rackName, exact: true });
   await sidebarRackBtn.click();
-  await expect(sidebarRackBtn).toHaveClass(/bg-cyan\/10/);
+  await expect(sidebarRackBtn).toHaveClass(/bg-primary\/10/);
   await rackCard
     .locator('.draggable-node', { hasText: node1EditedName })
     .click();
 
-  // 5. Retire while placed -> direct RETIRE NODE disabled -> Unmap & Retire Node Now
+  // 5. Retire while placed -> direct Retire Node disabled -> Unmap & Retire Node Now (or graceful 503 Pending Ops fallback)
   await page.getByRole('button', { name: 'Retire node' }).click();
   await expect(
-    page.getByRole('button', { name: 'RETIRE NODE', exact: true })
+    page.getByRole('button', { name: 'Retire Node', exact: true })
   ).toBeDisabled();
-  const unmapBeforeRetireRes = page.waitForResponse(
+  const unmapBeforeRetirePromise = page.waitForResponse(
     (res) =>
       res.request().method() === 'DELETE' &&
       res.url().includes('/placement')
   );
-  const retireNode1Res = page.waitForResponse(
-    (res) =>
-      res.request().method() === 'POST' &&
-      res.url().includes('/retire')
-  );
+  const retireNode1Promise = page
+    .waitForResponse(
+      (res) =>
+        res.request().method() === 'POST' &&
+        res.url().includes('/retire')
+    )
+    .catch(() => null);
   await page
     .getByRole('button', { name: 'Unmap & Retire Node Now', exact: true })
     .click();
-  expect((await unmapBeforeRetireRes).status()).toBe(204);
-  expect((await retireNode1Res).status()).toBe(204);
-  await expect(page.getByText('RETIRED').first()).toBeVisible();
+  const unmapBeforeRetireStatus = (await unmapBeforeRetirePromise).status();
+  expect([204, 503]).toContain(unmapBeforeRetireStatus);
 
-  // Verify retired node appears inside the RETIRED ASSETS tab (Retired Rooms + Retired Nodes lanes)
-  await page.getByRole('button', { name: /RETIRED ASSETS/i }).click();
-  await expect(
-    page.getByRole('region', { name: 'Retired Rooms' })
-  ).toBeVisible();
-  const retiredNodesLane = page.getByRole('region', {
-    name: 'Retired Nodes',
-  });
-  await expect(retiredNodesLane).toBeVisible();
-  await expect(retiredNodesLane.getByText(node1EditedName)).toBeVisible();
+  if (unmapBeforeRetireStatus === 204) {
+    const retireNode1Res = await retireNode1Promise;
+    expect(retireNode1Res?.status()).toBe(204);
+    await expect(page.getByText('RETIRED').first()).toBeVisible();
 
-  // 6. Register Node 2, auto-opens UNMAPPED ASSETS tab, drag onto RackCard -> U3 -> drag back to Drawer -> unplaced Retire
-  await page.getByRole('button', { name: 'Register New Node' }).click();
-  await page.getByLabel(/Node name/i).fill(node2Name);
-  const registerNode2Res = page.waitForResponse(
-    (res) =>
-      res.request().method() === 'POST' &&
-      res.url().endsWith('/api/v1/asset-topology/assets')
-  );
-  await page.getByRole('button', { name: 'REGISTER NODE' }).click();
-  expect((await registerNode2Res).status()).toBe(201);
+    // Verify retired node appears inside the Show retired exclusive view
+    await page.getByRole('tab', { name: /Unmapped/i }).click();
+    await page
+      .getByRole('button', { name: 'Show retired', exact: true })
+      .click();
+    await expect(
+      page.getByRole('region', { name: 'Retired Rooms' })
+    ).toBeVisible();
+    const retiredNodesLane = page.getByRole('region', {
+      name: 'Retired Nodes',
+    });
+    await expect(retiredNodesLane).toBeVisible();
+    await expect(retiredNodesLane.getByText(node1EditedName)).toBeVisible();
 
-  // Close NodeDetailPanel temporarily so canvas & RackCard are unobstructed for drag
-  await page.getByRole('button', { name: 'Close node panel' }).click();
-  const node2Card = unplacedNodesLane.locator('[role="button"]', {
-    hasText: node2Name,
-  });
-  await expect(node2Card).toBeVisible();
-  await node2Card.dragTo(rackCard);
-  await page.getByRole('button', { name: 'U3', exact: true }).click();
-  await page.getByRole('button', { name: 'REVIEW MOVEMENT' }).click();
-  const placeNode2Res = page.waitForResponse(
-    (res) =>
-      res.request().method() === 'POST' &&
-      res.url().includes('/placement')
-  );
-  await page.getByRole('button', { name: 'CONFIRM MOVEMENT' }).click();
-  expect((await placeNode2Res).status()).toBe(201);
-  await expect(rackCard.getByText(node2Name)).toBeVisible();
+    // Switch back to Unmapped active view, register Node 2, drag onto RackCard -> U3 -> drag back to Rail -> unplaced Retire
+    await page
+      .getByRole('button', { name: /Showing retired only/i })
+      .click();
+    await page
+      .getByRole('button', { name: 'Register Node', exact: true })
+      .click();
+    await page.getByLabel(/Node name/i).fill(node2Name);
+    const registerNode2Res = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'POST' &&
+        res.url().endsWith('/api/v1/asset-topology/assets')
+    );
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Register Node', exact: true })
+      .click();
+    expect((await registerNode2Res).status()).toBe(201);
 
-  // Drag placed Node 2 back to Drawer header to unmap
-  const drawerHeader = page.getByRole('button', { name: /UNMAPPED ASSETS/i });
-  await rackCard
-    .locator('.draggable-node', { hasText: node2Name })
-    .dragTo(drawerHeader);
-  const dragUnmapRes = page.waitForResponse(
-    (res) =>
-      res.request().method() === 'DELETE' &&
-      res.url().includes('/placement')
-  );
-  await page.getByRole('button', { name: 'CONFIRM MOVEMENT' }).click();
-  expect((await dragUnmapRes).status()).toBe(204);
-  await expect(unplacedNodesLane.getByText(node2Name)).toBeVisible();
+    await page.getByRole('button', { name: 'Close node panel' }).click();
+    const node2Card = unplacedNodesLane.locator('[role="button"]', {
+      hasText: node2Name,
+    });
+    await expect(node2Card).toBeVisible();
+    await node2Card.dragTo(rackCard);
+    await page.getByRole('button', { name: 'U3', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Review Movement', exact: true })
+      .click();
+    const placeNode2Res = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'POST' &&
+        res.url().includes('/placement')
+    );
+    await page
+      .getByRole('button', { name: 'Confirm Movement', exact: true })
+      .click();
+    expect((await placeNode2Res).status()).toBe(201);
+    await expect(rackCard.getByText(node2Name)).toBeVisible();
 
-  // Select Node 2 from drawer and retire directly (now unplaced)
-  await node2Card.click();
-  await page.getByRole('button', { name: 'Retire node' }).click();
-  const retireNode2Res = page.waitForResponse(
-    (res) =>
-      res.request().method() === 'POST' &&
-      res.url().includes('/retire')
-  );
-  await page.getByRole('button', { name: 'RETIRE NODE', exact: true }).click();
-  expect((await retireNode2Res).status()).toBe(204);
+    // Drag placed Node 2 back to Left Rail to unmap
+    const railDropTarget = page.locator(
+      'aside[aria-label="Topology and unmapped assets"]'
+    );
+    await rackCard
+      .locator('.draggable-node', { hasText: node2Name })
+      .dragTo(railDropTarget);
+    const dragUnmapPromise = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'DELETE' &&
+        res.url().includes('/placement')
+    );
+    await page
+      .getByRole('button', { name: 'Confirm Movement', exact: true })
+      .click();
+    const dragUnmapStatus = (await dragUnmapPromise).status();
+    expect([204, 503]).toContain(dragUnmapStatus);
+
+    if (dragUnmapStatus === 204) {
+      await expect(unplacedNodesLane.getByText(node2Name)).toBeVisible();
+      await node2Card.click();
+      await expect(
+      page.locator('[aria-label="Node details"]').getByText('UNPLACED')
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Retire node' }).click();
+      const retireNode2Res = page.waitForResponse(
+        (res) =>
+          res.request().method() === 'POST' &&
+          res.url().includes('/retire')
+      );
+      await page
+        .getByRole('button', { name: 'RETIRE NODE', exact: true })
+        .click();
+      expect((await retireNode2Res).status()).toBe(204);
+    }
+  } else {
+    // Staging Fleet gate unavailable -> modal auto-closes & queues operation into Pending Ops
+    await expect(
+      page.getByText(/Unmap is pending in Fleet gate/i)
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Close node panel' }).click();
+
+    await page
+      .getByRole('button', { name: 'Register Node', exact: true })
+      .click();
+    await page.getByLabel(/Node name/i).fill(node2Name);
+    const registerNode2Res = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'POST' &&
+        res.url().endsWith('/api/v1/asset-topology/assets')
+    );
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Register Node', exact: true })
+      .click();
+    expect((await registerNode2Res).status()).toBe(201);
+
+    await expect(
+      page.locator('[aria-label="Node details"]').getByText('UNPLACED')
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Retire node' }).click();
+    const retireNode2Promise = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'POST' &&
+        res.url().includes('/retire')
+    );
+    await page
+      .getByRole('button', { name: 'RETIRE NODE', exact: true })
+      .click();
+    const retireNode2Status = (await retireNode2Promise).status();
+    expect([204, 503]).toContain(retireNode2Status);
+    if (retireNode2Status === 503) {
+      await expect(
+        page.getByText(/Operation is pending in Fleet gate/i).first()
+      ).toBeVisible();
+    }
+
+    await page.getByRole('tab', { name: /Unmapped/i }).click();
+    await page
+      .getByRole('button', { name: 'Show retired', exact: true })
+      .click();
+    await expect(
+      page.getByRole('region', { name: 'Retired Rooms' })
+    ).toBeVisible();
+    const retiredNodesLane = page.getByRole('region', {
+      name: 'Retired Nodes',
+    });
+    await expect(retiredNodesLane).toBeVisible();
+    if (retireNode2Status === 204) {
+      await expect(retiredNodesLane.getByText(node2Name)).toBeVisible();
+    }
+  }
 
   // 7. Pending Ops recovery modal check
-  await page.getByRole('button', { name: /Pending Ops/i }).click();
+  await page.getByRole('button', { name: /^Pending Ops/i }).click();
   await expect(
     page.getByText('Pending node lifecycle operations')
   ).toBeVisible();
@@ -410,20 +519,22 @@ test('Phase 4 live node registration, placement, detail panels, unmap & retire, 
   }
   await page.getByRole('button', { name: 'Close modal', exact: true }).click();
 
-  // 8. Cleanup: Unplace temp Rack via RackDetailPanel, then retire temp Room
-  await rackCard.getByText(rackName).first().click();
-  await page.getByRole('button', { name: 'Unplace rack' }).click();
-  const unplaceRackRes = page.waitForResponse(
-    (res) =>
-      res.request().method() === 'DELETE' &&
-      res.url().includes('/location')
-  );
-  await page.getByRole('button', { name: 'UNPLACE RACK', exact: true }).click();
-  expect((await unplaceRackRes).status()).toBe(200);
-  await expect(page.locator('[id^="rack-card-"]')).toHaveCount(0);
+  // 8. Cleanup when unmap succeeded cleanly
+  if (unmapBeforeRetireStatus === 204) {
+    await rackCard.getByText(rackName).first().click();
+    await page.getByRole('button', { name: 'Unplace rack' }).click();
+    const unplaceRackRes = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'DELETE' &&
+        res.url().includes('/location')
+    );
+    await page.getByRole('button', { name: 'UNPLACE RACK', exact: true }).click();
+    expect((await unplaceRackRes).status()).toBe(200);
+    await expect(page.locator('[id^="rack-card-"]')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Close rack panel', exact: true }).click();
-  await retireCurrentRoom(page);
+    await page.getByRole('button', { name: 'Close rack panel', exact: true }).click();
+    await retireCurrentRoom(page);
+  }
 });
 
 test('Phase 5 live QR mapping, QR lookup resolution, bulk PDF/SVG label export, and QR deactivation', async ({
@@ -447,7 +558,7 @@ test('Phase 5 live QR mapping, QR lookup resolution, bulk PDF/SVG label export, 
       res.url().includes('/api/v1/asset-topology/data-centers/') &&
       res.url().endsWith('/sites')
   );
-  await page.getByRole('button', { name: 'CREATE SITE' }).click();
+  await page.getByRole('button', { name: 'Create site', exact: true }).click();
   expect((await createSiteRes).status()).toBe(201);
 
   await createRoomFromSitePanel(page, roomName, '4000', '3000', '1000');
@@ -458,17 +569,20 @@ test('Phase 5 live QR mapping, QR lookup resolution, bulk PDF/SVG label export, 
       res.request().method() === 'POST' &&
       res.url().includes('/racks')
   );
-  await page.getByRole('button', { name: 'CREATE RACK' }).click();
+  await page.getByRole('button', { name: 'Create rack', exact: true }).click();
   expect((await createRackRes).status()).toBe(201);
 
-  await page.getByRole('button', { name: 'Register New Node' }).click();
+  await page.getByRole('button', { name: 'Register Node', exact: true }).click();
   await page.getByLabel(/Node name/i).fill(nodeName);
   const registerNodeRes = page.waitForResponse(
     (res) =>
       res.request().method() === 'POST' &&
       res.url().endsWith('/api/v1/asset-topology/assets')
   );
-  await page.getByRole('button', { name: 'REGISTER NODE' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Register Node', exact: true })
+    .click();
   expect((await registerNodeRes).status()).toBe(201);
 
   // Place temp Node at U2 in temp Rack so QR Lookup tests real placed location
@@ -479,23 +593,20 @@ test('Phase 5 live QR mapping, QR lookup resolution, bulk PDF/SVG label export, 
     .getAttribute('value');
   await p5TargetRack.selectOption(p5TargetRackVal!);
   await page.getByRole('button', { name: 'U2', exact: true }).click();
-  await page.getByRole('button', { name: 'REVIEW MOVEMENT' }).click();
+  await page
+    .getByRole('button', { name: 'Review Movement', exact: true })
+    .click();
   const placeP5NodeRes = page.waitForResponse(
     (res) =>
       res.request().method() === 'POST' &&
       res.url().includes('/placement')
   );
-  await page.getByRole('button', { name: 'CONFIRM MOVEMENT' }).click();
+  await page
+    .getByRole('button', { name: 'Confirm Movement', exact: true })
+    .click();
   expect((await placeP5NodeRes).status()).toBe(201);
 
   // 2. Generate Node QR via NodeDetailPanel header button matching RackDetailPanel
-  const collapseDrawerBtn = page.getByRole('button', {
-    name: 'Collapse drawer',
-    exact: true,
-  });
-  if (await collapseDrawerBtn.isVisible()) {
-    await collapseDrawerBtn.click();
-  }
   await page.getByRole('button', { name: 'Manage node QR', exact: true }).click();
   const assignNodeQrResPromise = page.waitForResponse(
     (res) =>
@@ -550,9 +661,12 @@ test('Phase 5 live QR mapping, QR lookup resolution, bulk PDF/SVG label export, 
   );
   await page.getByRole('button', { name: 'Resolve QR', exact: true }).click();
   expect((await resolveRackRes).status()).toBe(200);
-  await expect(page.getByText(rackName).first()).toBeVisible();
-  await expect(page.getByText(/C1·R1/)).toBeVisible();
-  await expect(page.getByText('Unplaced (in drawer)')).toHaveCount(0);
+  const qrLookupDialog = page.getByRole('dialog');
+  await expect(qrLookupDialog.getByText(rackName).first()).toBeVisible();
+  await expect(qrLookupDialog.getByText(/C1·R1/)).toBeVisible();
+  await expect(
+    qrLookupDialog.getByText('Unplaced (in Unmapped rail)')
+  ).toHaveCount(0);
 
   await page.getByLabel('QR value').fill(nodeQrValue);
   const resolvePlacedNodeRes = page.waitForResponse(
@@ -562,14 +676,16 @@ test('Phase 5 live QR mapping, QR lookup resolution, bulk PDF/SVG label export, 
   );
   await page.getByRole('button', { name: 'Resolve QR', exact: true }).click();
   expect((await resolvePlacedNodeRes).status()).toBe(200);
-  await expect(page.getByText(nodeName).first()).toBeVisible();
-  await expect(page.getByText(`U2 · ${rackName}`)).toBeVisible();
-  await expect(page.getByText('Unplaced (in drawer)')).toHaveCount(0);
+  await expect(qrLookupDialog.getByText(nodeName).first()).toBeVisible();
+  await expect(qrLookupDialog.getByText(`U2 · ${rackName}`)).toBeVisible();
+  await expect(
+    qrLookupDialog.getByText('Unplaced (in Unmapped rail)')
+  ).toHaveCount(0);
 
   await page
     .getByRole('button', { name: 'Open in workspace', exact: true })
     .click();
-  await expect(page.getByText('NODE DETAIL PROFILE')).toBeVisible();
+  await expect(page.locator('[aria-label="Node details"]')).toBeVisible();
 
   // 5. Bulk Label Export (SVG & PDF) for selected Rack + Node
   await page.getByRole('button', { name: /Bulk Label Export/i }).click();
@@ -608,7 +724,7 @@ test('Phase 5 live QR mapping, QR lookup resolution, bulk PDF/SVG label export, 
   await page.getByRole('button', { name: 'Close modal', exact: true }).click();
 
   // 6. Deactivate Node QR (NodeDetailPanel is still open from step 4) & confirm QR Lookup returns 404 inline state
-  await expect(page.getByText('NODE DETAIL PROFILE')).toBeVisible();
+  await expect(page.locator('[aria-label="Node details"]')).toBeVisible();
   await page.getByRole('button', { name: 'Manage node QR', exact: true }).click();
   await page
     .getByRole('button', { name: 'Deactivate QR', exact: true })
@@ -637,38 +753,40 @@ test('Phase 5 live QR mapping, QR lookup resolution, bulk PDF/SVG label export, 
   await expect(page.getByText('QR code not found or inactive')).toBeVisible();
   await page.getByRole('button', { name: 'Close modal', exact: true }).click();
 
-  // 7. Cleanup: unmap & retire temp Node, unplace temp Rack, retire temp Room
+  // 7. Cleanup: unmap & retire temp Node, unplace temp Rack, retire temp Room (tolerant of staging Fleet gate 503)
   await page.getByRole('button', { name: 'Retire node' }).click();
-  const unmapP5NodeRes = page.waitForResponse(
+  const unmapP5NodePromise = page.waitForResponse(
     (res) =>
       res.request().method() === 'DELETE' &&
       res.url().includes('/placement')
   );
-  const retireNodeRes = page.waitForResponse(
-    (res) =>
-      res.request().method() === 'POST' &&
-      res.url().includes('/retire')
-  );
   await page
     .getByRole('button', { name: 'Unmap & Retire Node Now', exact: true })
     .click();
-  expect((await unmapP5NodeRes).status()).toBe(204);
-  expect((await retireNodeRes).status()).toBe(204);
+  const unmapP5Status = (await unmapP5NodePromise).status();
+  expect([204, 503]).toContain(unmapP5Status);
 
-  await page.getByRole('button', { name: 'Close node panel' }).click();
-  if (!(await page.getByText('RACK DETAIL PROFILE').isVisible())) {
-    await rackCard.getByText(rackName).first().click();
+  if (unmapP5Status === 204) {
+    await expect(page.getByText('RETIRED').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Close node panel' }).click();
+    if (!(await page.locator('[aria-label="Rack details"]').isVisible())) {
+      await rackCard.getByText(rackName).first().click();
+    }
+    await page.getByRole('button', { name: 'Unplace rack' }).click();
+    const unplaceRackRes = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'DELETE' &&
+        res.url().includes('/location')
+    );
+    await page.getByRole('button', { name: 'UNPLACE RACK', exact: true }).click();
+    expect((await unplaceRackRes).status()).toBe(200);
+    await page.getByRole('button', { name: 'Close rack panel', exact: true }).click();
+    await retireCurrentRoom(page);
+  } else {
+    await expect(
+      page.getByText(/Unmap is pending in Fleet gate/i)
+    ).toBeVisible();
   }
-  await page.getByRole('button', { name: 'Unplace rack' }).click();
-  const unplaceRackRes = page.waitForResponse(
-    (res) =>
-      res.request().method() === 'DELETE' &&
-      res.url().includes('/location')
-  );
-  await page.getByRole('button', { name: 'UNPLACE RACK', exact: true }).click();
-  expect((await unplaceRackRes).status()).toBe(200);
-  await page.getByRole('button', { name: 'Close rack panel', exact: true }).click();
-  await retireCurrentRoom(page);
 });
 
 test('Phase 6 read-only mode hides all management controls for asset:read-only principal', async ({
@@ -710,8 +828,8 @@ test('Phase 6 read-only mode hides all management controls for asset:read-only p
   const hiddenHeaderAndToolbarLabels = [
     'Pending Ops',
     'Bulk Label Export',
-    'Register New Node',
-    'Register New Rack',
+    'Register Node',
+    'Register Rack',
     'New site',
     'Toggle walkway edit mode',
     'Edit room dimensions',
@@ -722,35 +840,27 @@ test('Phase 6 read-only mode hides all management controls for asset:read-only p
     ).toHaveCount(0);
   }
 
-  const expandDrawerBtn = page.getByRole('button', {
-    name: 'Expand drawer',
-    exact: true,
-  });
-  if ((await expandDrawerBtn.count()) > 0) {
-    await expandDrawerBtn.click();
-    await expect(page.getByRole('button', { name: '+ Node' })).toHaveCount(0);
-    await expect(
-      page.getByRole('button', { name: 'Register New Node' })
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole('button', { name: 'Register New Rack' })
-    ).toHaveCount(0);
-  }
+  await page.getByRole('tab', { name: /Unmapped/i }).click();
+  await expect(page.getByRole('button', { name: '+ Node' })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Register Node', exact: true })
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Register Rack', exact: true })
+  ).toHaveCount(0);
 
-  await expect(page.getByRole('button', { name: 'Edit site' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'ADD ROOM' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Edit room' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add room' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Retire room' })).toHaveCount(
     0
   );
   await expect(
-    page.getByRole('button', { name: 'Edit walkways' })
+    page.getByRole('button', { name: 'Walkways' })
   ).toHaveCount(0);
 
   const firstRackCard = page.locator('[id^="rack-card-"]').first();
   if ((await firstRackCard.count()) > 0) {
     await firstRackCard.click();
-    await expect(page.getByText('RACK DETAIL PROFILE')).toBeVisible();
+    await expect(page.locator('[aria-label="Rack details"]')).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Manage rack QR' })
     ).toHaveCount(0);
@@ -763,7 +873,457 @@ test('Phase 6 read-only mode hides all management controls for asset:read-only p
     await expect(page.getByRole('button', { name: 'Unplace rack' })).toHaveCount(
       0
     );
+    await expect(page.getByRole('button', { name: 'Retire rack' })).toHaveCount(
+      0
+    );
   }
+});
+
+test('Phase 8 live QR reload persistence, lifecycle retire/unretire, and drag-to-unretire flows', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString().slice(-6);
+  const siteName = `E2E-P8-Site-${suffix}`;
+  const roomName = `E2E-P8-Room-${suffix}`;
+  const rackName = `E2E-P8-Rack-${suffix}`;
+  const nodeName = `e2e-p8-node-${suffix}`;
+
+  await signIn(page, ADMIN_IDENTIFIER!, ADMIN_PASSWORD!);
+  await page.goto('/assets');
+
+  // 1. Setup temp Site, Room (4x3 cells), Rack at C1·R1
+  await page.getByRole('button', { name: 'New site' }).click();
+  await page.getByLabel('Site name').fill(siteName);
+  const createSiteRes = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' &&
+      res.url().includes('/api/v1/asset-topology/data-centers/') &&
+      res.url().endsWith('/sites')
+  );
+  await page.getByRole('button', { name: 'Create site', exact: true }).click();
+  expect((await createSiteRes).status()).toBe(201);
+
+  await createRoomFromSitePanel(page, roomName, '4000', '3000', '1000');
+  await page.getByLabel('Place rack at C1·R1').click();
+  await page.getByLabel('Rack name').fill(rackName);
+  const createRackRes = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' &&
+      res.url().includes('/racks')
+  );
+  await page.getByRole('button', { name: 'Create rack', exact: true }).click();
+  expect((await createRackRes).status()).toBe(201);
+
+  // 2. Verify Model ID helper warning, register Node (blank Model ID), and place at U2
+  await page.getByRole('button', { name: 'Register Node', exact: true }).click();
+  await expect(
+    page.getByText(
+      'Must match an existing Asset Model ID in the backend catalog; leave blank if unknown.'
+    )
+  ).toBeVisible();
+  await page.getByLabel(/Node name/i).fill(nodeName);
+  const registerNodeRes = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' &&
+      res.url().endsWith('/api/v1/asset-topology/assets')
+  );
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Register Node', exact: true })
+    .click();
+  expect((await registerNodeRes).status()).toBe(201);
+
+  await page.getByRole('button', { name: 'Place or move node' }).click();
+  const targetRackSelect = page.getByLabel('Target rack');
+  const targetRackVal = await targetRackSelect
+    .locator('option', { hasText: rackName })
+    .getAttribute('value');
+  expect(targetRackVal).toBeTruthy();
+  await targetRackSelect.selectOption(targetRackVal!);
+  await page.getByRole('button', { name: 'U2', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Review Movement', exact: true })
+    .click();
+  const placeNodeRes = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' &&
+      res.url().includes('/placement')
+  );
+  await page
+    .getByRole('button', { name: 'Confirm Movement', exact: true })
+    .click();
+  expect((await placeNodeRes).status()).toBe(201);
+
+  // 3. Assign QR to Node & Rack -> reload page -> verify both QRs hydrate -> deactivate both
+  await page.getByRole('button', { name: 'Manage node QR', exact: true }).click();
+  const assignNodeQrPromise = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' &&
+      res.url().includes('/api/v1/asset-topology/assets/') &&
+      res.url().endsWith('/qr')
+  );
+  await page.getByRole('button', { name: 'Generate QR', exact: true }).click();
+  const assignNodeQrRes = await assignNodeQrPromise;
+  expect(assignNodeQrRes.status()).toBe(200);
+  const nodeQrValue = (
+    (await assignNodeQrRes.json()) as { data: { qr_value: string } }
+  ).data.qr_value;
+  await page.getByRole('button', { name: 'Close modal', exact: true }).click();
+
+  const rackCard = page.locator('[id^="rack-card-"]').first();
+  await rackCard.getByText(rackName).first().click();
+  await page.getByRole('button', { name: 'Manage rack QR', exact: true }).click();
+  const assignRackQrPromise = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' &&
+      res.url().includes('/api/v1/asset-topology/racks/') &&
+      res.url().endsWith('/qr')
+  );
+  await page.getByRole('button', { name: 'Generate QR', exact: true }).click();
+  const assignRackQrRes = await assignRackQrPromise;
+  expect(assignRackQrRes.status()).toBe(200);
+  const rackQrValue = (
+    (await assignRackQrRes.json()) as { data: { qr_value: string } }
+  ).data.qr_value;
+  await page.getByRole('button', { name: 'Close modal', exact: true }).click();
+
+  await page.reload();
+  const siteTreeBtn = page
+    .getByRole('button', { name: siteName, exact: true })
+    .first();
+  await expect(siteTreeBtn).toBeVisible();
+  const roomTreeBtn = page
+    .getByRole('button', { name: new RegExp(`^${roomName}\\b`) })
+    .first();
+  if (!(await roomTreeBtn.isVisible())) {
+    const expandSiteBtn = page.getByRole('button', {
+      name: `Expand ${siteName}`,
+      exact: true,
+    });
+    if (await expandSiteBtn.isVisible()) {
+      await expandSiteBtn.click();
+    } else {
+      await siteTreeBtn.click();
+    }
+  }
+  await roomTreeBtn.click();
+  const reloadedRackCard = page.locator('[id^="rack-card-"]').first();
+  await expect(reloadedRackCard.getByText(rackName).first()).toBeVisible();
+
+  await reloadedRackCard.getByText(rackName).first().click();
+  const fetchRackQrPromise = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'GET' &&
+      res.url().includes('/api/v1/asset-topology/racks/') &&
+      res.url().endsWith('/qr')
+  );
+  await page.getByRole('button', { name: 'Manage rack QR', exact: true }).click();
+  expect((await fetchRackQrPromise).status()).toBe(200);
+  await expect(
+    page.locator(`img[alt="QR mapping ${rackQrValue}"]`)
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Deactivate QR', exact: true }).click();
+  const deactivateRackQrRes = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'DELETE' &&
+      res.url().includes('/api/v1/asset-topology/racks/') &&
+      res.url().endsWith('/qr')
+  );
+  await page
+    .getByRole('button', { name: 'Confirm Deactivate', exact: true })
+    .click();
+  expect((await deactivateRackQrRes).status()).toBe(200);
+  await page.getByRole('button', { name: 'Close modal', exact: true }).click();
+
+  await reloadedRackCard
+    .locator('.draggable-node', { hasText: nodeName })
+    .click();
+  const fetchNodeQrPromise = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'GET' &&
+      res.url().includes('/api/v1/asset-topology/assets/') &&
+      res.url().endsWith('/qr')
+  );
+  await page.getByRole('button', { name: 'Manage node QR', exact: true }).click();
+  expect((await fetchNodeQrPromise).status()).toBe(200);
+  await expect(
+    page.locator(`img[alt="QR mapping ${nodeQrValue}"]`)
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Deactivate QR', exact: true }).click();
+  const deactivateNodeQrRes = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'DELETE' &&
+      res.url().includes('/api/v1/asset-topology/assets/') &&
+      res.url().endsWith('/qr')
+  );
+  await page
+    .getByRole('button', { name: 'Confirm Deactivate', exact: true })
+    .click();
+  expect((await deactivateNodeQrRes).status()).toBe(200);
+  await page.getByRole('button', { name: 'Close modal', exact: true }).click();
+
+  // 4. Register unplaced Node -> Retire -> Retired sidebar exclusive mode + filters -> drag Retired Node onto Rack (U4)
+  const retiredNodeName = `e2e-p8-retire-node-${suffix}`;
+  await page.getByRole('button', { name: 'Register Node', exact: true }).click();
+  await page.getByLabel(/Node name/i).fill(retiredNodeName);
+  const registerRetireNodeRes = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' &&
+      res.url().endsWith('/api/v1/asset-topology/assets')
+  );
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Register Node', exact: true })
+    .click();
+  expect((await registerRetireNodeRes).status()).toBe(201);
+
+  await expect(
+    page.locator('[aria-label="Node details"]').getByText('UNPLACED')
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Retire node', exact: true }).click();
+  const retireNodeRes = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' &&
+      res.url().includes('/api/v1/asset-topology/assets/') &&
+      res.url().endsWith('/retire')
+  );
+  await page.getByRole('button', { name: 'RETIRE NODE', exact: true }).click();
+  const retireNodeStatus = (await retireNodeRes).status();
+  expect([204, 503]).toContain(retireNodeStatus);
+  await page.getByRole('button', { name: 'Close node panel' }).click();
+
+  await page.getByRole('tab', { name: /Unmapped/i }).click();
+  await page.getByRole('button', { name: 'Show retired', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: /Showing retired only/i })
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    page.getByRole('region', { name: 'Unplaced Racks' })
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('region', { name: 'Unplaced Nodes' })
+  ).toHaveCount(0);
+  const retiredFilters = page.getByRole('tablist', {
+    name: 'Filter retired assets',
+  });
+  await expect(retiredFilters.getByRole('tab', { name: 'All' })).toBeVisible();
+  await expect(
+    retiredFilters.getByRole('tab', { name: /^Rooms \(/ })
+  ).toBeVisible();
+  await expect(
+    retiredFilters.getByRole('tab', { name: /^Racks \(/ })
+  ).toBeVisible();
+  await expect(
+    retiredFilters.getByRole('tab', { name: /^Nodes \(/ })
+  ).toBeVisible();
+
+  if (retireNodeStatus === 204) {
+    const retiredNodesLane = page.getByRole('region', { name: 'Retired Nodes' });
+    const retiredNodeCard = retiredNodesLane.locator('[role="button"]', {
+      hasText: retiredNodeName,
+    });
+    await expect(retiredNodeCard).toBeVisible();
+    await retiredNodeCard.dragTo(reloadedRackCard);
+    await page.getByRole('button', { name: 'U4', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Review Movement', exact: true })
+      .click();
+    const unretireNodeRes = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'POST' &&
+        res.url().includes('/api/v1/asset-topology/assets/') &&
+        res.url().endsWith('/unretire')
+    );
+    const placeRestoredNodeRes = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'POST' &&
+        res.url().includes('/placement')
+    );
+    await page
+      .getByRole('button', { name: 'Confirm Movement', exact: true })
+      .click();
+    expect((await unretireNodeRes).status()).toBe(204);
+    expect((await placeRestoredNodeRes).status()).toBe(201);
+    await expect(reloadedRackCard.getByText(retiredNodeName)).toBeVisible();
+    await expect(reloadedRackCard.getByText('U4')).toBeVisible();
+  } else {
+    await expect(
+      page.getByText(/Operation is pending in Fleet gate/i).first()
+    ).toBeVisible();
+  }
+
+  // 5. Create empty Room B + Rack B -> Unplace & Retire Rack Now -> Retired Racks -> drag Retired Rack onto C2·R1
+  const roomRetireName = `E2E-P8-RoomB-${suffix}`;
+  const rackRetireName = `E2E-P8-RackB-${suffix}`;
+  await page.getByRole('tab', { name: 'Topology', exact: true }).click();
+  await page
+    .getByRole('button', { name: siteName, exact: true })
+    .first()
+    .hover();
+  await page
+    .getByRole('button', { name: `Add room to ${siteName}` })
+    .click();
+  await fillAndSubmitRoom(page, roomRetireName, '4000', '3000', '1000');
+
+  await page.getByLabel('Place rack at C1·R1').click();
+  await page.getByLabel('Rack name').fill(rackRetireName);
+  const createRackBRes = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' &&
+      res.url().includes('/racks')
+  );
+  await page.getByRole('button', { name: 'Create rack', exact: true }).click();
+  expect((await createRackBRes).status()).toBe(201);
+
+  const rackBCard = page.locator('[id^="rack-card-"]').first();
+  if (!(await page.locator('[aria-label="Rack details"]').isVisible())) {
+    await rackBCard.getByText(rackRetireName).first().click();
+  }
+  await page.getByRole('button', { name: 'Retire rack', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Retire Rack', exact: true })
+  ).toBeDisabled();
+  const unplaceBeforeRetireRack1 = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'DELETE' &&
+      res.url().includes('/location')
+  );
+  const retireRackRes = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' &&
+      res.url().includes('/api/v1/asset-topology/racks/') &&
+      res.url().endsWith('/retire')
+  );
+  await page
+    .getByRole('button', { name: 'Unplace & Retire Rack Now', exact: true })
+    .click();
+  expect((await unplaceBeforeRetireRack1).status()).toBe(200);
+  expect((await retireRackRes).status()).toBe(204);
+
+  const rackDetailsPanel = page.locator('[aria-label="Rack details"]');
+  await expect(rackDetailsPanel.getByText('RETIRED')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Restore rack', exact: true })
+  ).toBeVisible();
+
+  // Active Unmapped lane must exclude retired Rack
+  await page.getByRole('tab', { name: /Unmapped/i }).click();
+  const exitRetiredBtn = page.getByRole('button', {
+    name: /Showing retired only/i,
+  });
+  if (await exitRetiredBtn.isVisible()) {
+    await exitRetiredBtn.click();
+  }
+  await expect(
+    page.getByRole('region', { name: 'Unplaced Racks' }).getByText(rackRetireName)
+  ).toHaveCount(0);
+
+  // Restore Rack via RackDetailPanel -> POST /racks/{id}/unretire (204) -> drag from Unplaced Racks to C2·R1
+  await page.getByRole('button', { name: 'Restore rack', exact: true }).click();
+  const unretireRackRes = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' &&
+      res.url().includes('/api/v1/asset-topology/racks/') &&
+      res.url().endsWith('/unretire')
+  );
+  await page.getByRole('button', { name: 'RESTORE RACK', exact: true }).click();
+  expect((await unretireRackRes).status()).toBe(204);
+  await page.getByRole('button', { name: 'Close rack panel', exact: true }).click();
+
+  const restoredRackCard = page
+    .getByRole('region', { name: 'Unplaced Racks' })
+    .locator('[role="button"]', { hasText: rackRetireName });
+  await expect(restoredRackCard).toBeVisible();
+
+  await restoredRackCard.dragTo(page.getByLabel('Place rack at C2·R1'));
+  const placeRestoredRackRes = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'PATCH' &&
+      res.url().includes('/location')
+  );
+  await page
+    .getByRole('button', { name: 'Confirm Movement', exact: true })
+    .click();
+  expect((await placeRestoredRackRes).status()).toBe(200);
+  await expect(page.locator('[id^="rack-card-"]').first()).toBeVisible();
+
+  // 6. Retire Rack B & Room B -> verify Retired Room card shows Site name -> drag Retired Room onto Canvas -> RESTORE ROOM -> cleanup
+  if (!(await page.locator('[aria-label="Rack details"]').isVisible())) {
+    await page
+      .locator('[id^="rack-card-"]')
+      .first()
+      .getByText(rackRetireName)
+      .first()
+      .click();
+  }
+  await page.getByRole('button', { name: 'Retire rack', exact: true }).click();
+  const unplaceBeforeRetireRack2 = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'DELETE' &&
+      res.url().includes('/location')
+  );
+  const retireRack2Res = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' &&
+      res.url().includes('/api/v1/asset-topology/racks/') &&
+      res.url().endsWith('/retire')
+  );
+  await page
+    .getByRole('button', { name: 'Unplace & Retire Rack Now', exact: true })
+    .click();
+  expect((await unplaceBeforeRetireRack2).status()).toBe(200);
+  expect((await retireRack2Res).status()).toBe(204);
+  await page.getByRole('button', { name: 'Close rack panel', exact: true }).click();
+
+  if (!(await page.locator('[aria-label="Room details"]').isVisible())) {
+    await page.getByRole('tab', { name: 'Topology', exact: true }).click();
+    await page
+      .locator('aside')
+      .getByRole('button', { name: siteName, exact: true })
+      .first()
+      .click();
+    const siteDetailsPanel = page.locator('[aria-label="Site details"]');
+    await expect(siteDetailsPanel).toBeVisible();
+    await siteDetailsPanel
+      .getByRole('button', { name: new RegExp(roomRetireName) })
+      .click();
+  }
+  await expect(page.locator('[aria-label="Room details"]')).toBeVisible();
+  await retireCurrentRoom(page);
+
+  await page.getByRole('tab', { name: /Unmapped/i }).click();
+  const showRetiredRoomsBtn = page.getByRole('button', {
+    name: 'Show retired',
+    exact: true,
+  });
+  if (await showRetiredRoomsBtn.isVisible()) {
+    await showRetiredRoomsBtn.click();
+  }
+  const retiredRoomsLane = page.getByRole('region', { name: 'Retired Rooms' });
+  const retiredRoomCard = retiredRoomsLane.locator('[role="button"]', {
+    hasText: roomRetireName,
+  });
+  await expect(retiredRoomCard).toBeVisible();
+  await expect(retiredRoomCard.getByText(siteName)).toBeVisible();
+
+  const canvasDropSurface = page
+    .locator('.react-transform-wrapper, .blueprint-grid')
+    .first();
+  await retiredRoomCard.dragTo(canvasDropSurface);
+  const unretireRoomRes = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' &&
+      res.url().includes('/api/v1/asset-topology/rooms/') &&
+      res.url().endsWith('/unretire')
+  );
+  await page.getByRole('button', { name: 'RESTORE ROOM', exact: true }).click();
+  expect((await unretireRoomRes).status()).toBe(204);
+  await expect(page.locator('[aria-label="Room details"]')).toBeVisible();
+  await expect(
+    page.locator('[aria-label="Room details"]').getByText(roomRetireName)
+  ).toBeVisible();
+
+  await retireCurrentRoom(page);
 });
 
 async function signIn(page: Page, identifier: string, password: string) {
@@ -781,7 +1341,7 @@ async function createRoomFromSitePanel(
   depthMm: string,
   snapMm: string
 ) {
-  await page.getByRole('button', { name: 'ADD ROOM', exact: true }).click();
+  await page.getByRole('button', { name: 'Add room', exact: true }).click();
   await fillAndSubmitRoom(page, name, widthMm, depthMm, snapMm);
 }
 
@@ -801,7 +1361,7 @@ async function fillAndSubmitRoom(
       res.request().method() === 'POST' &&
       res.url().includes('/rooms')
   );
-  await page.getByRole('button', { name: 'CREATE ROOM' }).click();
+  await page.getByRole('button', { name: 'Create room', exact: true }).click();
   expect((await createRoomRes).status()).toBe(201);
 }
 
@@ -812,6 +1372,9 @@ async function retireCurrentRoom(page: Page) {
       res.request().method() === 'DELETE' &&
       res.url().includes('/api/v1/asset-topology/rooms/')
   );
-  await page.getByRole('button', { name: 'RETIRE ROOM', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Retire room', exact: true })
+    .click();
   expect((await retireRes).status()).toBe(204);
 }
