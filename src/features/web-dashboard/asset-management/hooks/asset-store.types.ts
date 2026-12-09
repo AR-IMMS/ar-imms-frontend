@@ -74,6 +74,20 @@ export type LifecycleModalState = {
   siteId?: string | null;
 } | null;
 
+export type PurgeEntityType = 'site' | 'room' | 'rack' | 'node';
+
+export type PurgeModalState = {
+  entityType: PurgeEntityType;
+  entityId: string;
+  displayName: string;
+  siteId?: string | null;
+  activeRackCount?: number;
+  isPlaced?: boolean;
+  placedNodeCount?: number;
+  isMaintenance?: boolean;
+  hasPendingOp?: boolean;
+} | null;
+
 export interface ConfirmMoveTargetCoords {
   siteCode: string | null;
   roomCode: string | null;
@@ -154,6 +168,7 @@ export interface AssetStoreState {
   relocateRackModalState: RelocateRackModalState;
   assetModalState: AssetModalState;
   lifecycleModalState: LifecycleModalState;
+  purgeModalState: PurgeModalState;
   assignNodeModalState: AssignNodeModalState;
   confirmMoveModalState: ConfirmMoveModalState;
   pendingLifecycleOpsOpen: boolean;
@@ -199,6 +214,7 @@ export interface AssetStoreState {
   setRelocateRackModalState: (_state: RelocateRackModalState) => void;
   setAssetModalState: (_state: AssetModalState) => void;
   setLifecycleModalState: (_state: LifecycleModalState) => void;
+  setPurgeModalState: (_state: PurgeModalState) => void;
   setAssignNodeModalState: (_state: AssignNodeModalState) => void;
   setConfirmMoveModalState: (_state: ConfirmMoveModalState) => void;
   setPendingLifecycleOpsOpen: (_isOpen: boolean) => void;

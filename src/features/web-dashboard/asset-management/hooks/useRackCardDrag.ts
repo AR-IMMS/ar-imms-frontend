@@ -14,11 +14,13 @@ export function useRackCardDrag({
   roomId,
   displayName,
   isInteractive,
+  pendingNodeIds,
 }: {
   rack: RoomMapRack;
   roomId: string;
   displayName: string;
   isInteractive: boolean;
+  pendingNodeIds: ReadonlySet<string>;
 }) {
   const draggedAsset = useAssetStore((s) => s.draggedAsset);
   const setDraggedAsset = useAssetStore((s) => s.setDraggedAsset);
@@ -27,6 +29,21 @@ export function useRackCardDrag({
   const setAssignNodeModalState = useAssetStore(
     (s) => s.setAssignNodeModalState
   );
+  const setPendingLifecycleOpsOpen = useAssetStore(
+    (s) => s.setPendingLifecycleOpsOpen
+  );
+
+  const showPendingNodeToast = () => {
+    toast.warning(
+      'This node has a pending Fleet gate operation. Resolve it in Pending Ops first.',
+      {
+        action: {
+          label: 'Open Pending Ops',
+          onClick: () => setPendingLifecycleOpsOpen(true),
+        },
+      }
+    );
+  };
 
   const moveRackMutation = useMoveRackMutation();
   const [isResolvingRotate, setIsResolvingRotate] = useState(false);
@@ -97,6 +114,11 @@ export function useRackCardDrag({
       e.preventDefault();
       return;
     }
+    if (pendingNodeIds.has(assetId)) {
+      e.preventDefault();
+      showPendingNodeToast();
+      return;
+    }
     e.stopPropagation();
     setDraggedAsset({
       type: 'node',
@@ -122,6 +144,13 @@ export function useRackCardDrag({
   const handleNodeDrop = (e: React.DragEvent) => {
     e.preventDefault();
     if (!isInteractive || !draggedAsset || draggedAsset.type !== 'node') return;
+
+    if (pendingNodeIds.has(draggedAsset.id)) {
+      showPendingNodeToast();
+      setDraggedAsset(null);
+      setDragOverRackId(null);
+      return;
+    }
 
     setAssignNodeModalState({
       nodeId: draggedAsset.id,

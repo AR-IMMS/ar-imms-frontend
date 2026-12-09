@@ -7,8 +7,11 @@ import {
 import { assetService } from '@/services/asset/asset-service';
 import { queryKeys } from '@/lib/react-query/query-keys';
 import type {
+  AssetApiCursorListResponse,
   AssetApiListParams,
   AssetApiModelListParams,
+  AssetApiNodeLifecycleOperation,
+  AssetApiNodeLifecycleOpsParams,
   AssetApiRackListParams,
   AssetSummary,
   NodeContextResult,
@@ -85,15 +88,41 @@ export function useAssetPlacementHistoryQuery(assetId: string, enabled = true) {
   });
 }
 
+export function selectActivePendingNodeOps(
+  items: readonly AssetApiNodeLifecycleOperation[] | undefined
+): AssetApiNodeLifecycleOperation[] {
+  if (!items || items.length === 0) return [];
+  return items.filter((op) => op.stage !== 'COMPLETE');
+}
+
+export interface NodeLifecycleOpsQueryOptions {
+  refetchInterval?:
+    | number
+    | false
+    | ((
+        _data:
+          AssetApiCursorListResponse<AssetApiNodeLifecycleOperation> | undefined
+      ) => number | false);
+  refetchOnMount?: boolean | 'always';
+}
+
 export function useNodeLifecycleOperationsQuery(
-  limit?: number,
-  enabled = true
+  params: AssetApiNodeLifecycleOpsParams = {},
+  enabled = true,
+  options?: NodeLifecycleOpsQueryOptions
 ) {
+  const interval = options?.refetchInterval;
+
   return useQuery({
-    queryKey: queryKeys.asset.nodeLifecycleOperations(limit),
-    queryFn: () => assetService.listNodeLifecycleOperations(limit),
+    queryKey: queryKeys.asset.nodeLifecycleOperations(params),
+    queryFn: () => assetService.listNodeLifecycleOperations(params),
     enabled,
     staleTime: DEFAULT_STALE_TIME,
+    refetchOnMount: options?.refetchOnMount,
+    refetchInterval:
+      typeof interval === 'function'
+        ? (query) => interval(query.state.data)
+        : interval,
     meta: { suppressErrorToast: true },
   });
 }

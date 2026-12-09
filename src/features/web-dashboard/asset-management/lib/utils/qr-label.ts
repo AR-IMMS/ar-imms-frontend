@@ -1,5 +1,6 @@
 import type {
   AssetApiAsset,
+  AssetApiQrMapping,
   AssetApiQrResolution,
   AssetApiRack,
   AssetApiReference,
@@ -127,4 +128,65 @@ export function collectVisibleSelection(
   }
 
   return { rackIds: nextRacks, assetIds: nextAssets };
+}
+
+export function buildSelectedExportItems(
+  allRacks: AssetApiRack[],
+  allNodes: AssetApiAsset[],
+  selectedRackIds: Set<string>,
+  selectedAssetIds: Set<string>,
+  qrMappings: Record<string, AssetApiQrMapping>
+) {
+  return [
+    ...allRacks
+      .filter((r) => selectedRackIds.has(r.id))
+      .map((r) => ({
+        type: 'rack' as const,
+        id: r.id,
+        name: r.name,
+        hasSessionQr: Boolean(
+          qrMappings[buildQrTargetKey('rack', r.id)]?.active
+        ),
+        isRetired: r.status === 'RETIRED',
+      })),
+    ...allNodes
+      .filter((n) => selectedAssetIds.has(n.id))
+      .map((n) => ({
+        type: 'asset' as const,
+        id: n.id,
+        name: n.name,
+        hasSessionQr: Boolean(
+          qrMappings[buildQrTargetKey('asset', n.id)]?.active
+        ),
+        isRetired: n.lifecycle_state === 'RETIRED',
+      })),
+  ];
+}
+
+export function filterVisibleRacks(
+  racks: AssetApiRack[],
+  showRetired: boolean,
+  query: string
+): AssetApiRack[] {
+  return racks.filter(
+    (r) =>
+      (showRetired || r.status !== 'RETIRED') &&
+      (!query ||
+        r.name.toLowerCase().includes(query) ||
+        (r.location_label ?? '').toLowerCase().includes(query))
+  );
+}
+
+export function filterVisibleNodes(
+  nodes: AssetApiAsset[],
+  showRetired: boolean,
+  query: string
+): AssetApiAsset[] {
+  return nodes.filter(
+    (n) =>
+      (showRetired || n.lifecycle_state !== 'RETIRED') &&
+      (!query ||
+        n.name.toLowerCase().includes(query) ||
+        (n.manufacturer_serial_number ?? '').toLowerCase().includes(query))
+  );
 }

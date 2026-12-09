@@ -11,6 +11,7 @@ import { Building2 } from 'lucide-react';
 
 import AssetFormModal from '@/features/web-dashboard/asset-management/components/modal/asset-form-modal';
 import ConfirmRetireModal from '@/features/web-dashboard/asset-management/components/modal/confirm-activate-retire-modal';
+import ConfirmPurgeModal from '@/features/web-dashboard/asset-management/components/modal/confirm-purge-modal';
 import ConfirmMoveAsset from '@/features/web-dashboard/asset-management/components/modal/confirm-move-asset-modal';
 import CreateEditRackModal from '@/features/web-dashboard/asset-management/components/modal/create-edit-rack-modal';
 import PendingLifecycleOpsModal from '@/features/web-dashboard/asset-management/components/modal/pending-lifecycle-ops-modal';
@@ -123,6 +124,7 @@ export default function AssetOverviewtPage() {
           <AssetFormModal />
           <PendingLifecycleOpsModal />
           <ConfirmRetireModal />
+          <ConfirmPurgeModal />
           <AssignUnmapNodeModal />
           <ConfirmMoveAsset />
           <RelocateRackModal />

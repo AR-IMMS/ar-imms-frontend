@@ -30,6 +30,8 @@ export const ASSET_ENDPOINTS = {
   ASSETS: '/api/v1/asset-topology/assets',
   ASSET_BY_ID: (assetId: string) =>
     `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}`,
+  PURGE_ASSET: (assetId: string) =>
+    `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/purge`,
   RETIRE_ASSET: (assetId: string) =>
     `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/retire`,
   UNRETIRE_ASSET: (assetId: string) =>
@@ -44,6 +46,8 @@ export const ASSET_ENDPOINTS = {
   RACKS: '/api/v1/asset-topology/racks',
   RACK_BY_ID: (rackId: string) =>
     `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}`,
+  PURGE_RACK: (rackId: string) =>
+    `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}/purge`,
   RETIRE_RACK: (rackId: string) =>
     `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}/retire`,
   UNRETIRE_RACK: (rackId: string) =>
@@ -67,10 +71,14 @@ export const ASSET_TOPOLOGY_ENDPOINTS = {
     `/api/v1/asset-topology/data-centers/${encodeURIComponent(dataCenterId)}/sites`,
   SITE_BY_ID: (siteId: string) =>
     `/api/v1/asset-topology/sites/${encodeURIComponent(siteId)}`,
+  PURGE_SITE: (siteId: string) =>
+    `/api/v1/asset-topology/sites/${encodeURIComponent(siteId)}/purge`,
   ROOMS_BY_SITE: (siteId: string) =>
     `/api/v1/asset-topology/sites/${encodeURIComponent(siteId)}/rooms`,
   ROOM_BY_ID: (roomId: string) =>
     `/api/v1/asset-topology/rooms/${encodeURIComponent(roomId)}`,
+  PURGE_ROOM: (roomId: string) =>
+    `/api/v1/asset-topology/rooms/${encodeURIComponent(roomId)}/purge`,
   UNRETIRE_ROOM: (roomId: string) =>
     `/api/v1/asset-topology/rooms/${encodeURIComponent(roomId)}/unretire`,
   ROOM_MAP: (roomId: string) =>

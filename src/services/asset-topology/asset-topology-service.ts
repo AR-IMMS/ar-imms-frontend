@@ -75,6 +75,12 @@ export const assetTopologyService = {
       json: payload,
     }),
 
+  purgeSite: (siteId: string): Promise<void> =>
+    httpDeleteNoContent(
+      ASSET_TOPOLOGY_ENDPOINTS.PURGE_SITE(siteId),
+      ASSET_TOPOLOGY_REQUEST_OPTIONS
+    ),
+
   listRooms: (
     siteId: string,
     search?: string,
@@ -129,6 +135,12 @@ export const assetTopologyService = {
   unretireRoom: (roomId: string): Promise<void> =>
     httpPostNoContent(
       ASSET_TOPOLOGY_ENDPOINTS.UNRETIRE_ROOM(roomId),
+      ASSET_TOPOLOGY_REQUEST_OPTIONS
+    ),
+
+  purgeRoom: (roomId: string): Promise<void> =>
+    httpDeleteNoContent(
+      ASSET_TOPOLOGY_ENDPOINTS.PURGE_ROOM(roomId),
       ASSET_TOPOLOGY_REQUEST_OPTIONS
     ),
 

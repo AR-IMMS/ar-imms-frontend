@@ -144,3 +144,68 @@ export function useUnretireRoomMutation() {
     onSuccess: (_, roomId) => syncRoomLifecycleQueries(roomId),
   });
 }
+
+export function usePurgeSiteMutation() {
+  return useMutation({
+    mutationFn: (siteId: string) => assetTopologyService.purgeSite(siteId),
+    onSuccess: (_, siteId) => {
+      const store = useAssetStore.getState();
+      if (store.selectedSiteId === siteId) {
+        store.resetSelection();
+      }
+
+      void queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey[0] === queryKeys.assetTopology.all[0] &&
+          query.queryKey[1] === 'sites',
+      });
+
+      window.setTimeout(() => {
+        queryClient.removeQueries({
+          queryKey: queryKeys.assetTopology.site(siteId),
+        });
+        queryClient.removeQueries({
+          queryKey: queryKeys.assetTopology.roomLists(siteId),
+        });
+      }, 0);
+    },
+  });
+}
+
+export function usePurgeRoomMutation() {
+  return useMutation({
+    mutationFn: ({ roomId }: { roomId: string; siteId?: string | null }) =>
+      assetTopologyService.purgeRoom(roomId),
+    onSuccess: (_, { roomId, siteId }) => {
+      const store = useAssetStore.getState();
+      store.clearRoomEtag(roomId);
+
+      if (store.selectedRoomId === roomId) {
+        if (siteId) {
+          store.setSelectedSiteId(siteId);
+        } else {
+          store.resetSelection();
+        }
+      }
+
+      if (siteId) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.assetTopology.roomLists(siteId),
+        });
+      } else {
+        void queryClient.invalidateQueries({
+          predicate: (query) =>
+            query.queryKey[0] === queryKeys.assetTopology.all[0] &&
+            query.queryKey[1] === 'rooms' &&
+            query.queryKey[4] !== 'RETIRED',
+        });
+      }
+
+      window.setTimeout(() => {
+        queryClient.removeQueries({
+          queryKey: queryKeys.assetTopology.room(roomId),
+        });
+      }, 0);
+    },
+  });
+}

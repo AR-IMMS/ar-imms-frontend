@@ -144,7 +144,9 @@ export const ROOM_GRID_LAYOUT = {
 } as const;
 
 export const DEFAULT_ASSET_TYPE: AssetApiType = 'NODE';
-export const NODE_LIFECYCLE_OPS_LIMIT = 50;
+export const NODE_LIFECYCLE_OPS_LIMIT = 100;
+export const NODE_LIFECYCLE_OPS_POLL_MS = 15_000;
+export const PENDING_OPS_PAGE_SIZES = [10, 20, 50] as const;
 export const UNAVAILABLE_FIELD_TEXT = 'N/A';
 
 export const DRAWER_FILTER_TABS = ['all', 'racks', 'nodes'] as const;
@@ -161,6 +163,24 @@ export const RETIRED_DRAWER_FILTER_TABS = [
 ] as const;
 export type RetiredDrawerFilterTab =
   (typeof RETIRED_DRAWER_FILTER_TABS)[number];
+
+export const NODE_OPERATION_ACTIONS: readonly NodeLifecycleAction[] = [
+  'RETIRE',
+  'UNRETIRE',
+  'UNMAP',
+  'ENTER_MAINTENANCE',
+  'EXIT_MAINTENANCE',
+];
+
+export const ACTIVE_NODE_OPERATION_STAGES: readonly Exclude<
+  NodeLifecycleOperationStage,
+  'COMPLETE'
+>[] = [
+  'GATE_CLOSE_PENDING',
+  'CORE_CHANGE_PENDING',
+  'COMMIT_PENDING_GATE_FINALIZE',
+  'ABORT_PENDING_GATE_RESTORE',
+];
 
 export const NODE_OPERATION_ACTION_LABEL: Record<NodeLifecycleAction, string> =
   {

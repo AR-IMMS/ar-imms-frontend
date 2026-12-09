@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import ModalLayout from '@/components/layout/modal-layout';
 import {
@@ -28,25 +28,18 @@ import {
 import {
   buildLabelExportFilename,
   buildQrTargetKey,
+  buildSelectedExportItems,
   collectVisibleSelection,
+  filterVisibleNodes,
+  filterVisibleRacks,
   toggleIdWithLimit,
   triggerBlobDownload,
 } from './lib/utils/qr-label';
 
 export default function BulkMarkerExport({ onClose }: { onClose: () => void }) {
-  const racksQuery = useRackListQuery({}, true);
-  const assetsQuery = useInfiniteAssetListQuery({
-    page_size: ASSET_PAGE_SIZE_MAX,
-  });
-  const qrMappings = useAssetStore((s) => s.qrMappings);
-  const setQrMapping = useAssetStore((s) => s.setQrMapping);
-
-  const assignRackQr = useAssignRackQrMutation();
-  const assignAssetQr = useAssignAssetQrMutation();
-  const exportLabels = useExportAssetLabelsMutation();
-
   const [filterTab, setFilterTab] = useState<BulkLabelFilterTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [showRetired, setShowRetired] = useState(false);
   const [selectedRackIds, setSelectedRackIds] = useState<Set<string>>(
     () => new Set()
@@ -62,6 +55,26 @@ export default function BulkMarkerExport({ onClose }: { onClose: () => void }) {
   const [exportError, setExportError] = useState<string | null>(null);
   const [lastExportedFormat, setLastExportedFormat] =
     useState<LabelFormat | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setDebouncedSearch(searchQuery.trim()),
+      250
+    );
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  const racksQuery = useRackListQuery({}, true);
+  const assetsQuery = useInfiniteAssetListQuery({
+    page_size: ASSET_PAGE_SIZE_MAX,
+    ...(debouncedSearch ? { search: debouncedSearch } : {}),
+  });
+  const qrMappings = useAssetStore((s) => s.qrMappings);
+  const setQrMapping = useAssetStore((s) => s.setQrMapping);
+
+  const assignRackQr = useAssignRackQrMutation();
+  const assignAssetQr = useAssignAssetQrMutation();
+  const exportLabels = useExportAssetLabelsMutation();
 
   const allRacks = useMemo(
     () => racksQuery.data?.data ?? [],
@@ -82,56 +95,26 @@ export default function BulkMarkerExport({ onClose }: { onClose: () => void }) {
   const query = searchQuery.trim().toLowerCase();
 
   const visibleRacks = useMemo(
-    () =>
-      allRacks.filter(
-        (r) =>
-          (showRetired || r.status !== 'RETIRED') &&
-          (!query ||
-            r.name.toLowerCase().includes(query) ||
-            (r.location_label ?? '').toLowerCase().includes(query))
-      ),
+    () => filterVisibleRacks(allRacks, showRetired, query),
     [allRacks, showRetired, query]
   );
 
   const visibleNodes = useMemo(
-    () =>
-      allNodes.filter(
-        (n) =>
-          (showRetired || n.lifecycle_state !== 'RETIRED') &&
-          (!query ||
-            n.name.toLowerCase().includes(query) ||
-            (n.manufacturer_serial_number ?? '').toLowerCase().includes(query))
-      ),
+    () => filterVisibleNodes(allNodes, showRetired, query),
     [allNodes, showRetired, query]
   );
 
-  const selectedItems = useMemo<SelectedExportItem[]>(() => {
-    const rackItems: SelectedExportItem[] = allRacks
-      .filter((r) => selectedRackIds.has(r.id))
-      .map((r) => ({
-        type: 'rack',
-        id: r.id,
-        name: r.name,
-        hasSessionQr: Boolean(
-          qrMappings[buildQrTargetKey('rack', r.id)]?.active
-        ),
-        isRetired: r.status === 'RETIRED',
-      }));
-
-    const nodeItems: SelectedExportItem[] = allNodes
-      .filter((n) => selectedAssetIds.has(n.id))
-      .map((n) => ({
-        type: 'asset',
-        id: n.id,
-        name: n.name,
-        hasSessionQr: Boolean(
-          qrMappings[buildQrTargetKey('asset', n.id)]?.active
-        ),
-        isRetired: n.lifecycle_state === 'RETIRED',
-      }));
-
-    return [...rackItems, ...nodeItems];
-  }, [allRacks, allNodes, selectedRackIds, selectedAssetIds, qrMappings]);
+  const selectedItems = useMemo<SelectedExportItem[]>(
+    () =>
+      buildSelectedExportItems(
+        allRacks,
+        allNodes,
+        selectedRackIds,
+        selectedAssetIds,
+        qrMappings
+      ),
+    [allRacks, allNodes, selectedRackIds, selectedAssetIds, qrMappings]
+  );
 
   const missingQrAssignable = useMemo(
     () => selectedItems.filter((item) => !item.hasSessionQr && !item.isRetired),
@@ -232,17 +215,6 @@ export default function BulkMarkerExport({ onClose }: { onClose: () => void }) {
     );
   };
 
-  const toggleTargetId = (
-    setter: React.Dispatch<React.SetStateAction<Set<string>>>,
-    id: string,
-    otherCount: number
-  ) => {
-    setExportError(null);
-    setter((prev) =>
-      toggleIdWithLimit(prev, id, otherCount, LABEL_EXPORT_MAX_TARGETS)
-    );
-  };
-
   return (
     <ModalLayout
       onClose={isBusy ? () => undefined : onClose}
@@ -271,12 +243,28 @@ export default function BulkMarkerExport({ onClose }: { onClose: () => void }) {
             onChangeFilterTab={setFilterTab}
             onChangeSearch={setSearchQuery}
             onToggleShowRetired={() => setShowRetired((prev) => !prev)}
-            onToggleRack={(id) =>
-              toggleTargetId(setSelectedRackIds, id, selectedAssetIds.size)
-            }
-            onToggleNode={(id) =>
-              toggleTargetId(setSelectedAssetIds, id, selectedRackIds.size)
-            }
+            onToggleRack={(id) => {
+              setExportError(null);
+              setSelectedRackIds((prev) =>
+                toggleIdWithLimit(
+                  prev,
+                  id,
+                  selectedAssetIds.size,
+                  LABEL_EXPORT_MAX_TARGETS
+                )
+              );
+            }}
+            onToggleNode={(id) => {
+              setExportError(null);
+              setSelectedAssetIds((prev) =>
+                toggleIdWithLimit(
+                  prev,
+                  id,
+                  selectedRackIds.size,
+                  LABEL_EXPORT_MAX_TARGETS
+                )
+              );
+            }}
             onSelectVisible={handleSelectVisible}
             onClearSelection={() => {
               setExportError(null);

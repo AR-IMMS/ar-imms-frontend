@@ -193,3 +193,51 @@ export function useUnplaceRackMutation() {
     },
   });
 }
+
+export function usePurgeRackApiMutation() {
+  return useMutation({
+    mutationFn: (rackId: string) => assetService.purgeRack(rackId),
+    onSuccess: (_, rackId) => {
+      const store = useAssetStore.getState();
+      store.removeQrMapping('rack', rackId);
+
+      if (store.selectedRackId === rackId) {
+        store.setSelectedRackId(null);
+        if (store.activePanelType === 'rack') {
+          store.setActivePanelType(null);
+        }
+      }
+
+      void queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey[0] === queryKeys.asset.all[0] &&
+          query.queryKey[1] === 'racks' &&
+          query.queryKey[2] === 'list',
+      });
+      void invalidateActiveTopologyQueries();
+
+      window.setTimeout(() => {
+        queryClient.removeQueries({
+          queryKey: queryKeys.asset.racks.detail(rackId),
+        });
+        queryClient.removeQueries({
+          queryKey: queryKeys.asset.racks.qr(rackId),
+        });
+        queryClient.removeQueries({
+          queryKey: queryKeys.asset.racks.locationHistory(rackId),
+        });
+      }, 0);
+    },
+    onError: (error) => {
+      if (isConflictError(error)) {
+        void queryClient.invalidateQueries({
+          predicate: (query) =>
+            query.queryKey[0] === queryKeys.asset.all[0] &&
+            query.queryKey[1] === 'racks' &&
+            query.queryKey[2] === 'list',
+        });
+        void invalidateActiveTopologyQueries();
+      }
+    },
+  });
+}

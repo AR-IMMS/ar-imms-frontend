@@ -41,6 +41,7 @@ export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
     (s) => s.setRelocateRackModalState
   );
   const setLifecycleModalState = useAssetStore((s) => s.setLifecycleModalState);
+  const setPurgeModalState = useAssetStore((s) => s.setPurgeModalState);
 
   const rackId = selectedRackId ?? '';
   const rackQuery = useRackQuery(rackId, !!rackId);
@@ -174,6 +175,16 @@ export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
                   displayName: rack.name,
                 })
               }
+              onDelete={() =>
+                rack &&
+                setPurgeModalState({
+                  entityType: 'rack',
+                  entityId: rack.id,
+                  displayName: rack.name,
+                  isPlaced: Boolean(rack.current_location),
+                  placedNodeCount: sortedNodes.length,
+                })
+              }
             />
           )}
         </div>
@@ -218,7 +229,7 @@ export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
               <InfoRow label="Location" value={locationText} />
               <InfoRow
                 label="Location label"
-                value={rack?.location_label ?? 'Unplaced'}
+                value={rack?.location_label ?? 'Archived'}
               />
               <InfoRow
                 label="U Capacity"

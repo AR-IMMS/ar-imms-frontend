@@ -43,7 +43,7 @@ export function NodeOverviewSection({
           />
           <Stat
             label="Placement"
-            value={isPlaced ? 'PLACED' : 'UNPLACED'}
+            value={isPlaced ? 'PLACED' : 'ARCHIVED'}
             mono
             tone={isPlaced ? 'text-neon-green' : 'text-amber'}
             themeConfig="bg-surface-2/60"

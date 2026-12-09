@@ -16,6 +16,7 @@ interface UnplacedAssetsLanesProps {
   isFetchingMoreNodes: boolean;
   selectedRackId: string | null;
   selectedNodeId: string | null;
+  pendingNodeIds: ReadonlySet<string>;
   onDragStart: (
     _e: React.DragEvent,
     _type: 'rack' | 'node',
@@ -40,6 +41,7 @@ export function UnplacedAssetsLanes({
   isFetchingMoreNodes,
   selectedRackId,
   selectedNodeId,
+  pendingNodeIds,
   onDragStart,
   onDragEnd,
   onSelectRack,
@@ -54,14 +56,14 @@ export function UnplacedAssetsLanes({
   return (
     <div className="flex-1 space-y-5 overflow-y-auto p-3 custom-scrollbar">
       {showRacksLane && (
-        <section aria-label="Unplaced Racks" className="space-y-2">
+        <section aria-label="Archived Racks" className="space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
               <Server
                 className="size-3.5 text-entity-rack"
                 aria-hidden="true"
               />
-              <span>Unplaced racks</span>
+              <span>Archived racks</span>
               <span className="font-mono tabular-nums text-muted-foreground">
                 ({unplacedRacks.length})
               </span>
@@ -97,11 +99,11 @@ export function UnplacedAssetsLanes({
       )}
 
       {showNodesLane && (
-        <section aria-label="Unplaced Nodes" className="space-y-2">
+        <section aria-label="Archived Nodes" className="space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
               <Cpu className="size-3.5 text-entity-node" aria-hidden="true" />
-              <span>Unplaced nodes</span>
+              <span>Archived nodes</span>
               <span className="font-mono tabular-nums text-muted-foreground">
                 ({visibleNodes.length})
               </span>
@@ -125,6 +127,7 @@ export function UnplacedAssetsLanes({
                     key={asset.id}
                     asset={asset}
                     canManageAssets={canManageAssets}
+                    hasPendingOp={pendingNodeIds.has(asset.id)}
                     isSelected={selectedNodeId === asset.id}
                     onDragStart={(e) => onDragStart(e, 'node', asset.id)}
                     onDragEnd={onDragEnd}

@@ -1,14 +1,6 @@
 'use client';
 
-import {
-  Archive,
-  Grid3x3,
-  Pencil,
-  RotateCcw,
-  Route,
-  Server,
-  X,
-} from 'lucide-react';
+import { Grid3x3, Route, Server, X } from 'lucide-react';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { useAssetPermissions } from '../../hooks/useAssetPermissions';
 import { useRoomMapWithEtag } from '../../hooks/useRoomMapWithEtag';
@@ -18,6 +10,7 @@ import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
 import { ROOM_STATUS_COLOR } from '../../lib/constant';
 import { formatRoomSize, mmToMetres } from '../../lib/utils/room-format';
 import { DetailSection } from './detail-section';
+import { RoomDetailActions } from './room-detail-actions';
 import { RoomPlacedRacksSection } from './room-placed-racks-section';
 
 interface RoomDetailPanelProps {
@@ -38,6 +31,7 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
     (s) => s.setRetireRoomModalState
   );
   const setLifecycleModalState = useAssetStore((s) => s.setLifecycleModalState);
+  const setPurgeModalState = useAssetStore((s) => s.setPurgeModalState);
   const { canManageAssets } = useAssetPermissions();
 
   const roomId = selectedRoomId ?? '';
@@ -113,78 +107,49 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
 
         {/* Action Strip */}
         {canManageAssets && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                setRoomModalState({
-                  isOpen: true,
-                  mode: 'edit',
-                  siteId: room?.site_id ?? selectedSiteId ?? '',
-                  roomId: selectedRoomId,
-                })
-              }
-              disabled={!room || isRetired}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-            >
-              <Pencil className="size-3.5" aria-hidden="true" />
-              <span>Edit</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsWalkwayEditMode(!isWalkwayEditMode)}
-              disabled={!room || isRetired}
-              aria-pressed={isWalkwayEditMode}
-              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${
-                isWalkwayEditMode
-                  ? 'border-amber/50 bg-amber/15 text-amber'
-                  : 'border-border bg-surface-2 text-foreground hover:border-primary/50'
-              }`}
-            >
-              <Route className="size-3.5" aria-hidden="true" />
-              <span>{isWalkwayEditMode ? 'Stop editing' : 'Walkways'}</span>
-            </button>
-            {isRetired ? (
-              <button
-                type="button"
-                aria-label="Restore room"
-                title="Restore room"
-                disabled={!room}
-                onClick={() =>
-                  room &&
-                  setLifecycleModalState({
-                    entityType: 'room',
-                    entityId: room.id,
-                    action: 'unretire-room',
-                    displayName: room.name,
-                    siteId: room.site_id,
-                  })
-                }
-                className="ml-auto inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-neon-green/35 bg-neon-green/10 px-2.5 text-xs font-medium text-neon-green transition-colors hover:bg-neon-green/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-              >
-                <RotateCcw className="size-3.5" aria-hidden="true" />
-                <span>Restore</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                aria-label="Retire room"
-                onClick={() =>
-                  room &&
-                  setRetireRoomModalState({
-                    roomId: room.id,
-                    roomName: room.name,
-                    activeRackCount: capacity?.active_rack_count ?? 0,
-                  })
-                }
-                disabled={!room || !roomMap}
-                className="ml-auto inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-critical/35 bg-critical/10 px-2.5 text-xs font-medium text-critical transition-colors hover:bg-critical/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-              >
-                <Archive className="size-3.5" aria-hidden="true" />
-                <span>Retire</span>
-              </button>
-            )}
-          </div>
+          <RoomDetailActions
+            room={room}
+            roomMap={roomMap}
+            isRetired={isRetired}
+            isWalkwayEditMode={isWalkwayEditMode}
+            onEdit={() =>
+              setRoomModalState({
+                isOpen: true,
+                mode: 'edit',
+                siteId: room?.site_id ?? selectedSiteId ?? '',
+                roomId: selectedRoomId,
+              })
+            }
+            onToggleWalkway={() => setIsWalkwayEditMode(!isWalkwayEditMode)}
+            onRetire={() =>
+              room &&
+              setRetireRoomModalState({
+                roomId: room.id,
+                roomName: room.name,
+                activeRackCount: capacity?.active_rack_count ?? 0,
+              })
+            }
+            onRestore={() =>
+              room &&
+              setLifecycleModalState({
+                entityType: 'room',
+                entityId: room.id,
+                action: 'unretire-room',
+                displayName: room.name,
+                siteId: room.site_id,
+              })
+            }
+            onDelete={() =>
+              room &&
+              setPurgeModalState({
+                entityType: 'room',
+                entityId: room.id,
+                displayName: room.name,
+                siteId: room.site_id ?? selectedSiteId,
+                activeRackCount: capacity?.active_rack_count ?? 0,
+              })
+            }
+          />
         )}
       </div>
 

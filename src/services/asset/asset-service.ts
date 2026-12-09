@@ -21,7 +21,7 @@ import type {
   AssetApiModelListParams,
   AssetApiMoveRackRequest,
   AssetApiNodeLifecycleOperation,
-  AssetApiNodeLifecycleOperations,
+  AssetApiNodeLifecycleOpsParams,
   AssetApiPlacement,
   AssetApiPlacementHistoryEntry,
   AssetApiPlacementRequest,
@@ -96,12 +96,18 @@ export const assetService = {
       idempotencyKey,
     }),
 
+  purgeAsset: (assetId: string): Promise<void> =>
+    httpDeleteNoContent(
+      ASSET_ENDPOINTS.PURGE_ASSET(assetId),
+      ASSET_REQUEST_OPTIONS
+    ),
+
   listNodeLifecycleOperations: (
-    limit?: number
-  ): Promise<AssetApiSingleResponse<AssetApiNodeLifecycleOperations>> =>
-    httpRequestSingle<AssetApiNodeLifecycleOperations>(
-      `${ASSET_ENDPOINTS.NODE_LIFECYCLE_OPERATIONS}${buildQueryString({ limit })}`,
-      { ...ASSET_REQUEST_OPTIONS, method: 'GET' }
+    params: AssetApiNodeLifecycleOpsParams = {}
+  ): Promise<AssetApiCursorListResponse<AssetApiNodeLifecycleOperation>> =>
+    httpGetCursorListOptionalMeta<AssetApiNodeLifecycleOperation>(
+      `${ASSET_ENDPOINTS.NODE_LIFECYCLE_OPERATIONS}${buildQueryString(params)}`,
+      ASSET_REQUEST_OPTIONS
     ),
 
   retryNodeLifecycleOperation: (
@@ -192,6 +198,12 @@ export const assetService = {
   unretireRack: (rackId: string): Promise<void> =>
     httpPostNoContent(
       ASSET_ENDPOINTS.UNRETIRE_RACK(rackId),
+      ASSET_REQUEST_OPTIONS
+    ),
+
+  purgeRack: (rackId: string): Promise<void> =>
+    httpDeleteNoContent(
+      ASSET_ENDPOINTS.PURGE_RACK(rackId),
       ASSET_REQUEST_OPTIONS
     ),
 

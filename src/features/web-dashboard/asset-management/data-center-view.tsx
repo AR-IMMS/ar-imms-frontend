@@ -115,6 +115,7 @@ export function TopologyPage() {
         state.relocateRackModalState ||
         state.assetModalState ||
         state.lifecycleModalState ||
+        state.purgeModalState ||
         state.assignNodeModalState ||
         state.confirmMoveModalState ||
         state.pendingLifecycleOpsOpen ||

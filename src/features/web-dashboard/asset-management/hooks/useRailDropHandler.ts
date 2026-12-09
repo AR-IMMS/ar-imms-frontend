@@ -11,14 +11,19 @@ import {
   handleRoomLayoutConflict,
   isNodeLifecyclePendingError,
 } from '../lib/utils/etag';
+import { useActivePendingOps } from './useActivePendingOps';
 import { useAssetStore } from './useAssetStore';
 import { resolveRoomEtag } from './useRoomMapWithEtag';
 
 export function useRailDropHandler(canManageAssets: boolean) {
+  const { pendingNodeIds } = useActivePendingOps(canManageAssets);
   const draggedAsset = useAssetStore((s) => s.draggedAsset);
   const setDraggedAsset = useAssetStore((s) => s.setDraggedAsset);
   const setConfirmMoveModalState = useAssetStore(
     (s) => s.setConfirmMoveModalState
+  );
+  const setPendingLifecycleOpsOpen = useAssetStore(
+    (s) => s.setPendingLifecycleOpsOpen
   );
 
   const unplaceRackMutation = useUnplaceRackMutation();
@@ -80,6 +85,19 @@ export function useRailDropHandler(canManageAssets: boolean) {
         },
       });
     } else if (assetType === 'node') {
+      if (pendingNodeIds.has(assetId)) {
+        toast.warning(
+          'This node has a pending Fleet gate operation. Resolve it in Pending Ops first.',
+          {
+            action: {
+              label: 'Open Pending Ops',
+              onClick: () => setPendingLifecycleOpsOpen(true),
+            },
+          }
+        );
+        setDraggedAsset(null);
+        return;
+      }
       const idempotencyKey = crypto.randomUUID();
       setConfirmMoveModalState({
         assetType: 'node',

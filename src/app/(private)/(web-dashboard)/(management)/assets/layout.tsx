@@ -6,8 +6,7 @@ import { Clock, Cpu, Plus, QrCode, ScanLine } from 'lucide-react';
 import { ReactNode, useEffect, useState } from 'react';
 import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
 import { useAssetPermissions } from '@/features/web-dashboard/asset-management/hooks/useAssetPermissions';
-import { NODE_LIFECYCLE_OPS_LIMIT } from '@/features/web-dashboard/asset-management/lib/constant';
-import { useNodeLifecycleOperationsQuery } from '@/hooks/asset/use-asset-queries';
+import { useActivePendingOps } from '@/features/web-dashboard/asset-management/hooks/useActivePendingOps';
 import { WorkspaceBreadcrumbs } from '@/components/common/workspace-breadcrumbs';
 
 export default function AssetManagementLayout({
@@ -32,11 +31,8 @@ export default function AssetManagementLayout({
     };
   }, []);
 
-  const pendingOpsQuery = useNodeLifecycleOperationsQuery(
-    NODE_LIFECYCLE_OPS_LIMIT,
-    canManageAssets
-  );
-  const pendingCount = pendingOpsQuery.data?.data.items.length ?? 0;
+  const { pendingCount, hasMore } = useActivePendingOps(canManageAssets);
+  const badgeText = `${pendingCount}${hasMore ? '+' : ''}`;
 
   return (
     <div className="flex flex-1 min-h-0 w-full flex-col overflow-hidden bg-background">
@@ -79,7 +75,7 @@ export default function AssetManagementLayout({
                       : 'bg-surface-2 text-muted-foreground'
                   }`}
                 >
-                  {pendingCount}
+                  {badgeText}
                 </span>
               </button>
 

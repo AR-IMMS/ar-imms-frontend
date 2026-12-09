@@ -9,6 +9,7 @@ import {
   Rows3,
   Pencil,
   Plus,
+  Trash2,
 } from 'lucide-react';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { useAssetPermissions } from '../../hooks/useAssetPermissions';
@@ -32,6 +33,7 @@ export function SiteDetailPanel({ onClose }: SiteDetailPanelProps) {
   const setSelectedRoomId = useAssetStore((s) => s.setSelectedRoomId);
   const setSiteModalState = useAssetStore((s) => s.setSiteModalState);
   const setRoomModalState = useAssetStore((s) => s.setRoomModalState);
+  const setPurgeModalState = useAssetStore((s) => s.setPurgeModalState);
   const { canManageAssets } = useAssetPermissions();
 
   const siteId = selectedSiteId ?? '';
@@ -132,6 +134,24 @@ export function SiteDetailPanel({ onClose }: SiteDetailPanelProps) {
             >
               <Plus className="size-3.5" aria-hidden="true" />
               <span>Add room</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Delete site"
+              title="Delete site permanently"
+              disabled={!site}
+              onClick={() =>
+                site &&
+                setPurgeModalState({
+                  entityType: 'site',
+                  entityId: site.id,
+                  displayName: site.name,
+                })
+              }
+              className="ml-auto inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-critical/35 bg-critical/10 px-2.5 text-xs font-medium text-critical transition-colors hover:bg-critical/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+            >
+              <Trash2 className="size-3.5" aria-hidden="true" />
+              <span>Delete</span>
             </button>
           </div>
         )}

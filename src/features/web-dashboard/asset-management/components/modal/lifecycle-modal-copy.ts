@@ -26,7 +26,7 @@ export function getLifecycleCopy(
         actionLabel: 'UNPLACE RACK',
         heading: 'Unplace this rack?',
         description:
-          'The rack will be removed from the room floor grid and moved to Unmapped Assets while keeping its location history.',
+          'The rack will be removed from the room floor grid and moved to Archived Store while keeping its location history.',
         confirmLabel: 'UNPLACE RACK',
         tone: 'amber',
       };
@@ -64,7 +64,7 @@ export function getLifecycleCopy(
         actionLabel: 'RESTORE RACK',
         heading: 'Restore this retired rack?',
         description:
-          'The rack will return to ACTIVE (unplaced) state in Unmapped Assets so it can be placed onto a room floor grid.',
+          'The rack will return to ACTIVE (unplaced) state in Archived Store so it can be placed onto a room floor grid.',
         confirmLabel: 'RESTORE RACK',
         tone: 'restore',
       };
@@ -73,7 +73,7 @@ export function getLifecycleCopy(
         actionLabel: 'UNMAP NODE',
         heading: 'Unmap this node?',
         description:
-          'The node will be detached from its rack U-slot and moved to Unmapped Assets while keeping placement history.',
+          'The node will be detached from its rack U-slot and moved to Archived Store while keeping placement history.',
         confirmLabel: 'UNMAP NODE',
         tone: 'amber',
       };

@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { assetService } from '@/services/asset/asset-service';
 import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';
+import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
 import {
   isConflictError,
   isNodeLifecyclePendingError,
@@ -115,6 +116,10 @@ export function usePlaceAssetMutation() {
     onError: (error, { assetId }) => {
       if (isConflictError(error)) {
         invalidateAssetPlacement(assetId);
+      } else if (isNodeLifecyclePendingError(error)) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
+        });
       }
     },
   });
@@ -133,6 +138,10 @@ export function useMoveAssetPlacementMutation() {
     onError: (error, { assetId }) => {
       if (isConflictError(error)) {
         invalidateAssetPlacement(assetId);
+      } else if (isNodeLifecyclePendingError(error)) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
+        });
       }
     },
   });
@@ -169,10 +178,66 @@ export function useRetryNodeLifecycleOperationMutation() {
   return useMutation({
     mutationFn: (operationId: string) =>
       assetService.retryNodeLifecycleOperation(operationId),
-    onSuccess: () =>
+    onSuccess: (result) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
-      }),
+      });
+      if (result.data.stage === 'COMPLETE') {
+        queryClient.invalidateQueries({ queryKey: queryKeys.asset.assets.all });
+        queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
+      }
+    },
+  });
+}
+
+export function usePurgeAssetMutation() {
+  return useMutation({
+    mutationFn: (assetId: string) => assetService.purgeAsset(assetId),
+    onSuccess: (_, assetId) => {
+      const store = useAssetStore.getState();
+      store.removeQrMapping('asset', assetId);
+
+      if (
+        store.selectedAssetId === assetId ||
+        store.selectedNodeCode === assetId
+      ) {
+        store.setSelectedAssetId(null);
+        store.setSelectedNodeCode(null);
+        if (store.activePanelType === 'node') {
+          store.setActivePanelType(null);
+        }
+      }
+
+      void queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey[0] === queryKeys.asset.all[0] &&
+          query.queryKey[1] === 'assets' &&
+          query.queryKey[2] === 'list',
+      });
+      void queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey[0] === queryKeys.asset.all[0] &&
+          query.queryKey[1] === 'racks' &&
+          query.queryKey[2] === 'list',
+      });
+
+      window.setTimeout(() => {
+        queryClient.removeQueries({
+          queryKey: queryKeys.asset.assets.detail(assetId),
+        });
+        queryClient.removeQueries({
+          queryKey: queryKeys.asset.assets.qr(assetId),
+        });
+        queryClient.removeQueries({
+          queryKey: queryKeys.asset.assets.placementHistory(assetId),
+        });
+      }, 0);
+    },
+    onError: (error, assetId) => {
+      if (isConflictError(error)) {
+        invalidateAssetPlacement(assetId);
+      }
+    },
   });
 }
 

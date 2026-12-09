@@ -79,8 +79,8 @@ export function AssetLeftRail() {
               toggleTopologyTree();
               setIsUnmappedDrawerOpen(true);
             }}
-            aria-label={`Open unmapped assets (${unplacedCount})`}
-            title={`Unmapped assets (${unplacedCount})`}
+            aria-label={`Open archived store (${unplacedCount})`}
+            title={`Archived Store (${unplacedCount})`}
             className="mt-1 inline-flex size-8 items-center justify-center rounded-md border border-border bg-surface-2 text-xs font-mono font-semibold tabular-nums text-primary transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {unplacedCount > 99 ? '99+' : unplacedCount}
@@ -142,7 +142,7 @@ export function AssetLeftRail() {
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              <span>Unmapped</span>
+              <span>Archived</span>
               <span
                 className={`rounded-full px-1.5 py-0.5 font-mono text-xs leading-none font-semibold tabular-nums ${
                   isUnmappedDrawerOpen

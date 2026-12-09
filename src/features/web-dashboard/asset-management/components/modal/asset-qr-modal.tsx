@@ -282,14 +282,6 @@ export default function AssetQrModal({
             }
             onExportLabel={handleExportLabel}
           />
-
-          <div className="flex items-center gap-2 rounded-lg border border-neon-green/30 bg-neon-green/10 p-3 text-xs text-foreground">
-            <ShieldCheck
-              className="size-4 shrink-0 text-neon-green"
-              aria-hidden="true"
-            />
-            Encodes the raw server QR value only — no tokens or asset IP data.
-          </div>
         </div>
       </div>
     </ModalLayout>

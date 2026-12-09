@@ -21,6 +21,7 @@ interface RetiredAssetsLanesProps {
   selectedRoomId: string | null;
   selectedRackId: string | null;
   selectedNodeId: string | null;
+  pendingNodeIds: ReadonlySet<string>;
   onDragStartRoom: (_e: React.DragEvent, _room: RetiredRoomWithSite) => void;
   onDragStartRack: (_e: React.DragEvent, _rackId: string) => void;
   onDragStartNode: (_e: React.DragEvent, _assetId: string) => void;
@@ -45,6 +46,7 @@ export function RetiredAssetsLanes({
   selectedRoomId,
   selectedRackId,
   selectedNodeId,
+  pendingNodeIds,
   onDragStartRoom,
   onDragStartRack,
   onDragStartNode,
@@ -165,6 +167,7 @@ export function RetiredAssetsLanes({
                     asset={asset}
                     canManageAssets={canManageAssets}
                     allowRetiredDrag={true}
+                    hasPendingOp={pendingNodeIds.has(asset.id)}
                     isSelected={selectedNodeId === asset.id}
                     onDragStart={(e) => onDragStartNode(e, asset.id)}
                     onDragEnd={onDragEnd}

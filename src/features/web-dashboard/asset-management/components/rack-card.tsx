@@ -8,6 +8,7 @@ import {
 } from '@/hooks/asset/use-asset-queries';
 import type { RoomMapRack } from '@/types/asset-topology';
 import type { AssetApiAsset, AssetApiRack } from '@/types/assets';
+import { useActivePendingOps } from '../hooks/useActivePendingOps';
 import { useAssetStore } from '../hooks/useAssetStore';
 import { useRackCardDrag } from '../hooks/useRackCardDrag';
 import { ASSET_PAGE_SIZE_MAX, RACK_ROTATION_LABEL } from '../lib/constant';
@@ -42,6 +43,7 @@ export function RackCard({
   const selectedNodeCode = useAssetStore((s) => s.selectedNodeCode);
   const draggedAsset = useAssetStore((s) => s.draggedAsset);
   const dragOverRackId = useAssetStore((s) => s.dragOverRackId);
+  const { pendingNodeIds } = useActivePendingOps(canManageAssets);
 
   const setSelectedRackId = useAssetStore((s) => s.setSelectedRackId);
   const setSelectedAssetId = useAssetStore((s) => s.setSelectedAssetId);
@@ -96,7 +98,13 @@ export function RackCard({
     handleNodeDragStart,
     handleDragEnd,
     handleNodeDrop,
-  } = useRackCardDrag({ rack, roomId, displayName, isInteractive });
+  } = useRackCardDrag({
+    rack,
+    roomId,
+    displayName,
+    isInteractive,
+    pendingNodeIds,
+  });
 
   const handleToggleRackSelection = () => {
     if (isWalkwayEditMode) return;
@@ -223,6 +231,7 @@ export function RackCard({
           isWalkwayEditMode={isWalkwayEditMode}
           selectedAssetId={selectedAssetId}
           selectedNodeCode={selectedNodeCode}
+          pendingNodeIds={pendingNodeIds}
           onSelectNode={(nodeId, isSelected) => {
             if (isSelected) {
               setSelectedAssetId(null);

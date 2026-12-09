@@ -96,6 +96,7 @@ interface UnplacedNodeCardProps {
   isSelected: boolean;
   canManageAssets: boolean;
   allowRetiredDrag?: boolean;
+  hasPendingOp?: boolean;
   onSelect: () => void;
   onPlace: () => void;
   onDragStart: (_e: React.DragEvent) => void;
@@ -107,17 +108,23 @@ export function UnplacedNodeCard({
   isSelected,
   canManageAssets,
   allowRetiredDrag = false,
+  hasPendingOp = false,
   onSelect,
   onDragStart,
   onDragEnd,
 }: UnplacedNodeCardProps) {
   const isRetired = asset.lifecycle_state === 'RETIRED';
-  const canDrag = canManageAssets && (!isRetired || allowRetiredDrag);
+  const canDrag =
+    canManageAssets && !hasPendingOp && (!isRetired || allowRetiredDrag);
 
   return (
     <div
       role="button"
       tabIndex={0}
+      aria-disabled={hasPendingOp || undefined}
+      title={
+        hasPendingOp ? 'Resolve pending Fleet gate operation first' : undefined
+      }
       draggable={canDrag}
       onDragStart={canDrag ? onDragStart : undefined}
       onDragEnd={canDrag ? onDragEnd : undefined}
@@ -148,11 +155,18 @@ export function UnplacedNodeCard({
             {asset.name}
           </span>
         </div>
-        <span
-          className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-medium ${ASSET_LIFECYCLE_COLOR[asset.lifecycle_state]}`}
-        >
-          {asset.lifecycle_state}
-        </span>
+        <div className="flex shrink-0 items-center gap-1">
+          {hasPendingOp && (
+            <span className="rounded border border-amber/40 bg-amber/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-amber">
+              Pending
+            </span>
+          )}
+          <span
+            className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-medium ${ASSET_LIFECYCLE_COLOR[asset.lifecycle_state]}`}
+          >
+            {asset.lifecycle_state}
+          </span>
+        </div>
       </div>
 
       <div className="flex items-center justify-between gap-2 text-xs">

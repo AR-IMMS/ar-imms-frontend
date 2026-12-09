@@ -19,6 +19,10 @@ export type NodeLifecycleOperationStage =
   | 'COMMIT_PENDING_GATE_FINALIZE'
   | 'ABORT_PENDING_GATE_RESTORE'
   | 'COMPLETE';
+export type ActiveNodeLifecycleOperationStage = Exclude<
+  NodeLifecycleOperationStage,
+  'COMPLETE'
+>;
 
 export type AssetApiSingleResponse<T> = Omit<SingleResponse<T>, 'meta'> & {
   meta?: ApiContractMeta;
@@ -193,6 +197,13 @@ export interface AssetApiNodeLifecycleOperation {
   error_code?: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface AssetApiNodeLifecycleOpsParams {
+  limit?: number;
+  cursor?: string;
+  node_id?: string;
+  stage?: ActiveNodeLifecycleOperationStage;
 }
 
 export interface AssetApiNodeLifecycleOperations {

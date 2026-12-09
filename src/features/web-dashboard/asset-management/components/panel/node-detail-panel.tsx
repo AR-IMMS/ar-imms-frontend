@@ -7,17 +7,13 @@ import {
   useAssetListQuery,
   useAssetPlacementHistoryQuery,
   useAssetQuery,
-  useNodeLifecycleOperationsQuery,
   useRackQuery,
 } from '@/hooks/asset/use-asset-queries';
 import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
+import { useNodeActivePendingOp } from '../../hooks/useActivePendingOps';
 import { useAssetPermissions } from '../../hooks/useAssetPermissions';
 import { useAssetStore } from '../../hooks/useAssetStore';
-import {
-  ASSET_LIFECYCLE_COLOR,
-  ASSET_PAGE_SIZE_MAX,
-  NODE_LIFECYCLE_OPS_LIMIT,
-} from '../../lib/constant';
+import { ASSET_LIFECYCLE_COLOR, ASSET_PAGE_SIZE_MAX } from '../../lib/constant';
 import AssetQrModal from '../modal/asset-qr-modal';
 import { NodeDetailActions } from './node-detail-actions';
 import { NodeHardwareSection } from './node-hardware-section';
@@ -40,20 +36,17 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
     (s) => s.setAssignNodeModalState
   );
   const setLifecycleModalState = useAssetStore((s) => s.setLifecycleModalState);
+  const setPurgeModalState = useAssetStore((s) => s.setPurgeModalState);
   const setPendingLifecycleOpsOpen = useAssetStore(
     (s) => s.setPendingLifecycleOpsOpen
   );
 
   const assetId = selectedAssetId ?? selectedNodeCode ?? '';
-  const opsQuery = useNodeLifecycleOperationsQuery(
-    NODE_LIFECYCLE_OPS_LIMIT,
+  const { pendingOp: rawPendingOp } = useNodeActivePendingOp(
+    assetId,
     canManageAssets && Boolean(assetId)
   );
-  const pendingOp = canManageAssets
-    ? (opsQuery.data?.data.items.find(
-        (op) => op.node_id === assetId && op.stage !== 'COMPLETE'
-      ) ?? null)
-    : null;
+  const pendingOp = canManageAssets ? rawPendingOp : null;
   const assetQuery = useAssetQuery(assetId, !!assetId);
   const listQuery = useAssetListQuery(
     { page_size: ASSET_PAGE_SIZE_MAX },
@@ -195,6 +188,17 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
                   entityId: asset.id,
                   action: 'unretire-node',
                   displayName: asset.name,
+                })
+              }
+              onDelete={() =>
+                asset &&
+                setPurgeModalState({
+                  entityType: 'node',
+                  entityId: asset.id,
+                  displayName: asset.name,
+                  isPlaced,
+                  isMaintenance: asset.lifecycle_state === 'MAINTENANCE',
+                  hasPendingOp: Boolean(pendingOp),
                 })
               }
             />
