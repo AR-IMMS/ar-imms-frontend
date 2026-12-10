@@ -137,6 +137,11 @@ export const queryKeys = {
   },
   fleetInventory: {
     all: ['fleet-inventory'] as const,
+    invitations: {
+      all: ['fleet-inventory', 'invitations'] as const,
+      detail: (invitationId: string) =>
+        ['fleet-inventory', 'invitations', 'detail', invitationId] as const,
+    },
     agents: {
       all: ['fleet-inventory', 'agents'] as const,
       list: (params: FleetAgentListParams = {}) =>
@@ -150,6 +155,13 @@ export const queryKeys = {
       all: ['fleet-inventory', 'asset-associations'] as const,
       list: (params: FleetAssetAssociationListParams = {}) =>
         ['fleet-inventory', 'asset-associations', 'list', params] as const,
+      detail: (associationId: string) =>
+        [
+          'fleet-inventory',
+          'asset-associations',
+          'detail',
+          associationId,
+        ] as const,
     },
     operations: {
       all: ['fleet-inventory', 'operations'] as const,

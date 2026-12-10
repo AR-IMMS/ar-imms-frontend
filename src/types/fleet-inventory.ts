@@ -26,7 +26,8 @@ export interface FleetCursorParams {
   limit?: number;
 }
 
-export type FleetAgentStatus = 'ACTIVE' | 'REVOKED' | 'UNLINKED';
+export type FleetAgentTrustStatus = 'ACTIVE' | 'REVOKED';
+export type FleetAssociationStatus = 'ACTIVE' | 'REVOKED';
 export type FleetAgentConnectivity = 'ONLINE' | 'OFFLINE' | 'UNKNOWN';
 export type FleetAgentOs = 'linux' | 'windows';
 
@@ -56,17 +57,26 @@ export interface FleetInvitationResponse {
   invitation_id: string;
   invitation_token: string;
   node_id: string;
-  agent_id?: string;
   target_agent_id?: string;
   expires_at: string;
+}
+
+export interface FleetInvitationProgress extends Record<string, unknown> {
+  invitation_id?: string;
+  node_id?: string;
+  target_agent_id?: string;
+  status?: string;
+  expires_at?: string;
+  enrolled_agent_id?: string;
+  updated_at?: string;
 }
 
 export interface FleetAgent {
   agent_id: string;
   node_id: string;
   enrollment_id?: string;
-  status: FleetAgentStatus;
-  connectivity: FleetAgentConnectivity;
+  trust_status?: FleetAgentTrustStatus;
+  connectivity?: FleetAgentConnectivity;
   hostname?: string;
   os?: FleetAgentOs;
   env?: string;
@@ -76,16 +86,8 @@ export interface FleetAgent {
 }
 
 export interface FleetAgentListParams extends FleetCursorParams {
-  status?: FleetAgentStatus;
-  connectivity?: FleetAgentConnectivity;
-  os?: FleetAgentOs;
-  env?: string;
+  trust_status?: FleetAgentTrustStatus;
   node_id?: string;
-  search?: string;
-}
-
-export interface FleetUnlinkAgentRequest {
-  reason?: string;
 }
 
 export interface FleetAvailableComponents {
@@ -117,27 +119,22 @@ export interface FleetCompatibilityCheckResult {
 }
 
 export interface FleetAssetAssociation {
-  association_id: string;
-  agent_id: string;
-  asset_id: string;
-  role?: string;
-  created_at: string;
+  asset_association_id?: string;
+  agent_id?: string;
+  node_id?: string;
+  association_status?: FleetAssociationStatus;
+  created_at?: string;
 }
 
 export interface FleetAssetAssociationListParams extends FleetCursorParams {
+  node_id?: string;
   agent_id?: string;
-  asset_id?: string;
+  association_status?: FleetAssociationStatus;
 }
 
-export interface FleetCreateAssetAssociationRequest {
-  agent_id: string;
-  asset_id: string;
-  role?: string;
-}
-
-export interface FleetAsyncOperationAccepted {
+export interface FleetUnlinkAccepted {
   operation_id: string;
-  agent_id?: string;
+  asset_association_id: string;
   status: FleetOperationStatus;
 }
 

@@ -14,6 +14,10 @@ export interface FleetCatalogComponent {
   kind: FleetComponentKind;
   type: string;
   display_name?: string;
+  description?: string;
+  supported_signals?: FleetComposerSignal[];
+  supervisor_managed?: boolean;
+  default_config?: Record<string, unknown>;
   json_schema: Record<string, unknown>;
 }
 

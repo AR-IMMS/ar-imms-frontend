@@ -7,7 +7,7 @@ export function useFleetPermissions() {
   const { user } = useAuth();
   const canReadFleet = hasAnyPermission(user, ['fleet:read', 'agent:manage']);
   const canManageEnrollment = hasAnyPermission(user, [
-    'fleet:enrollment:write',
+    'fleet:rollout:execute',
     'agent:manage',
   ]);
   const canWriteFleetConfig = hasPermission(user, 'fleet:config:write');

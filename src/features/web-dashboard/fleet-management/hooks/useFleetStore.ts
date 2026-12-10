@@ -13,7 +13,7 @@ export interface SessionFleetInvitation {
   invitation_token: string;
   node_id: string;
   node_name?: string;
-  agent_id?: string;
+  target_agent_id?: string;
   expires_at: string;
   created_at: string;
 }

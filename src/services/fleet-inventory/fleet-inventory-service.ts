@@ -1,5 +1,4 @@
 import {
-  fleetDeleteNoContent,
   fleetGetCursorList,
   fleetRequestSingle,
   fleetRequestSingleWithHeaders,
@@ -12,17 +11,16 @@ import type {
   FleetAgentRuntime,
   FleetAssetAssociation,
   FleetAssetAssociationListParams,
-  FleetAsyncOperationAccepted,
   FleetCompatibilityCheckRequest,
   FleetCompatibilityCheckResult,
-  FleetCreateAssetAssociationRequest,
   FleetCreateInvitationRequest,
   FleetCursorListResponse,
+  FleetInvitationProgress,
   FleetInvitationResponse,
   FleetOperationStatusResponse,
   FleetSingleResponse,
   FleetSingleResponseWithHeaders,
-  FleetUnlinkAgentRequest,
+  FleetUnlinkAccepted,
 } from '@/types/fleet-inventory';
 
 export const fleetInventoryService = {
@@ -40,6 +38,14 @@ export const fleetInventoryService = {
       }
     ),
 
+  getInvitation: (
+    invitationId: string
+  ): Promise<FleetSingleResponse<FleetInvitationProgress>> =>
+    fleetRequestSingle<FleetInvitationProgress>(
+      FLEET_INVENTORY_ENDPOINTS.INVITATION_BY_ID(invitationId),
+      { method: 'GET', cache: 'no-store' }
+    ),
+
   listAgents: (
     params: FleetAgentListParams = {}
   ): Promise<FleetCursorListResponse<FleetAgent>> =>
@@ -51,21 +57,6 @@ export const fleetInventoryService = {
     fleetRequestSingle<FleetAgent>(
       FLEET_INVENTORY_ENDPOINTS.AGENT_BY_ID(agentId),
       { method: 'GET' }
-    ),
-
-  unlinkAgent: (
-    agentId: string,
-    payload: FleetUnlinkAgentRequest = {},
-    idempotencyKey?: string
-  ): Promise<FleetSingleResponseWithHeaders<FleetAsyncOperationAccepted>> =>
-    fleetRequestSingleWithHeaders<FleetAsyncOperationAccepted>(
-      FLEET_INVENTORY_ENDPOINTS.UNLINK_AGENT(agentId),
-      {
-        method: 'POST',
-        json: payload,
-        requireIdempotencyKey: true,
-        idempotencyKey,
-      }
     ),
 
   getAgentRuntime: (
@@ -95,23 +86,20 @@ export const fleetInventoryService = {
       `${FLEET_INVENTORY_ENDPOINTS.ASSET_ASSOCIATIONS}${buildQueryString(params)}`
     ),
 
-  createAssetAssociation: (
-    payload: FleetCreateAssetAssociationRequest,
-    idempotencyKey?: string
+  getAssetAssociation: (
+    associationId: string
   ): Promise<FleetSingleResponse<FleetAssetAssociation>> =>
     fleetRequestSingle<FleetAssetAssociation>(
-      FLEET_INVENTORY_ENDPOINTS.ASSET_ASSOCIATIONS,
-      {
-        method: 'POST',
-        json: payload,
-        requireIdempotencyKey: true,
-        idempotencyKey,
-      }
+      FLEET_INVENTORY_ENDPOINTS.ASSET_ASSOCIATION_BY_ID(associationId),
+      { method: 'GET' }
     ),
 
-  deleteAssetAssociation: (associationId: string): Promise<void> =>
-    fleetDeleteNoContent(
-      FLEET_INVENTORY_ENDPOINTS.ASSET_ASSOCIATION_BY_ID(associationId)
+  unlinkAssetAssociation: (
+    associationId: string
+  ): Promise<FleetSingleResponseWithHeaders<FleetUnlinkAccepted>> =>
+    fleetRequestSingleWithHeaders<FleetUnlinkAccepted>(
+      FLEET_INVENTORY_ENDPOINTS.UNLINK_ASSET_ASSOCIATION(associationId),
+      { method: 'POST' }
     ),
 
   getOperationStatus: (

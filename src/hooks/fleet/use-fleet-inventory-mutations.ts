@@ -5,9 +5,7 @@ import { queryKeys } from '@/lib/react-query/query-keys';
 import { fleetInventoryService } from '@/services/fleet-inventory/fleet-inventory-service';
 import type {
   FleetCompatibilityCheckRequest,
-  FleetCreateAssetAssociationRequest,
   FleetCreateInvitationRequest,
-  FleetUnlinkAgentRequest,
 } from '@/types/fleet-inventory';
 
 export function useCreateFleetInvitationMutation() {
@@ -27,41 +25,6 @@ export function useCreateFleetInvitationMutation() {
   });
 }
 
-export function useUnlinkFleetAgentMutation() {
-  return useMutation({
-    mutationFn: ({
-      agentId,
-      payload,
-      idempotencyKey,
-    }: {
-      agentId: string;
-      payload?: FleetUnlinkAgentRequest;
-      idempotencyKey?: string;
-    }) => fleetInventoryService.unlinkAgent(agentId, payload, idempotencyKey),
-    onSuccess: (_, { agentId }) => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.fleetInventory.agents.all,
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.fleetInventory.agents.detail(agentId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.fleetInventory.agents.runtime(agentId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.fleetConfig.audit.all,
-      });
-    },
-    onError: (error, { agentId }) => {
-      if (isFleetConflictError(error)) {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.fleetInventory.agents.detail(agentId),
-        });
-      }
-    },
-  });
-}
-
 export function useCheckFleetCompatibilityMutation() {
   return useMutation({
     mutationFn: ({
@@ -74,37 +37,35 @@ export function useCheckFleetCompatibilityMutation() {
   });
 }
 
-export function useCreateFleetAssetAssociationMutation() {
-  return useMutation({
-    mutationFn: ({
-      payload,
-      idempotencyKey,
-    }: {
-      payload: FleetCreateAssetAssociationRequest;
-      idempotencyKey?: string;
-    }) => fleetInventoryService.createAssetAssociation(payload, idempotencyKey),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.fleetInventory.assetAssociations.all,
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.fleetInventory.agents.all,
-      });
-    },
-  });
-}
-
-export function useDeleteFleetAssetAssociationMutation() {
+export function useUnlinkFleetAssetAssociationMutation() {
   return useMutation({
     mutationFn: (associationId: string) =>
-      fleetInventoryService.deleteAssetAssociation(associationId),
-    onSuccess: () => {
+      fleetInventoryService.unlinkAssetAssociation(associationId),
+    onSuccess: (_, associationId) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.fleetInventory.assetAssociations.all,
       });
       queryClient.invalidateQueries({
+        queryKey:
+          queryKeys.fleetInventory.assetAssociations.detail(associationId),
+      });
+      queryClient.invalidateQueries({
         queryKey: queryKeys.fleetInventory.agents.all,
       });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.audit.all,
+      });
+    },
+    onError: (error, associationId) => {
+      if (isFleetConflictError(error)) {
+        queryClient.invalidateQueries({
+          queryKey:
+            queryKeys.fleetInventory.assetAssociations.detail(associationId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.fleetInventory.assetAssociations.all,
+        });
+      }
     },
   });
 }

@@ -153,10 +153,7 @@ export interface FleetDiagnosticsParams {
 export interface FleetRestartAccepted {
   operation_id: string;
   agent_id: string;
-  status: Extract<
-    FleetOperationStatus,
-    'PENDING' | 'SENT' | 'VERIFIED_HEALTHY' | 'FAILED'
-  >;
+  status: FleetOperationStatus;
 }
 
 export interface FleetAuditEvent extends Record<string, unknown> {

@@ -10,7 +10,7 @@ import type { FleetAgent, FleetAgentListParams } from '@/types/fleet-inventory';
 import { FLEET_DEFAULT_PAGE_LIMIT } from '../../lib/fleet-constants';
 import {
   FLEET_ASSET_NODES_PAGE_SIZE,
-  FLEET_INVENTORY_AUTO_REFRESH_MS,
+  FLEET_INVENTORY_REFETCH_INTERVAL_MS,
 } from '../../lib/fleet-ui-constants';
 import { useCursorPagination } from '../../hooks/useCursorPagination';
 import { useFleetStore } from '../../hooks/useFleetStore';
@@ -67,7 +67,7 @@ export default function FleetInventoryView() {
 
   const canQueryAgents = canReadFleet && filterState.status === 'ready';
   const agentsQuery = useFleetAgentListQuery(queryParams, canQueryAgents, {
-    refetchInterval: FLEET_INVENTORY_AUTO_REFRESH_MS,
+    refetchInterval: FLEET_INVENTORY_REFETCH_INTERVAL_MS,
   });
   const nodesQuery = useAssetListQuery(
     { asset_type: 'NODE', page_size: FLEET_ASSET_NODES_PAGE_SIZE },

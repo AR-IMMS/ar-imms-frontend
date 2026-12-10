@@ -11,23 +11,6 @@ import { EnrollTokenResult } from './enroll-token-result';
 const INPUT_CLASS =
   'h-9 w-full rounded-md border border-input bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-function formatEnrollError(error: unknown): string | null {
-  if (!error) {
-    return null;
-  }
-  if (!isApiError(error)) {
-    return 'Failed to generate enrollment invitation.';
-  }
-  if (!error.errors?.length) {
-    return error.message;
-  }
-
-  const fields = error.errors
-    .map((entry) => `${entry.field.join('.')}: ${entry.message}`)
-    .join(' · ');
-  return `${error.message} (${fields})`;
-}
-
 function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
   const enrollModalState = useFleetStore((s) => s.enrollModalState);
   const sessionInvitations = useFleetStore((s) => s.sessionInvitations);
@@ -43,7 +26,8 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const createInvitation = useCreateFleetInvitationMutation();
-  const cleanNodeId = nodeId.trim();
+
+  const effectiveNodeId = nodeId.trim();
 
   const activeInvitation = useMemo(() => {
     if (selectedInvitationId) {
@@ -62,7 +46,7 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
     event.preventDefault();
     setValidationError(null);
 
-    if (!cleanNodeId) {
+    if (!effectiveNodeId) {
       setValidationError('Enter a target Node UUID before generating.');
       return;
     }
@@ -73,7 +57,7 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
     createInvitation.mutate(
       {
         payload: {
-          node_id: cleanNodeId,
+          node_id: effectiveNodeId,
           ...(cleanTargetAgentId
             ? { target_agent_id: cleanTargetAgentId }
             : {}),
@@ -83,12 +67,13 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
       {
         onSuccess: (response) => {
           const created = response.data;
-          const resolvedAgentId = created.target_agent_id ?? created.agent_id;
           addSessionInvitation({
             invitation_id: created.invitation_id,
             invitation_token: created.invitation_token,
             node_id: created.node_id,
-            ...(resolvedAgentId ? { agent_id: resolvedAgentId } : {}),
+            ...(created.target_agent_id
+              ? { target_agent_id: created.target_agent_id }
+              : {}),
             expires_at: created.expires_at,
             created_at: new Date().toISOString(),
           });
@@ -99,7 +84,9 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
   }
 
   const mutationErrorMessage = createInvitation.isError
-    ? formatEnrollError(createInvitation.error)
+    ? isApiError(createInvitation.error)
+      ? createInvitation.error.message
+      : 'Failed to generate enrollment invitation.'
     : null;
 
   return (
@@ -113,13 +100,13 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <label
-              htmlFor="node-id"
+              htmlFor="manual-node-id"
               className="block text-xs font-semibold text-foreground"
             >
-              Target Node ID <span className="text-critical">*</span>
+              Target Node UUID <span className="text-critical">*</span>
             </label>
             <input
-              id="node-id"
+              id="manual-node-id"
               type="text"
               value={nodeId}
               onChange={(event) => setNodeId(event.target.value)}
@@ -148,10 +135,6 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
             />
           </div>
 
-          {/* <p className="rounded-md border border-border bg-surface-2/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-            Single-use token; expiration is enforced by the server.
-          </p> */}
-
           {validationError || mutationErrorMessage ? (
             <p
               role="alert"
@@ -161,7 +144,7 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
             </p>
           ) : null}
 
-          <div className="flex items-center justify-center gap-2 border-t border-border pt-4">
+          <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
             <button
               type="button"
               onClick={onClose}
@@ -172,7 +155,7 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
             </button>
             <button
               type="submit"
-              disabled={createInvitation.isPending || !cleanNodeId}
+              disabled={createInvitation.isPending || !effectiveNodeId}
               className="inline-flex h-9 cursor-pointer items-center rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
             >
               {createInvitation.isPending

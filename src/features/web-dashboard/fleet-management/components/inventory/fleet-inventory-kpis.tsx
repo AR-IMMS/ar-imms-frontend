@@ -14,7 +14,7 @@ export function FleetInventoryKpis({ agents }: { agents: FleetAgent[] }) {
     const envs = new Set<string>();
 
     for (const agent of agents) {
-      if (agent.status === 'ACTIVE') active += 1;
+      if (agent.trust_status === 'ACTIVE') active += 1;
       if (agent.connectivity === 'ONLINE') online += 1;
       if (agent.os === 'linux') linux += 1;
       if (agent.os === 'windows') windows += 1;

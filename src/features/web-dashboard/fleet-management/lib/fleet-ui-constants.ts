@@ -1,50 +1,47 @@
 import type {
   FleetAgentConnectivity,
   FleetAgentOs,
-  FleetAgentStatus,
+  FleetAgentTrustStatus,
   FleetOperationStatus,
 } from '@/types/fleet-inventory';
 import type { FleetAssignmentState } from '@/types/fleet-rollout';
 import {
-  FLEET_AGENT_STATUS_LABEL,
   FLEET_CONNECTIVITY_LABEL,
   FLEET_OS_LABEL,
+  FLEET_TRUST_STATUS_LABEL,
 } from './fleet-constants';
 
 export const FLEET_SEARCH_DEBOUNCE_MS = 300;
-export const FLEET_SEARCH_MIN_LENGTH = 2;
-export const FLEET_SEARCH_MAX_LENGTH = 254;
-export const FLEET_INVENTORY_AUTO_REFRESH_MS = 30_000;
+export const FLEET_INVENTORY_REFETCH_INTERVAL_MS = 30_000;
 export const FLEET_ASSET_NODES_PAGE_SIZE = 100;
 export const FLEET_MAX_VISIBLE_HOST_TAGS = 2;
 
+export type FleetSearchFilterStatus = 'ready' | 'debouncing' | 'invalid-uuid';
+
 export const FLEET_LIST_SEARCH_HINTS = {
-  tooShort: 'Enter at least 2 characters to search.',
-  tooLong: 'Search can be at most 254 characters.',
-  debouncing: 'Applying search…',
+  invalidUuid:
+    'Enter a valid Node UUID (e.g. 550e8400-e29b-41d4-a716-446655440000).',
+  debouncing: 'Applying Node ID filter…',
 } as const;
 
 export const FLEET_LIST_RESULT_MESSAGES = {
-  tooShort:
-    'Enter at least 2 characters to search by hostname, agent ID, or tags.',
-  tooLong: 'Search can be at most 254 characters.',
+  invalidUuid: 'Enter a complete valid Node UUID to filter agents.',
   debouncing: 'Updating search results…',
 } as const;
 
 export function getFleetSearchResultMessage(
-  status: 'ready' | 'debouncing' | 'too-short' | 'too-long'
+  status: FleetSearchFilterStatus
 ): string | null {
-  if (status === 'too-short') return FLEET_LIST_RESULT_MESSAGES.tooShort;
-  if (status === 'too-long') return FLEET_LIST_RESULT_MESSAGES.tooLong;
+  if (status === 'invalid-uuid') return FLEET_LIST_RESULT_MESSAGES.invalidUuid;
   if (status === 'debouncing') return FLEET_LIST_RESULT_MESSAGES.debouncing;
   return null;
 }
 
-export const FLEET_AGENT_STATUS_STYLES: Record<FleetAgentStatus, string> = {
-  ACTIVE: 'border-neon-green/35 bg-neon-green/10 text-neon-green',
-  REVOKED: 'border-critical/35 bg-critical/10 text-critical',
-  UNLINKED: 'border-border bg-surface-2 text-muted-foreground',
-};
+export const FLEET_TRUST_STATUS_STYLES: Record<FleetAgentTrustStatus, string> =
+  {
+    ACTIVE: 'border-neon-green/35 bg-neon-green/10 text-neon-green',
+    REVOKED: 'border-critical/35 bg-critical/10 text-critical',
+  };
 
 export const FLEET_CONNECTIVITY_STYLES: Record<
   FleetAgentConnectivity,
@@ -95,38 +92,27 @@ export const FLEET_OPERATION_STATUS_STYLES: Record<
   FAILED: 'border-critical/35 bg-critical/10 text-critical',
 };
 
-export const FLEET_STATUS_FILTER_OPTIONS: ReadonlyArray<{
-  value: FleetAgentStatus;
+export const FLEET_TRUST_STATUS_FILTER_OPTIONS: ReadonlyArray<{
+  value: FleetAgentTrustStatus;
   label: string;
-}> = (['ACTIVE', 'REVOKED', 'UNLINKED'] as const).map((value) => ({
+}> = (['ACTIVE', 'REVOKED'] as const).map((value) => ({
   value,
-  label: FLEET_AGENT_STATUS_LABEL[value],
+  label: FLEET_TRUST_STATUS_LABEL[value],
 }));
 
-export const FLEET_CONNECTIVITY_FILTER_OPTIONS: ReadonlyArray<{
-  value: FleetAgentConnectivity;
-  label: string;
-}> = (['ONLINE', 'OFFLINE', 'UNKNOWN'] as const).map((value) => ({
-  value,
-  label: FLEET_CONNECTIVITY_LABEL[value],
-}));
-
-export const FLEET_OS_FILTER_OPTIONS: ReadonlyArray<{
-  value: FleetAgentOs;
-  label: string;
-}> = (['linux', 'windows'] as const).map((value) => ({
-  value,
-  label: FLEET_OS_LABEL[value],
-}));
+export const FLEET_CONNECTIVITY_LABEL_MAP = FLEET_CONNECTIVITY_LABEL;
+export const FLEET_OS_LABEL_MAP = FLEET_OS_LABEL;
 
 export function buildEnrollCliCommand(
   os: FleetAgentOs,
   token: string,
-  agentId?: string
+  targetAgentId?: string
 ): string {
   const cleanToken = token.trim();
-  const cleanAgentId = agentId?.trim();
-  const agentFlag = cleanAgentId ? ` --agent-id "${cleanAgentId}"` : '';
+  const cleanTargetAgentId = targetAgentId?.trim();
+  const agentFlag = cleanTargetAgentId
+    ? ` --agent-id "${cleanTargetAgentId}"`
+    : '';
 
   if (os === 'windows') {
     return `& agentctl.exe enroll --token "${cleanToken}"${agentFlag}`;

@@ -18,9 +18,9 @@ import {
   FleetTableSkeleton,
 } from '../shared/fleet-state-views';
 import {
-  FleetAgentStatusBadge,
   FleetConnectivityBadge,
   FleetOsBadge,
+  FleetTrustStatusBadge,
 } from '../shared/fleet-status-badge';
 
 export interface MappedNodeInfo {
@@ -137,7 +137,7 @@ export function FleetInventoryTable({
                   OS, Env & Tags
                 </th>
                 <th scope="col" className="px-3 py-3 text-center">
-                  Status
+                  Trust Status
                 </th>
                 <th scope="col" className="px-3 py-3">
                   Connectivity
@@ -260,7 +260,7 @@ export function FleetInventoryTable({
                     </td>
 
                     <td className="px-3 py-3 text-center">
-                      <FleetAgentStatusBadge status={agent.status} />
+                      <FleetTrustStatusBadge trustStatus={agent.trust_status} />
                     </td>
 
                     <td className="px-3 py-3">

@@ -125,11 +125,11 @@ export const INCIDENT_ENDPOINTS = {
 
 export const FLEET_INVENTORY_ENDPOINTS = {
   INVITATIONS: '/api/v1/fleet/invitations',
+  INVITATION_BY_ID: (invitationId: string) =>
+    `/api/v1/fleet/invitations/${encodeURIComponent(invitationId)}`,
   AGENTS: '/api/v1/fleet/agents',
   AGENT_BY_ID: (agentId: string) =>
     `/api/v1/fleet/agents/${encodeURIComponent(agentId)}`,
-  UNLINK_AGENT: (agentId: string) =>
-    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/unlink`,
   AGENT_RUNTIME: (agentId: string) =>
     `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/runtime`,
   AGENT_COMPATIBILITY_CHECK: (agentId: string) =>
@@ -137,6 +137,8 @@ export const FLEET_INVENTORY_ENDPOINTS = {
   ASSET_ASSOCIATIONS: '/api/v1/fleet/asset-associations',
   ASSET_ASSOCIATION_BY_ID: (associationId: string) =>
     `/api/v1/fleet/asset-associations/${encodeURIComponent(associationId)}`,
+  UNLINK_ASSET_ASSOCIATION: (associationId: string) =>
+    `/api/v1/fleet/asset-associations/${encodeURIComponent(associationId)}/unlink`,
   OPERATION_BY_ID: (operationId: string) =>
     `/api/v1/fleet/operations/${encodeURIComponent(operationId)}`,
 } as const;

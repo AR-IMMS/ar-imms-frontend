@@ -5,17 +5,18 @@ import type {
 import type {
   FleetAgentConnectivity,
   FleetAgentOs,
-  FleetAgentStatus,
+  FleetAgentTrustStatus,
+  FleetAssociationStatus,
   FleetOperationStatus,
 } from '@/types/fleet-inventory';
 import type { FleetAssignmentState } from '@/types/fleet-rollout';
 
 export const FLEET_DEFAULT_PAGE_LIMIT = 20;
+export const FLEET_INVENTORY_MAX_PAGE_LIMIT = 50;
 export const FLEET_MAX_PAGE_LIMIT = 100;
 
-export const FLEET_INVITATION_MIN_TTL_SECONDS = 60;
-export const FLEET_INVITATION_DEFAULT_TTL_SECONDS = 3_600;
-export const FLEET_INVITATION_MAX_TTL_SECONDS = 86_400;
+export const FLEET_IDEMPOTENCY_KEY_MIN_LENGTH = 16;
+export const FLEET_IDEMPOTENCY_KEY_MAX_LENGTH = 128;
 
 export const FLEET_SNAPSHOT_DEFAULT_ITEMS = 10;
 export const FLEET_SNAPSHOT_MAX_ITEMS = 20;
@@ -47,10 +48,17 @@ export const FLEET_TERMINAL_OPERATION_STATUSES: readonly FleetOperationStatus[] 
 export const FLEET_IN_PROGRESS_ASSIGNMENT_STATES: readonly FleetAssignmentState[] =
   ['DESIRED', 'RECEIVED', 'APPLYING', 'APPLIED'];
 
-export const FLEET_AGENT_STATUS_LABEL: Record<FleetAgentStatus, string> = {
+export const FLEET_TRUST_STATUS_LABEL: Record<FleetAgentTrustStatus, string> = {
   ACTIVE: 'Active',
   REVOKED: 'Revoked',
-  UNLINKED: 'Unlinked',
+};
+
+export const FLEET_ASSOCIATION_STATUS_LABEL: Record<
+  FleetAssociationStatus,
+  string
+> = {
+  ACTIVE: 'Active',
+  REVOKED: 'Revoked',
 };
 
 export const FLEET_CONNECTIVITY_LABEL: Record<FleetAgentConnectivity, string> =

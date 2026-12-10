@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Check, Copy, Terminal } from 'lucide-react';
+import { AlertTriangle, Check, Copy, RefreshCw, Terminal } from 'lucide-react';
+import { useFleetInvitationQuery } from '@/hooks/fleet/use-fleet-inventory-queries';
+import { isApiError } from '@/lib/utils/parseProblemResponse';
 import type { FleetAgentOs } from '@/types/fleet-inventory';
 import {
   buildEnrollCliCommand,
@@ -22,6 +24,11 @@ export function EnrollTokenResult({
 }: EnrollTokenResultProps) {
   const [osTab, setOsTab] = useState<FleetAgentOs>('linux');
   const [copiedField, setCopiedField] = useState<'token' | 'cli' | null>(null);
+
+  const invitationStatusQuery = useFleetInvitationQuery(
+    activeInvitation?.invitation_id ?? '',
+    false
+  );
 
   useEffect(() => {
     if (!copiedField) {
@@ -44,9 +51,12 @@ export function EnrollTokenResult({
     ? buildEnrollCliCommand(
         osTab,
         activeInvitation.invitation_token,
-        activeInvitation.agent_id
+        activeInvitation.target_agent_id
       )
     : '';
+  const progressData = invitationStatusQuery.data?.data;
+  const progressLabel =
+    typeof progressData?.status === 'string' ? progressData.status : null;
 
   return (
     <div className="space-y-4">
@@ -57,8 +67,8 @@ export function EnrollTokenResult({
           aria-hidden="true"
         />
         <p className="leading-relaxed">
-          Tokens are single-use and shown only in this browser session. Copy the
-          token or command before closing the workspace.
+          Invitation tokens are single-use and shown only in this browser
+          session. Copy the token or command before closing the workspace.
         </p>
       </div>
 
@@ -68,10 +78,44 @@ export function EnrollTokenResult({
             <span className="font-semibold text-foreground">
               Invitation Token
             </span>
-            <span className="font-mono tabular-nums text-muted-foreground">
-              Expires {formatFleetTimestamp(activeInvitation.expires_at)}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="font-mono tabular-nums text-muted-foreground">
+                Expires {formatFleetTimestamp(activeInvitation.expires_at)}
+              </span>
+              <button
+                type="button"
+                onClick={() => void invitationStatusQuery.refetch()}
+                disabled={invitationStatusQuery.isFetching}
+                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded border border-border bg-surface-1 px-2 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`size-3 ${invitationStatusQuery.isFetching ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>Check Status</span>
+              </button>
+            </div>
           </div>
+
+          {invitationStatusQuery.isError ? (
+            <p
+              role="alert"
+              className="rounded border border-critical/40 bg-critical/10 px-2.5 py-1.5 text-xs text-critical"
+            >
+              {isApiError(invitationStatusQuery.error)
+                ? invitationStatusQuery.error.message
+                : 'Unable to fetch invitation status.'}
+            </p>
+          ) : progressData ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-surface-1 px-3 py-2 text-xs">
+              <span className="font-medium text-muted-foreground">
+                Enrollment progress:
+              </span>
+              <span className="font-mono font-semibold text-primary">
+                {progressLabel ?? JSON.stringify(progressData)}
+              </span>
+            </div>
+          ) : null}
 
           <div className="space-y-2">
             <textarea
@@ -173,8 +217,8 @@ export function EnrollTokenResult({
         </div>
       ) : (
         <div className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-xs leading-relaxed text-muted-foreground">
-          Select a registered Node and TTL on the left to generate a single-use
-          G01 enrollment token and CLI bootstrap command.
+          Enter a target Node UUID on the left to generate a single-use G01
+          enrollment token and CLI bootstrap command.
         </div>
       )}
 

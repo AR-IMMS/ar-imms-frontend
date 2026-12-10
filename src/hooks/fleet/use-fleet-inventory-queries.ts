@@ -15,6 +15,20 @@ import type {
   FleetAssetAssociationListParams,
 } from '@/types/fleet-inventory';
 
+export function useFleetInvitationQuery(invitationId: string, enabled = true) {
+  const normalizedInvitationId = invitationId.trim();
+
+  return useQuery({
+    queryKey: queryKeys.fleetInventory.invitations.detail(
+      normalizedInvitationId
+    ),
+    queryFn: () => fleetInventoryService.getInvitation(normalizedInvitationId),
+    enabled: Boolean(enabled && normalizedInvitationId),
+    staleTime: 0,
+    meta: { suppressErrorToast: true },
+  });
+}
+
 export function useFleetAgentListQuery(
   params: FleetAgentListParams = {},
   enabled = true,
@@ -110,6 +124,23 @@ export function useInfiniteFleetAssetAssociationListQuery(
     getNextPageParam: (lastPage) =>
       lastPage.pagination.next_cursor ?? undefined,
     enabled,
+    staleTime: FLEET_DEFAULT_STALE_TIME_MS,
+  });
+}
+
+export function useFleetAssetAssociationQuery(
+  associationId: string,
+  enabled = true
+) {
+  const normalizedAssociationId = associationId.trim();
+
+  return useQuery({
+    queryKey: queryKeys.fleetInventory.assetAssociations.detail(
+      normalizedAssociationId
+    ),
+    queryFn: () =>
+      fleetInventoryService.getAssetAssociation(normalizedAssociationId),
+    enabled: Boolean(enabled && normalizedAssociationId),
     staleTime: FLEET_DEFAULT_STALE_TIME_MS,
   });
 }
