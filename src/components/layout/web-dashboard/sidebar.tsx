@@ -1,17 +1,21 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Activity,
   AlertTriangle,
   ChevronLeft,
+  Cpu,
+  FileCode2,
   LifeBuoy,
+  Radio,
+  Rocket,
+  ScrollText,
   Server,
   Settings,
+  ShieldCheck,
   Users,
 } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import isActivePath from '@/lib/utils/isActivePath';
 import { useSidebar } from '@/hooks/common/use-ui-config';
 import { Tooltip } from '@/components/common/tooltip';
@@ -23,25 +27,17 @@ import {
   hasRole,
 } from '@/lib/auth/auth-permissions';
 import type { IamCurrentPrincipal } from '@/types/iam';
-
-type NavItem = {
-  icon: LucideIcon;
-  label: string;
-  to: string;
-  badge?: string;
-};
-
-type NavSection = {
-  title: string;
-  items: NavItem[];
-};
+import {
+  NavLink,
+  SidebarSection,
+  type NavItem,
+  type NavSection,
+} from './sidebar-nav-items';
 
 const sections: NavSection[] = [
   {
     title: 'Operations',
     items: [
-      // { icon: LayoutGrid, label: "Overview", to: "/overview" },
-      // { icon: Gauge, label: "Operations", to: "/operations" },
       {
         icon: Activity,
         label: 'Monitoring',
@@ -52,7 +48,6 @@ const sections: NavSection[] = [
         label: 'Alerts & Tickets',
         to: '/tickets',
       },
-      // { icon: FileText, label: "Audit Logs", to: "/audit" },
     ],
   },
   {
@@ -67,6 +62,39 @@ const sections: NavSection[] = [
         icon: Server,
         label: 'Assets',
         to: '/assets',
+      },
+      {
+        icon: Cpu,
+        label: 'Fleet',
+        to: '/fleet',
+        children: [
+          {
+            icon: Radio,
+            label: 'Inventory',
+            to: '/fleet',
+            exact: true,
+          },
+          {
+            icon: FileCode2,
+            label: 'Configurations',
+            to: '/fleet/configurations',
+          },
+          {
+            icon: Rocket,
+            label: 'Deployments',
+            to: '/fleet/deployments',
+          },
+          {
+            icon: ShieldCheck,
+            label: 'Policies',
+            to: '/fleet/policies',
+          },
+          {
+            icon: ScrollText,
+            label: 'Audit Log',
+            to: '/fleet/audit',
+          },
+        ],
       },
     ],
   },
@@ -106,95 +134,6 @@ function buildSections(user: IamCurrentPrincipal | null): NavSection[] {
     .filter((section) => section.items.length > 0);
 }
 
-/* ---------- Helper Components ---------- */
-function NavLink({
-  icon: Icon,
-  label,
-  to,
-  active,
-  badge,
-  isCollapsed,
-}: NavItem & { active?: boolean; isCollapsed: boolean }) {
-  const content = (
-    <Link
-      href={to}
-      aria-current={active ? 'page' : undefined}
-      className={`group/link relative flex h-9 items-center rounded-md border text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-        isCollapsed
-          ? 'mx-auto size-9 justify-center px-0'
-          : 'w-full gap-2.5 px-3'
-      } ${
-        active
-          ? isCollapsed
-            ? 'border-primary/35 bg-primary/10 font-semibold text-primary'
-            : 'border-primary/35 bg-primary/10 font-semibold text-foreground'
-          : 'border-transparent text-muted-foreground hover:bg-surface-2/70 hover:text-foreground'
-      }`}
-    >
-      <Icon
-        className={`size-4 shrink-0 transition-colors duration-150 ${
-          active ? 'text-primary' : 'group-hover/link:text-foreground'
-        }`}
-        strokeWidth={1.8}
-        aria-hidden="true"
-      />
-      {!isCollapsed && (
-        <span className="flex-1 truncate text-left">{label}</span>
-      )}
-      {!isCollapsed && badge && (
-        <span className="rounded border border-critical/30 bg-critical/10 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-critical">
-          {badge}
-        </span>
-      )}
-      {isCollapsed && badge && (
-        <span className="absolute right-1 top-1 size-2 rounded-full border border-background bg-critical" />
-      )}
-    </Link>
-  );
-
-  return (
-    <Tooltip content={label} enabled={isCollapsed}>
-      {content}
-    </Tooltip>
-  );
-}
-
-function SidebarSection({
-  title,
-  items,
-  pathname,
-  isCollapsed,
-  showDivider,
-}: NavSection & {
-  pathname: string;
-  isCollapsed: boolean;
-  showDivider: boolean;
-}) {
-  return (
-    <section className="space-y-1.5">
-      {isCollapsed ? (
-        showDivider && <div className="mx-2 my-2 border-t border-border" />
-      ) : (
-        <div className="truncate px-3 font-mono text-xs font-medium uppercase tracking-wider text-muted-foreground/80">
-          {title}
-        </div>
-      )}
-      <div className="space-y-1">
-        {items.map((item) => (
-          <NavLink
-            key={item.label}
-            {...item}
-            active={isActivePath(pathname, item.to)}
-            isCollapsed={isCollapsed}
-          />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-/* ---------- Render ---------- */
-
 export default function Sidebar() {
   const pathname = usePathname();
   const { isCollapsed, toggleSidebar } = useSidebar();
@@ -208,7 +147,7 @@ export default function Sidebar() {
         isCollapsed ? 'w-14 px-2' : 'w-56 px-3'
       }`}
     >
-      <nav aria-label="Main navigation" className="space-y-5">
+      <nav aria-label="Main navigation" className="space-y-5 overflow-y-auto">
         {visibleSections.map((section, idx) => (
           <SidebarSection
             key={section.title}

@@ -143,6 +143,8 @@ export function toApiError(
       requestId: problem.request_id,
       traceId: problem.trace_id,
       operationId: problem.operation_id,
+      branchTag: problem.branchTag,
+      fallback: problem.fallback,
       retryAfter: response.headers.get('Retry-After') ?? undefined,
       errors: problem.errors,
     };

@@ -61,6 +61,8 @@ export interface ErrorResponse {
   request_id: string;
   trace_id?: string;
   operation_id?: string;
+  branchTag?: string;
+  fallback?: string;
   errors?: FieldError[];
 }
 
@@ -74,6 +76,8 @@ export interface ApiError {
   requestId?: string;
   traceId?: string;
   operationId?: string;
+  branchTag?: string;
+  fallback?: string;
   retryAfter?: string;
   errors?: FieldError[];
 }

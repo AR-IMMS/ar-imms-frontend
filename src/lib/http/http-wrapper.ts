@@ -16,7 +16,8 @@ export interface ExtendedHttpOptions extends Options {
   skipAuthHooks?: boolean;
   timeout?: number;
   idempotencyKey?: string;
-  service?: 'identity' | 'asset' | 'monitoring' | 'ticket' | 'incident';
+  service?:
+    'identity' | 'asset' | 'monitoring' | 'ticket' | 'incident' | 'fleet';
 }
 
 export type HttpResponse<T> = SingleResponse<T> | ListResponse<T>;
@@ -48,6 +49,10 @@ const SERVICE_URLS: Record<
     '',
   incident:
     process.env.NEXT_PUBLIC_INCIDENT_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    '',
+  fleet:
+    process.env.NEXT_PUBLIC_FLEET_API_URL ||
     process.env.NEXT_PUBLIC_API_URL ||
     '',
 };
@@ -111,7 +116,7 @@ export async function httpBlob(
   return response.blob();
 }
 
-async function requestRawResponse(
+export async function requestRawResponse(
   url: string,
   options: ExtendedHttpOptions
 ): Promise<Response> {

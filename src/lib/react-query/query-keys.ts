@@ -7,6 +7,20 @@ import type {
   AssetApiNodeLifecycleOpsParams,
   AssetApiRackListParams,
 } from '@/types/assets';
+import type {
+  FleetAgentAuditListParams,
+  FleetAuditListParams,
+  FleetCatalogListParams,
+  FleetDeploymentListParams,
+  FleetDiagnosticsParams,
+  FleetPolicyListParams,
+  FleetRevisionListParams,
+  FleetTemplateListParams,
+} from '@/types/fleet-config';
+import type {
+  FleetAgentListParams,
+  FleetAssetAssociationListParams,
+} from '@/types/fleet-inventory';
 
 export const queryKeys = {
   auth: {
@@ -120,5 +134,76 @@ export const queryKeys = {
     all: ['incidents'] as const,
     detail: (incidentId: string) =>
       ['incidents', 'detail', incidentId] as const,
+  },
+  fleetInventory: {
+    all: ['fleet-inventory'] as const,
+    agents: {
+      all: ['fleet-inventory', 'agents'] as const,
+      list: (params: FleetAgentListParams = {}) =>
+        ['fleet-inventory', 'agents', 'list', params] as const,
+      detail: (agentId: string) =>
+        ['fleet-inventory', 'agents', 'detail', agentId] as const,
+      runtime: (agentId: string) =>
+        ['fleet-inventory', 'agents', 'runtime', agentId] as const,
+    },
+    assetAssociations: {
+      all: ['fleet-inventory', 'asset-associations'] as const,
+      list: (params: FleetAssetAssociationListParams = {}) =>
+        ['fleet-inventory', 'asset-associations', 'list', params] as const,
+    },
+    operations: {
+      all: ['fleet-inventory', 'operations'] as const,
+      detail: (operationId: string) =>
+        ['fleet-inventory', 'operations', 'detail', operationId] as const,
+    },
+  },
+  fleetConfig: {
+    all: ['fleet-config'] as const,
+    catalog: {
+      components: (params: FleetCatalogListParams = {}) =>
+        ['fleet-config', 'catalog', 'components', params] as const,
+    },
+    templates: {
+      all: ['fleet-config', 'templates'] as const,
+      list: (params: FleetTemplateListParams = {}) =>
+        ['fleet-config', 'templates', 'list', params] as const,
+    },
+    revisions: {
+      all: ['fleet-config', 'revisions'] as const,
+      list: (params: FleetRevisionListParams = {}) =>
+        ['fleet-config', 'revisions', 'list', params] as const,
+      detail: (revisionId: string) =>
+        ['fleet-config', 'revisions', 'detail', revisionId] as const,
+    },
+    assignments: {
+      all: ['fleet-config', 'assignments'] as const,
+      byAgent: (agentId: string) =>
+        ['fleet-config', 'assignments', 'agent', agentId] as const,
+    },
+    deployments: {
+      all: ['fleet-config', 'deployments'] as const,
+      list: (params: FleetDeploymentListParams = {}) =>
+        ['fleet-config', 'deployments', 'list', params] as const,
+      detail: (deploymentId: string) =>
+        ['fleet-config', 'deployments', 'detail', deploymentId] as const,
+    },
+    policies: {
+      all: ['fleet-config', 'policies'] as const,
+      list: (params: FleetPolicyListParams = {}) =>
+        ['fleet-config', 'policies', 'list', params] as const,
+      detail: (policyId: string) =>
+        ['fleet-config', 'policies', 'detail', policyId] as const,
+    },
+    diagnostics: {
+      byAgent: (agentId: string, params: FleetDiagnosticsParams = {}) =>
+        ['fleet-config', 'diagnostics', agentId, params] as const,
+    },
+    audit: {
+      all: ['fleet-config', 'audit'] as const,
+      list: (params: FleetAuditListParams = {}) =>
+        ['fleet-config', 'audit', 'list', params] as const,
+      byAgent: (agentId: string, params: FleetAgentAuditListParams = {}) =>
+        ['fleet-config', 'audit', 'agent', agentId, params] as const,
+    },
   },
 } as const;

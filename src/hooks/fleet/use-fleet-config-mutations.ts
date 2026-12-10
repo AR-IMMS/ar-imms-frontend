@@ -1,0 +1,69 @@
+import { useMutation } from '@tanstack/react-query';
+import { queryClient } from '@/lib/react-query/query-client';
+import { queryKeys } from '@/lib/react-query/query-keys';
+import { fleetConfigService } from '@/services/fleet-config/fleet-config-service';
+import type {
+  FleetComposeRevisionRequest,
+  FleetCreateRawRevisionRequest,
+  FleetTemplateInstantiateRequest,
+  FleetValidateRawYamlRequest,
+} from '@/types/fleet-config';
+
+export * from './use-fleet-rollout-mutations';
+export * from './use-fleet-ops-mutations';
+
+export function useInstantiateFleetTemplateMutation() {
+  return useMutation({
+    mutationFn: ({
+      templateId,
+      payload,
+    }: {
+      templateId: string;
+      payload?: FleetTemplateInstantiateRequest;
+    }) => fleetConfigService.instantiateTemplate(templateId, payload),
+  });
+}
+
+export function useDryRunFleetComposeMutation() {
+  return useMutation({
+    mutationFn: (payload: Omit<FleetComposeRevisionRequest, 'dry_run'>) =>
+      fleetConfigService.dryRunCompose(payload),
+  });
+}
+
+export function useCompileFleetRevisionMutation() {
+  return useMutation({
+    mutationFn: (payload: Omit<FleetComposeRevisionRequest, 'dry_run'>) =>
+      fleetConfigService.compileRevision(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.revisions.all,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.audit.all,
+      });
+    },
+  });
+}
+
+export function useCreateRawFleetRevisionMutation() {
+  return useMutation({
+    mutationFn: (payload: FleetCreateRawRevisionRequest) =>
+      fleetConfigService.createRawRevision(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.revisions.all,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.audit.all,
+      });
+    },
+  });
+}
+
+export function useValidateRawFleetYamlMutation() {
+  return useMutation({
+    mutationFn: (payload: FleetValidateRawYamlRequest) =>
+      fleetConfigService.validateRawYaml(payload),
+  });
+}

@@ -122,3 +122,57 @@ export const INCIDENT_ENDPOINTS = {
   INCIDENT_BY_ID: (incidentId: string) =>
     `/incidents/${encodeURIComponent(incidentId)}`,
 } as const;
+
+export const FLEET_INVENTORY_ENDPOINTS = {
+  INVITATIONS: '/api/v1/fleet/invitations',
+  AGENTS: '/api/v1/fleet/agents',
+  AGENT_BY_ID: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}`,
+  UNLINK_AGENT: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/unlink`,
+  AGENT_RUNTIME: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/runtime`,
+  AGENT_COMPATIBILITY_CHECK: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/compatibility-check`,
+  ASSET_ASSOCIATIONS: '/api/v1/fleet/asset-associations',
+  ASSET_ASSOCIATION_BY_ID: (associationId: string) =>
+    `/api/v1/fleet/asset-associations/${encodeURIComponent(associationId)}`,
+  OPERATION_BY_ID: (operationId: string) =>
+    `/api/v1/fleet/operations/${encodeURIComponent(operationId)}`,
+} as const;
+
+export const FLEET_CONFIG_ENDPOINTS = {
+  CATALOG_COMPONENTS: '/api/v1/fleet/catalog/components',
+  TEMPLATES: '/api/v1/fleet/templates',
+  INSTANTIATE_TEMPLATE: (templateId: string) =>
+    `/api/v1/fleet/templates/${encodeURIComponent(templateId)}/instantiate`,
+  COMPOSER_COMPILE: '/api/v1/fleet/composer/compile',
+  REVISIONS: '/api/v1/fleet/revisions',
+  REVISION_BY_ID: (revisionId: string) =>
+    `/api/v1/fleet/revisions/${encodeURIComponent(revisionId)}`,
+  VALIDATE_REVISION: '/api/v1/fleet/revisions/validate',
+  AGENT_ASSIGNMENT: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/assignment`,
+  AGENT_ASSIGNMENT_ROLLBACK: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/assignment/rollback`,
+  AGENT_ASSIGNMENT_MANUAL_LOCK: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/assignment/manual-lock`,
+  DEPLOYMENTS: '/api/v1/fleet/deployments',
+  DEPLOYMENT_BY_ID: (deploymentId: string) =>
+    `/api/v1/fleet/deployments/${encodeURIComponent(deploymentId)}`,
+  DEPLOYMENT_TARGET_ROLLBACK: (deploymentId: string, agentId: string) =>
+    `/api/v1/fleet/deployments/${encodeURIComponent(deploymentId)}/targets/${encodeURIComponent(agentId)}/rollback`,
+  POLICIES: '/api/v1/fleet/policies',
+  POLICY_BY_ID: (policyId: string) =>
+    `/api/v1/fleet/policies/${encodeURIComponent(policyId)}`,
+  AGENT_SNAPSHOTS: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/snapshots`,
+  PREVIEW: '/api/v1/fleet/preview',
+  AGENT_DIAGNOSTICS: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/diagnostics`,
+  AGENT_RESTART: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/restart`,
+  AUDIT_EVENTS: '/api/v1/fleet/audit-events',
+  AGENT_AUDIT_EVENTS: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/audit-events`,
+} as const;

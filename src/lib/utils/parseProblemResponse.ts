@@ -42,6 +42,9 @@ export default function parseProblemResponse(
         : typeof value.operationId === 'string'
           ? value.operationId
           : undefined,
+    branchTag:
+      typeof value.branchTag === 'string' ? value.branchTag : undefined,
+    fallback: typeof value.fallback === 'string' ? value.fallback : undefined,
     errors: parseFieldErrors(value.errors),
   };
 }

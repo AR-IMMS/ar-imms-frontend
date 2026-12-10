@@ -12,6 +12,7 @@ const ROUTE_PERMISSION_REQUIREMENTS: readonly {
   { path: '/tickets', permission: 'ticket:read' },
   { path: '/users', permission: 'user:read' },
   { path: '/assets', permission: 'asset:read' },
+  { path: '/fleet', permission: 'fleet:read' },
 ];
 
 export function hasPermission(
