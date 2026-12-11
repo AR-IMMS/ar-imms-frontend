@@ -54,6 +54,7 @@ export interface AssetApiAsset {
   model_id: string | null;
   manufacturer_serial_number: string | null;
   lifecycle_state: AssetApiLifecycleState;
+  agent_id?: string | null;
   current_placement: AssetApiCurrentPlacement | null;
 }
 
@@ -62,6 +63,7 @@ export interface AssetApiReference {
   name: string;
   asset_type: AssetApiType;
   lifecycle_state: AssetApiLifecycleState;
+  agent_id?: string | null;
   current_placement: AssetApiCurrentPlacement | null;
 }
 
@@ -90,6 +92,8 @@ export interface AssetApiListParams {
   lifecycle_state?: AssetApiLifecycleState;
   rack_id?: string;
   is_placed?: boolean;
+  agent_id?: string;
+  has_agent?: boolean;
   search?: string;
 }
 

@@ -67,17 +67,24 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
       {
         onSuccess: (response) => {
           const created = response.data;
+          const invitationId = created.invitation_id ?? created.operation_id;
           addSessionInvitation({
-            invitation_id: created.invitation_id,
-            invitation_token: created.invitation_token,
-            node_id: created.node_id,
+            invitation_id: invitationId,
+            operation_id: created.operation_id,
+            ...(created.invitation_token
+              ? { invitation_token: created.invitation_token }
+              : {}),
+            node_id: created.node_id ?? effectiveNodeId,
             ...(created.target_agent_id
               ? { target_agent_id: created.target_agent_id }
-              : {}),
-            expires_at: created.expires_at,
+              : cleanTargetAgentId
+                ? { target_agent_id: cleanTargetAgentId }
+                : {}),
+            status: created.status,
+            ...(created.expires_at ? { expires_at: created.expires_at } : {}),
             created_at: new Date().toISOString(),
           });
-          setSelectedInvitationId(created.invitation_id);
+          setSelectedInvitationId(invitationId);
         },
       }
     );
@@ -144,7 +151,7 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
             </p>
           ) : null}
 
-          <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
+          <div className="flex items-center justify-center gap-2 border-t border-border pt-4">
             <button
               type="button"
               onClick={onClose}

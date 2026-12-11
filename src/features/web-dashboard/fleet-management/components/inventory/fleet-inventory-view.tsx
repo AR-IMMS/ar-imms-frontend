@@ -3,28 +3,26 @@
 import Link from 'next/link';
 import { useCallback, useMemo, useState } from 'react';
 import { Plus, Rocket, X } from 'lucide-react';
-import { useAssetListQuery } from '@/hooks/asset/use-asset-queries';
-import { useFleetAgentListQuery } from '@/hooks/fleet/use-fleet-inventory-queries';
+import {
+  useFleetAgentListQuery,
+  useFleetAgentsSummaryQuery,
+} from '@/hooks/fleet/use-fleet-inventory-queries';
 import { useFleetPermissions } from '@/hooks/fleet/use-fleet-permissions';
 import type { FleetAgent, FleetAgentListParams } from '@/types/fleet-inventory';
 import { FLEET_DEFAULT_PAGE_LIMIT } from '../../lib/fleet-constants';
-import {
-  FLEET_ASSET_NODES_PAGE_SIZE,
-  FLEET_INVENTORY_REFETCH_INTERVAL_MS,
-} from '../../lib/fleet-ui-constants';
+import { FLEET_INVENTORY_REFETCH_INTERVAL_MS } from '../../lib/fleet-ui-constants';
 import { useCursorPagination } from '../../hooks/useCursorPagination';
+import { useFleetNodeLookup } from '../../hooks/useFleetNodeLookup';
 import { useFleetStore } from '../../hooks/useFleetStore';
 import { FleetCursorPagination } from '../shared/fleet-cursor-pagination';
+import { AgentDetailPanel } from '../agent-detail/agent-detail-panel';
 import { EnrollAgentModal } from './enroll-agent-modal';
 import {
   FleetInventoryFilters,
   type FleetInventoryFilterState,
 } from './fleet-inventory-filters';
 import { FleetInventoryKpis } from './fleet-inventory-kpis';
-import {
-  FleetInventoryTable,
-  type MappedNodeInfo,
-} from './fleet-inventory-table';
+import { FleetInventoryTable } from './fleet-inventory-table';
 
 const EMPTY_AGENTS: FleetAgent[] = [];
 const INITIAL_FILTER_STATE: FleetInventoryFilterState = {
@@ -66,27 +64,25 @@ export default function FleetInventoryView() {
   );
 
   const canQueryAgents = canReadFleet && filterState.status === 'ready';
+  const summaryQuery = useFleetAgentsSummaryQuery(canReadFleet, {
+    refetchInterval: FLEET_INVENTORY_REFETCH_INTERVAL_MS,
+  });
   const agentsQuery = useFleetAgentListQuery(queryParams, canQueryAgents, {
     refetchInterval: FLEET_INVENTORY_REFETCH_INTERVAL_MS,
   });
-  const nodesQuery = useAssetListQuery(
-    { asset_type: 'NODE', page_size: FLEET_ASSET_NODES_PAGE_SIZE },
-    canReadFleet
+  const agents = useMemo(
+    () => agentsQuery.data?.data ?? EMPTY_AGENTS,
+    [agentsQuery.data?.data]
   );
-
-  const agents = agentsQuery.data?.data ?? EMPTY_AGENTS;
   const nextCursor = agentsQuery.data?.pagination.next_cursor;
-
-  const nodeLookup = useMemo(() => {
-    const map = new Map<string, MappedNodeInfo>();
-    for (const node of nodesQuery.data?.data ?? []) {
-      map.set(node.id, {
-        name: node.name,
-        rackId: node.current_placement?.rack_id ?? null,
-      });
-    }
-    return map;
-  }, [nodesQuery.data?.data]);
+  const visibleNodeIds = useMemo(
+    () =>
+      agents
+        .map((agent) => agent.node?.id)
+        .filter((id): id is string => Boolean(id)),
+    [agents]
+  );
+  const nodeLookup = useFleetNodeLookup(visibleNodeIds, canReadFleet);
 
   const handleFiltersChange = useCallback(
     (nextState: FleetInventoryFilterState) => {
@@ -136,7 +132,7 @@ export default function FleetInventoryView() {
         ) : null}
       </header>
 
-      <div className="custom-scrollbar flex-1 min-h-0 space-y-4 overflow-y-auto p-5">
+      <div className="flex flex-1 min-h-0 flex-col gap-3.5 overflow-hidden p-5">
         {!canReadFleet ? (
           <p
             role="alert"
@@ -146,90 +142,115 @@ export default function FleetInventoryView() {
           </p>
         ) : (
           <>
-            <FleetInventoryKpis agents={agents} />
+            <div className="shrink-0 space-y-3.5">
+              <FleetInventoryKpis
+                summary={summaryQuery.data?.data}
+                isLoading={summaryQuery.isLoading}
+                isError={summaryQuery.isError}
+              />
 
-            <FleetInventoryFilters onFiltersChange={handleFiltersChange} />
+              <FleetInventoryFilters onFiltersChange={handleFiltersChange} />
 
-            {selectedBulkAgentIds.length > 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/35 bg-primary/10 px-4 py-2.5">
-                <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
-                  {selectedBulkAgentIds.length}{' '}
-                  {selectedBulkAgentIds.length === 1 ? 'agent' : 'agents'}{' '}
-                  selected for rollout
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={clearBulkAgentIds}
-                    className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-1 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <X
-                      className="size-3.5"
-                      strokeWidth={1.8}
-                      aria-hidden="true"
-                    />
-                    <span>Clear</span>
-                  </button>
-                  {canExecuteRollout ? (
-                    <Link
-                      href="/fleet/deployments"
-                      className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              {selectedBulkAgentIds.length > 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/35 bg-primary/10 px-4 py-2.5">
+                  <span className="text-xs font-semibold tabular-nums text-foreground">
+                    {selectedBulkAgentIds.length}{' '}
+                    {selectedBulkAgentIds.length === 1 ? 'agent' : 'agents'}{' '}
+                    selected for rollout
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={clearBulkAgentIds}
+                      className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-1 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <Rocket
+                      <X
                         className="size-3.5"
                         strokeWidth={1.8}
                         aria-hidden="true"
                       />
-                      <span>Deploy Revision</span>
-                    </Link>
-                  ) : null}
+                      <span>Clear</span>
+                    </button>
+                    {canExecuteRollout ? (
+                      <Link
+                        href="/fleet/deployments"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <Rocket
+                          className="size-3.5"
+                          strokeWidth={1.8}
+                          aria-hidden="true"
+                        />
+                        <span>Deploy Revision</span>
+                      </Link>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
 
-            <FleetInventoryTable
-              agents={agents}
-              nodeLookup={nodeLookup}
-              selectedAgentId={selectedAgentId}
-              selectedBulkAgentIds={selectedBulkAgentIds}
-              searchStatus={filterState.status}
-              isLoading={agentsQuery.isLoading || agentsQuery.isPlaceholderData}
-              isError={agentsQuery.isError}
-              error={agentsQuery.error}
-              isFetching={agentsQuery.isFetching}
-              canManageEnrollment={canManageEnrollment}
-              onRetry={() => {
-                void agentsQuery.refetch();
-              }}
-              onSelectAgent={(agentId) =>
-                setSelectedAgentId(selectedAgentId === agentId ? null : agentId)
-              }
-              onToggleBulkAgent={toggleBulkAgentId}
-              onToggleAllVisible={handleToggleAllVisible}
-              onOpenEnroll={() => openEnrollModal()}
-            />
+            <div className="flex flex-1 min-h-0 flex-col">
+              <FleetInventoryTable
+                agents={agents}
+                nodeLookup={nodeLookup}
+                selectedAgentId={selectedAgentId}
+                selectedBulkAgentIds={selectedBulkAgentIds}
+                searchStatus={filterState.status}
+                isLoading={
+                  agentsQuery.isLoading || agentsQuery.isPlaceholderData
+                }
+                isError={agentsQuery.isError}
+                error={agentsQuery.error}
+                isFetching={agentsQuery.isFetching}
+                canManageEnrollment={canManageEnrollment}
+                onRetry={() => {
+                  void agentsQuery.refetch();
+                }}
+                onSelectAgent={(agentId) =>
+                  setSelectedAgentId(
+                    selectedAgentId === agentId ? null : agentId
+                  )
+                }
+                onToggleBulkAgent={toggleBulkAgentId}
+                onToggleAllVisible={handleToggleAllVisible}
+                onOpenEnroll={() => openEnrollModal()}
+              />
+            </div>
 
-            <FleetCursorPagination
-              pageIndex={pageIndex}
-              itemCount={agents.length}
-              hasPrevious={hasPrevious}
-              nextCursor={nextCursor}
-              canQuery={canQueryAgents}
-              isLoading={agentsQuery.isLoading || agentsQuery.isPlaceholderData}
-              isFetching={agentsQuery.isFetching}
-              isError={agentsQuery.isError}
-              onPrevious={() => {
-                setSelectedAgentId(null);
-                goToPrevious();
-              }}
-              onNext={() => {
-                setSelectedAgentId(null);
-                goToNext(nextCursor);
-              }}
-            />
+            <div className="shrink-0">
+              <FleetCursorPagination
+                pageIndex={pageIndex}
+                itemCount={agents.length}
+                hasPrevious={hasPrevious}
+                nextCursor={nextCursor}
+                canQuery={canQueryAgents}
+                isLoading={
+                  agentsQuery.isLoading || agentsQuery.isPlaceholderData
+                }
+                isFetching={agentsQuery.isFetching}
+                isError={agentsQuery.isError}
+                onPrevious={() => {
+                  setSelectedAgentId(null);
+                  goToPrevious();
+                }}
+                onNext={() => {
+                  setSelectedAgentId(null);
+                  goToNext(nextCursor);
+                }}
+              />
+            </div>
           </>
         )}
       </div>
+
+      {selectedAgentId && canReadFleet ? (
+        <AgentDetailPanel
+          key={selectedAgentId}
+          agentId={selectedAgentId}
+          nodeLookup={nodeLookup}
+          onClose={() => setSelectedAgentId(null)}
+        />
+      ) : null}
 
       {canManageEnrollment ? <EnrollAgentModal /> : null}
     </div>

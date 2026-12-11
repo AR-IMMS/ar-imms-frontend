@@ -25,6 +25,27 @@ export function useCreateFleetInvitationMutation() {
   });
 }
 
+export function useSynchronizeFleetInvitationMutation() {
+  return useMutation({
+    mutationFn: (invitationId: string) =>
+      fleetInventoryService.synchronizeInvitation(invitationId),
+    onSuccess: (_, invitationId) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetInventory.invitations.detail(invitationId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetInventory.agents.all,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetInventory.agents.summary,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetInventory.assetAssociations.all,
+      });
+    },
+  });
+}
+
 export function useCheckFleetCompatibilityMutation() {
   return useMutation({
     mutationFn: ({

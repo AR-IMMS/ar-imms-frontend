@@ -4,11 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import type {
   FleetAgentListParams,
-  FleetAgentTrustStatus,
+  FleetAgentTrustFilter,
 } from '@/types/fleet-inventory';
 import { FLEET_TRUST_STATUS_LABEL } from '../../lib/fleet-constants';
 import {
-  FLEET_LIST_SEARCH_HINTS,
   FLEET_SEARCH_DEBOUNCE_MS,
   FLEET_TRUST_STATUS_FILTER_OPTIONS,
   type FleetSearchFilterStatus,
@@ -35,6 +34,11 @@ export interface FleetInventoryFilterState {
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const INITIAL_EMITTED_KEY = JSON.stringify({
+  params: {},
+  status: 'ready',
+});
+
 export function FleetInventoryFilters({
   onFiltersChange,
 }: {
@@ -43,10 +47,11 @@ export function FleetInventoryFilters({
   const [nodeId, setNodeId] = useState('');
   const [debouncedNodeId, setDebouncedNodeId] = useState('');
   const [selectedTrustStatus, setSelectedTrustStatus] = useState<
-    FleetAgentTrustStatus | 'ALL'
+    FleetAgentTrustFilter | 'ALL'
   >('ALL');
   const [trustMenuOpen, setTrustMenuOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const lastEmittedKeyRef = useRef<string>(INITIAL_EMITTED_KEY);
 
   const closeMenu = useCallback(() => setTrustMenuOpen(false), []);
   useFilterMenuDismiss(containerRef, trustMenuOpen, closeMenu);
@@ -81,15 +86,13 @@ export function FleetInventoryFilters({
   );
 
   useEffect(() => {
+    const nextKey = JSON.stringify({ params: filterParams, status });
+    if (nextKey === lastEmittedKeyRef.current) {
+      return;
+    }
+    lastEmittedKeyRef.current = nextKey;
     onFiltersChange({ params: filterParams, status });
   }, [filterParams, onFiltersChange, status]);
-
-  const searchHint =
-    status === 'invalid-uuid'
-      ? FLEET_LIST_SEARCH_HINTS.invalidUuid
-      : status === 'debouncing'
-        ? FLEET_LIST_SEARCH_HINTS.debouncing
-        : undefined;
 
   const activeChips: FleetActiveFilterChip[] = [];
   if (selectedTrustStatus !== 'ALL') {
@@ -136,11 +139,6 @@ export function FleetInventoryFilters({
               className="w-full min-w-0 bg-transparent font-mono text-xs text-foreground placeholder:font-sans placeholder:text-muted-foreground focus:outline-none"
             />
           </label>
-          {searchHint ? (
-            <p className="mt-1.5 px-1 text-xs text-muted-foreground">
-              {searchHint}
-            </p>
-          ) : null}
         </div>
 
         <FleetFilterSelectMenu

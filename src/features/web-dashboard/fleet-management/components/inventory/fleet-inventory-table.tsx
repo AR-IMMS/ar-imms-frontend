@@ -4,29 +4,29 @@ import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { ArrowUpRight, ChevronRight, Radio } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
-import { Tooltip } from '@/components/common/tooltip';
-import type { FleetAgent } from '@/types/fleet-inventory';
-import {
-  FLEET_MAX_VISIBLE_HOST_TAGS,
-  formatFleetTimestamp,
-  getFleetSearchResultMessage,
-} from '../../lib/fleet-ui-constants';
+import type {
+  FleetAgent,
+  FleetAgentTrustStatus,
+} from '@/types/fleet-inventory';
+import { FLEET_ASSOCIATION_STATUS_LABEL } from '../../lib/fleet-constants';
+import { getFleetSearchResultMessage } from '../../lib/fleet-ui-constants';
 import type { FleetInventoryFilterStatus } from './fleet-inventory-filters';
 import {
   FleetEmptyState,
   FleetErrorState,
   FleetTableSkeleton,
 } from '../shared/fleet-state-views';
-import {
-  FleetConnectivityBadge,
-  FleetOsBadge,
-  FleetTrustStatusBadge,
-} from '../shared/fleet-status-badge';
 
 export interface MappedNodeInfo {
   name: string;
   rackId: string | null;
 }
+
+const TRUST_TEXT_TONE: Record<FleetAgentTrustStatus, string> = {
+  ACTIVE: 'text-neon-green',
+  REVOKED: 'text-critical',
+  UNKNOWN: 'text-muted-foreground',
+};
 
 interface FleetInventoryTableProps {
   agents: FleetAgent[];
@@ -81,7 +81,7 @@ export function FleetInventoryTable({
   const resultMessage = getFleetSearchResultMessage(searchStatus);
 
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-surface-1">
+    <div className="flex flex-1 min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-surface-1">
       {resultMessage ? (
         <div className="p-8 text-center text-sm text-muted-foreground">
           {resultMessage}
@@ -113,11 +113,11 @@ export function FleetInventoryTable({
           }
         />
       ) : (
-        <div className="custom-scrollbar overflow-x-auto">
-          <table className="w-full min-w-[980px] border-collapse text-left">
-            <thead>
-              <tr className="border-b border-border bg-surface-2/80 font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                <th scope="col" className="w-10 px-3 py-3">
+        <div className="custom-scrollbar flex-1 min-h-0 overflow-auto">
+          <table className="w-full min-w-[780px] border-collapse text-left">
+            <thead className="sticky top-0 z-10 bg-surface-2">
+              <tr className="border-b border-border font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <th scope="col" className="w-10 px-3 py-2.5">
                   <input
                     ref={selectAllRef}
                     type="checkbox"
@@ -127,25 +127,22 @@ export function FleetInventoryTable({
                     className="size-4 cursor-pointer accent-primary"
                   />
                 </th>
-                <th scope="col" className="px-3 py-3">
-                  Agent & Host
+                <th scope="col" className="px-3 py-2.5">
+                  Node
                 </th>
-                <th scope="col" className="px-3 py-3">
-                  Mapped Node
+                <th scope="col" className="px-3 py-2.5">
+                  Agent ID
                 </th>
-                <th scope="col" className="px-3 py-3">
-                  OS, Env & Tags
+                <th scope="col" className="px-3 py-2.5">
+                  Association ID
                 </th>
-                <th scope="col" className="px-3 py-3 text-center">
+                <th scope="col" className="px-3 py-2.5 text-center">
+                  Association Status
+                </th>
+                <th scope="col" className="px-3 py-2.5 text-center">
                   Trust Status
                 </th>
-                <th scope="col" className="px-3 py-3">
-                  Connectivity
-                </th>
-                <th scope="col" className="px-3 py-3">
-                  Enrolled
-                </th>
-                <th scope="col" className="px-4 py-3 text-right">
+                <th scope="col" className="w-9 px-3 py-2.5 text-right">
                   <span className="sr-only">Inspect agent</span>
                 </th>
               </tr>
@@ -154,18 +151,14 @@ export function FleetInventoryTable({
               {agents.map((agent) => {
                 const isSelected = selectedAgentId === agent.agent_id;
                 const isChecked = selectedBulkAgentIds.includes(agent.agent_id);
-                const nodeInfo = nodeLookup.get(agent.node_id);
-                const nodeHref = nodeInfo?.rackId
-                  ? `/monitoring/${encodeURIComponent(nodeInfo.rackId)}/${encodeURIComponent(agent.node_id)}`
-                  : '/assets';
-                const tagEntries = Object.entries(agent.host_tags ?? {});
-                const visibleTags = tagEntries.slice(
-                  0,
-                  FLEET_MAX_VISIBLE_HOST_TAGS
-                );
-                const hiddenTags = tagEntries.slice(
-                  FLEET_MAX_VISIBLE_HOST_TAGS
-                );
+                const nodeId = agent.node?.id;
+                const lookupInfo = nodeId ? nodeLookup.get(nodeId) : undefined;
+                const nodeName = agent.node?.name ?? lookupInfo?.name;
+                const nodeHref =
+                  nodeId && lookupInfo?.rackId
+                    ? `/monitoring/${encodeURIComponent(lookupInfo.rackId)}/${encodeURIComponent(nodeId)}`
+                    : '/assets';
+                const association = agent.asset_association;
 
                 return (
                   <tr
@@ -176,109 +169,104 @@ export function FleetInventoryTable({
                     }`}
                   >
                     <td
-                      className="px-3 py-3"
+                      className="px-3 py-2"
                       onClick={(event) => event.stopPropagation()}
                     >
                       <input
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => onToggleBulkAgent(agent.agent_id)}
-                        aria-label={`Select agent ${agent.hostname || agent.agent_id}`}
+                        aria-label={`Select agent ${nodeName || agent.agent_id}`}
                         className="size-4 cursor-pointer accent-primary"
                       />
                     </td>
 
-                    <td className="px-3 py-3">
-                      <div className="min-w-0 space-y-1">
-                        <div className="truncate font-mono text-sm font-medium text-foreground">
-                          {agent.hostname || 'Unnamed host'}
-                        </div>
-                        <div onClick={(event) => event.stopPropagation()}>
-                          <CopyableUserId value={agent.agent_id} />
-                        </div>
-                      </div>
-                    </td>
-
-                    <td className="px-3 py-3">
-                      <div
-                        className="min-w-0 space-y-1"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <Link
-                            href={nodeHref}
-                            title={
-                              nodeInfo?.rackId
-                                ? 'Open node in Monitoring'
-                                : 'Open Asset Management'
-                            }
-                            className="inline-flex max-w-44 items-center gap-1 truncate font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            <span className="truncate">
-                              {nodeInfo?.name ?? 'View mapped node'}
+                    <td className="px-3 py-2">
+                      {nodeId ? (
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="max-w-52 truncate font-mono text-sm font-medium text-foreground">
+                              {nodeName ?? 'Unnamed node'}
                             </span>
-                            <ArrowUpRight
-                              className="size-3.5 shrink-0"
-                              strokeWidth={1.8}
-                              aria-hidden="true"
-                            />
-                          </Link>
-                        </div>
-                        <CopyableUserId value={agent.node_id} />
-                      </div>
-                    </td>
-
-                    <td className="px-3 py-3">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <FleetOsBadge os={agent.os} />
-                        {agent.env ? (
-                          <span className="rounded border border-border bg-surface-2 px-2 py-0.5 font-mono text-xs text-foreground">
-                            {agent.env}
-                          </span>
-                        ) : null}
-                        {visibleTags.map(([key, val]) => (
-                          <span
-                            key={key}
-                            className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
+                            <Link
+                              href={nodeHref}
+                              onClick={(event) => event.stopPropagation()}
+                              title={
+                                lookupInfo?.rackId
+                                  ? 'Open node in Monitoring'
+                                  : 'Open Asset Management'
+                              }
+                              aria-label={`Open ${nodeName ?? 'mapped node'}`}
+                              className="inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-surface-2 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              <ArrowUpRight
+                                className="size-3.5"
+                                strokeWidth={1.8}
+                                aria-hidden="true"
+                              />
+                            </Link>
+                          </div>
+                          <div
+                            title={nodeId}
+                            className="max-w-52 truncate font-mono text-xs tabular-nums text-muted-foreground"
                           >
-                            {key}={val}
-                          </span>
-                        ))}
-                        {hiddenTags.length > 0 ? (
-                          <Tooltip
-                            enabled
-                            content={hiddenTags
-                              .map(([key, val]) => `${key}=${val}`)
-                              .join(', ')}
-                          >
-                            <span className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-                              +{hiddenTags.length}
-                            </span>
-                          </Tooltip>
-                        ) : null}
-                      </div>
-                    </td>
-
-                    <td className="px-3 py-3 text-center">
-                      <FleetTrustStatusBadge trustStatus={agent.trust_status} />
-                    </td>
-
-                    <td className="px-3 py-3">
-                      <div className="space-y-1">
-                        <FleetConnectivityBadge
-                          connectivity={agent.connectivity}
-                        />
-                        <div className="font-mono text-xs tabular-nums text-muted-foreground">
-                          Seen {formatFleetTimestamp(agent.last_seen_at)}
+                            {nodeId}
+                          </div>
                         </div>
-                      </div>
+                      ) : (
+                        <span className="font-mono text-muted-foreground">
+                          Unbound
+                        </span>
+                      )}
                     </td>
 
-                    <td className="px-3 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                      {formatFleetTimestamp(agent.enrolled_at)}
+                    <td className="px-3 py-2">
+                      <CopyableUserId value={agent.agent_id} />
                     </td>
 
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-3 py-2">
+                      {association ? (
+                        <div className="flex items-center gap-2.5">
+                          <CopyableUserId
+                            value={association.asset_association_id}
+                          />
+                        </div>
+                      ) : (
+                        <span className="font-mono text-muted-foreground">
+                          —
+                        </span>
+                      )}
+                    </td>
+
+                    <td className="px-3 py-2 text-center font-mono text-xs font-semibold uppercase">
+                      {association ? (
+                        <span
+                          className={` ${
+                            association.association_status === 'ACTIVE'
+                              ? 'text-neon-green'
+                              : 'text-critical'
+                          }`}
+                        >
+                          {
+                            FLEET_ASSOCIATION_STATUS_LABEL[
+                              association.association_status
+                            ]
+                          }
+                        </span>
+                      ) : (
+                        <span className="font-mono text-muted-foreground">
+                          —
+                        </span>
+                      )}
+                    </td>
+
+                    <td
+                      className={`px-3 py-2 text-center font-mono text-xs font-semibold uppercase ${TRUST_TEXT_TONE[agent.trust_status]}`}
+                    >
+                      {agent.trust_status}
+                    </td>
+
+                    <td className="px-3 py-2 text-right">
                       <ChevronRight
                         aria-hidden="true"
                         className={`ml-auto size-4 transition-colors ${

@@ -15,11 +15,13 @@ import type {
   FleetCompatibilityCheckResult,
   FleetCreateInvitationRequest,
   FleetCursorListResponse,
+  FleetInventorySummary,
   FleetInvitationProgress,
   FleetInvitationResponse,
   FleetOperationStatusResponse,
   FleetSingleResponse,
   FleetSingleResponseWithHeaders,
+  FleetSynchronizeInvitationResponse,
   FleetUnlinkAccepted,
 } from '@/types/fleet-inventory';
 
@@ -43,6 +45,20 @@ export const fleetInventoryService = {
   ): Promise<FleetSingleResponse<FleetInvitationProgress>> =>
     fleetRequestSingle<FleetInvitationProgress>(
       FLEET_INVENTORY_ENDPOINTS.INVITATION_BY_ID(invitationId),
+      { method: 'GET', cache: 'no-store' }
+    ),
+
+  synchronizeInvitation: (
+    invitationId: string
+  ): Promise<FleetSingleResponse<FleetSynchronizeInvitationResponse>> =>
+    fleetRequestSingle<FleetSynchronizeInvitationResponse>(
+      FLEET_INVENTORY_ENDPOINTS.SYNCHRONIZE_INVITATION(invitationId),
+      { method: 'POST' }
+    ),
+
+  getAgentsSummary: (): Promise<FleetSingleResponse<FleetInventorySummary>> =>
+    fleetRequestSingle<FleetInventorySummary>(
+      FLEET_INVENTORY_ENDPOINTS.AGENTS_SUMMARY,
       { method: 'GET', cache: 'no-store' }
     ),
 

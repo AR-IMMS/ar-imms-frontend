@@ -29,6 +29,19 @@ export function useFleetInvitationQuery(invitationId: string, enabled = true) {
   });
 }
 
+export function useFleetAgentsSummaryQuery(
+  enabled = true,
+  options?: { refetchInterval?: number | false }
+) {
+  return useQuery({
+    queryKey: queryKeys.fleetInventory.agents.summary,
+    queryFn: () => fleetInventoryService.getAgentsSummary(),
+    enabled,
+    staleTime: FLEET_DEFAULT_STALE_TIME_MS,
+    refetchInterval: options?.refetchInterval,
+  });
+}
+
 export function useFleetAgentListQuery(
   params: FleetAgentListParams = {},
   enabled = true,
