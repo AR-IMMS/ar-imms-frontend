@@ -1,24 +1,30 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Copy, Download } from 'lucide-react';
 
 interface FleetCodeViewerProps {
   content: string;
+  downloadContent?: string;
   title?: string;
   downloadFilename?: string;
   highlightedLine?: number | null;
   maxHeightClass?: string;
   emptyLabel?: string;
+  embedded?: boolean;
+  extraActions?: ReactNode;
 }
 
 export function FleetCodeViewer({
   content,
+  downloadContent,
   title,
   downloadFilename,
   highlightedLine,
   maxHeightClass = 'max-h-96',
   emptyLabel = 'No content available.',
+  embedded = false,
+  extraActions,
 }: FleetCodeViewerProps) {
   const [copied, setCopied] = useState(false);
   const highlightedRowRef = useRef<HTMLDivElement>(null);
@@ -54,10 +60,11 @@ export function FleetCodeViewer({
   }
 
   function handleDownload() {
-    if (!content || !downloadFilename) {
+    const fileBody = downloadContent ?? content;
+    if (!fileBody || !downloadFilename) {
       return;
     }
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const blob = new Blob([fileBody], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -66,14 +73,33 @@ export function FleetCodeViewer({
     URL.revokeObjectURL(url);
   }
 
+  const lineCountLabel =
+    lines.length > 0
+      ? `${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`
+      : null;
+
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-surface-1">
-      {(title || content) && (
-        <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-2/80 px-3 py-2">
-          <span className="truncate font-mono text-xs font-semibold text-foreground">
-            {title ?? 'Source'}
-          </span>
-          <div className="flex items-center gap-1.5">
+    <div
+      className={
+        embedded
+          ? 'overflow-hidden bg-background'
+          : 'overflow-hidden rounded-lg border border-border bg-surface-1'
+      }
+    >
+      {(title || content || extraActions) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-2/80 px-3 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate font-mono text-xs font-semibold text-foreground">
+              {title ?? 'Source'}
+            </span>
+            {lineCountLabel ? (
+              <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+                {lineCountLabel}
+              </span>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {extraActions}
             {downloadFilename && content ? (
               <button
                 type="button"

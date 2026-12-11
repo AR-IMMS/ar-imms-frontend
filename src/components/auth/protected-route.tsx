@@ -4,11 +4,10 @@ import { useEffect, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/auth/use-auth';
 import {
-  getRequiredRoutePermission,
+  canAccessRoutePath,
   hasAllPermissions,
   hasAnyPermission,
   hasAnyRole,
-  hasPermission,
 } from '@/lib/auth/auth-permissions';
 import type { IamPermissionCode, IamRoleCode } from '@/types/iam';
 
@@ -30,7 +29,7 @@ export function ProtectedRoute({
   const router = useRouter();
   const pathname = usePathname();
   const { hasHydrated, isAuthenticated, mustChangePassword, user } = useAuth();
-  const routePermission = getRequiredRoutePermission(pathname);
+  const hasRequiredRoutePermission = canAccessRoutePath(user, pathname);
   const hasRequiredRole =
     !requiredRoles?.length || hasAnyRole(user, requiredRoles);
   const hasRequiredPermissions =
@@ -39,9 +38,7 @@ export function ProtectedRoute({
       ? hasAllPermissions(user, requiredPermissions)
       : hasAnyPermission(user, requiredPermissions));
   const canAccessRoute =
-    (!routePermission || hasPermission(user, routePermission)) &&
-    hasRequiredRole &&
-    hasRequiredPermissions;
+    hasRequiredRoutePermission && hasRequiredRole && hasRequiredPermissions;
 
   useEffect(() => {
     if (!hasHydrated) {

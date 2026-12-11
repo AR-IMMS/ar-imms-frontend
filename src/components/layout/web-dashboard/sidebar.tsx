@@ -21,9 +21,8 @@ import { useSidebar } from '@/hooks/common/use-ui-config';
 import { Tooltip } from '@/components/common/tooltip';
 import { useAuth } from '@/hooks/auth/use-auth';
 import {
-  getRequiredRoutePermission,
+  canAccessRoutePath,
   hasAnyRole,
-  hasPermission,
   hasRole,
 } from '@/lib/auth/auth-permissions';
 import type { IamCurrentPrincipal } from '@/types/iam';
@@ -123,10 +122,7 @@ function buildSections(user: IamCurrentPrincipal | null): NavSection[] {
     .map((section) => ({
       ...section,
       items: section.items
-        .filter((item) => {
-          const permission = getRequiredRoutePermission(item.to);
-          return !permission || hasPermission(user, permission);
-        })
+        .filter((item) => canAccessRoutePath(user, item.to))
         .map((item) =>
           item.to === '/tickets' ? { ...item, to: ticketTarget } : item
         ),
@@ -147,7 +143,7 @@ export default function Sidebar() {
         isCollapsed ? 'w-14 px-2' : 'w-56 px-3'
       }`}
     >
-      <nav aria-label="Main navigation" className="space-y-5 overflow-y-auto">
+      <nav aria-label="Main navigation" className="space-y-5">
         {visibleSections.map((section, idx) => (
           <SidebarSection
             key={section.title}

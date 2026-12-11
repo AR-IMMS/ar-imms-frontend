@@ -1,5 +1,6 @@
 import { isApiError } from '@/lib/utils/parseProblemResponse';
 import type { ApiError } from '@/types/api';
+import type { FleetComponentRef } from '@/types/fleet-config';
 import type { FleetOperationStatus } from '@/types/fleet-inventory';
 import type {
   FleetAssignment,
@@ -125,4 +126,49 @@ export function extractOperationIdFromLocation(
   } catch {
     return matched[1];
   }
+}
+
+export function formatComponentRef(ref: FleetComponentRef | string): string {
+  return typeof ref === 'string' ? ref : `${ref.kind}/${ref.type}`;
+}
+
+/** Safely extracts a displayable message from an Operation error string or object. */
+export function formatOperationError(
+  error: Record<string, unknown> | string | null | undefined
+): string | null {
+  if (!error) {
+    return null;
+  }
+  if (typeof error === 'string') {
+    return error.trim() || null;
+  }
+  for (const key of ['message', 'detail', 'error', 'code']) {
+    const val = error[key];
+    if (typeof val === 'string' && val.trim().length > 0) {
+      return val.trim();
+    }
+  }
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return 'Operation error recorded.';
+  }
+}
+
+export function formatAuditActor(
+  actor: string | Record<string, unknown> | undefined
+): string {
+  if (!actor) {
+    return 'system';
+  }
+  if (typeof actor === 'string') {
+    return actor.trim() || 'system';
+  }
+  for (const key of ['email', 'username', 'id', 'actor_id', 'type']) {
+    const val = actor[key];
+    if (typeof val === 'string' && val.trim().length > 0) {
+      return val.trim();
+    }
+  }
+  return 'system';
 }

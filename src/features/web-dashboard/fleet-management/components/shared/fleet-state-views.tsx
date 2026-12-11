@@ -76,13 +76,17 @@ export function FleetErrorState({
     (unavailable
       ? 'Fleet upstream service unavailable (503)'
       : 'Unable to load Fleet data');
+  const resolvedDetail = unavailable
+    ? apiError?.message ||
+      'The Fleet control plane is temporarily unreachable. Please retry shortly.'
+    : apiError?.message || fallbackMessage;
 
   return (
     <div
       role="alert"
       className="flex flex-col items-center justify-center gap-3 p-10 text-center"
     >
-      {/* <div
+      <div
         className={`grid size-10 place-items-center rounded-md border ${
           unavailable
             ? 'border-amber/40 bg-amber/10 text-amber'
@@ -90,7 +94,11 @@ export function FleetErrorState({
         }`}
       >
         {unavailable ? (
-          <ServerCrash className="size-5" strokeWidth={1.8} aria-hidden="true" />
+          <ServerCrash
+            className="size-5"
+            strokeWidth={1.8}
+            aria-hidden="true"
+          />
         ) : (
           <AlertTriangle
             className="size-5"
@@ -98,12 +106,15 @@ export function FleetErrorState({
             aria-hidden="true"
           />
         )}
-      </div> */}
+      </div>
 
       <div className="max-w-lg space-y-1.5">
-        <h3 className="text-sm text-muted-foreground text-balance">
+        <h3 className="text-sm font-semibold text-foreground text-balance">
           {resolvedTitle}
         </h3>
+        <p className="text-xs leading-relaxed text-muted-foreground text-pretty">
+          {resolvedDetail}
+        </p>
       </div>
 
       {onRetry ? (

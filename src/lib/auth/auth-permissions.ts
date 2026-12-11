@@ -6,13 +6,13 @@ import type {
 
 const ROUTE_PERMISSION_REQUIREMENTS: readonly {
   path: string;
-  permission: IamPermissionCode;
+  permissions: readonly IamPermissionCode[];
 }[] = [
-  { path: '/monitoring', permission: 'monitoring:read' },
-  { path: '/tickets', permission: 'ticket:read' },
-  { path: '/users', permission: 'user:read' },
-  { path: '/assets', permission: 'asset:read' },
-  { path: '/fleet', permission: 'fleet:read' },
+  { path: '/monitoring', permissions: ['monitoring:read'] },
+  { path: '/tickets', permissions: ['ticket:read'] },
+  { path: '/users', permissions: ['user:read'] },
+  { path: '/assets', permissions: ['asset:read'] },
+  { path: '/fleet', permissions: ['fleet:read', 'agent:manage'] },
 ];
 
 export function hasPermission(
@@ -57,7 +57,25 @@ export function getRequiredRoutePermission(
     ({ path }) => pathname === path || pathname.startsWith(`${path}/`)
   );
 
-  return requirement?.permission ?? null;
+  return requirement?.permissions[0] ?? null;
+}
+
+export function getRequiredRoutePermissions(
+  pathname: string
+): readonly IamPermissionCode[] | null {
+  const requirement = ROUTE_PERMISSION_REQUIREMENTS.find(
+    ({ path }) => pathname === path || pathname.startsWith(`${path}/`)
+  );
+
+  return requirement?.permissions ?? null;
+}
+
+export function canAccessRoutePath(
+  user: IamCurrentPrincipal | null,
+  pathname: string
+): boolean {
+  const permissions = getRequiredRoutePermissions(pathname);
+  return !permissions || hasAnyPermission(user, permissions);
 }
 
 export function isAdminUser(user: IamCurrentPrincipal | null): boolean {

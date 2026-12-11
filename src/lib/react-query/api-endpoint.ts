@@ -127,6 +127,9 @@ export const FLEET_INVENTORY_ENDPOINTS = {
   INVITATIONS: '/api/v1/fleet/invitations',
   INVITATION_BY_ID: (invitationId: string) =>
     `/api/v1/fleet/invitations/${encodeURIComponent(invitationId)}`,
+  SYNCHRONIZE_INVITATION: (invitationId: string) =>
+    `/api/v1/agent-fleet-invitations/${encodeURIComponent(invitationId)}/synchronize`,
+  AGENTS_SUMMARY: '/api/v1/fleet/agents/summary',
   AGENTS: '/api/v1/fleet/agents',
   AGENT_BY_ID: (agentId: string) =>
     `/api/v1/fleet/agents/${encodeURIComponent(agentId)}`,

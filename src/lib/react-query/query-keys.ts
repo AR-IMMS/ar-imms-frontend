@@ -144,6 +144,7 @@ export const queryKeys = {
     },
     agents: {
       all: ['fleet-inventory', 'agents'] as const,
+      summary: ['fleet-inventory', 'agents', 'summary'] as const,
       list: (params: FleetAgentListParams = {}) =>
         ['fleet-inventory', 'agents', 'list', params] as const,
       detail: (agentId: string) =>
