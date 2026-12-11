@@ -19,6 +19,9 @@ function invalidateAgentAssignmentState(agentId: string) {
     queryKey: queryKeys.fleetInventory.agents.detail(agentId),
   });
   queryClient.invalidateQueries({
+    queryKey: queryKeys.fleetInventory.agents.summary,
+  });
+  queryClient.invalidateQueries({
     queryKey: queryKeys.fleetConfig.audit.all,
   });
 }

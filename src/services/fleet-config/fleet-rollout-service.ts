@@ -13,15 +13,16 @@ import type {
 import type {
   FleetAssignRevisionRequest,
   FleetAssignment,
-  FleetAssignmentMutationResponse,
   FleetCreateDeploymentRequest,
   FleetCreatePolicyRequest,
   FleetDeploymentDetail,
   FleetDeploymentListParams,
   FleetDeploymentSummary,
   FleetDeploymentTargetRollbackResponse,
-  FleetPolicy,
+  FleetPolicyDetail,
   FleetPolicyListParams,
+  FleetPolicySummaryItem,
+  FleetPolicyUpdateResponse,
   FleetRollbackAssignmentRequest,
   FleetUpdatePolicyRequest,
 } from '@/types/fleet-rollout';
@@ -47,8 +48,8 @@ export const fleetRolloutService = {
     agentId: string,
     payload: FleetAssignRevisionRequest,
     idempotencyKey?: string
-  ): Promise<FleetSingleResponse<FleetAssignmentMutationResponse>> =>
-    fleetRequestSingle<FleetAssignmentMutationResponse>(
+  ): Promise<FleetSingleResponse<FleetAssignment>> =>
+    fleetRequestSingle<FleetAssignment>(
       FLEET_CONFIG_ENDPOINTS.AGENT_ASSIGNMENT(agentId),
       {
         method: 'PUT',
@@ -62,8 +63,8 @@ export const fleetRolloutService = {
     agentId: string,
     payload: FleetRollbackAssignmentRequest = {},
     idempotencyKey?: string
-  ): Promise<FleetSingleResponse<FleetAssignmentMutationResponse>> =>
-    fleetRequestSingle<FleetAssignmentMutationResponse>(
+  ): Promise<FleetSingleResponse<FleetAssignment>> =>
+    fleetRequestSingle<FleetAssignment>(
       FLEET_CONFIG_ENDPOINTS.AGENT_ASSIGNMENT_ROLLBACK(agentId),
       {
         method: 'POST',
@@ -126,21 +127,23 @@ export const fleetRolloutService = {
 
   createPolicy: (
     payload: FleetCreatePolicyRequest
-  ): Promise<FleetSingleResponse<FleetPolicy>> =>
-    fleetRequestSingle<FleetPolicy>(FLEET_CONFIG_ENDPOINTS.POLICIES, {
+  ): Promise<FleetSingleResponse<FleetPolicyDetail>> =>
+    fleetRequestSingle<FleetPolicyDetail>(FLEET_CONFIG_ENDPOINTS.POLICIES, {
       method: 'POST',
       json: payload,
     }),
 
   listPolicies: (
     params: FleetPolicyListParams = {}
-  ): Promise<FleetCursorListResponse<FleetPolicy>> =>
-    fleetGetCursorList<FleetPolicy>(
+  ): Promise<FleetCursorListResponse<FleetPolicySummaryItem>> =>
+    fleetGetCursorList<FleetPolicySummaryItem>(
       `${FLEET_CONFIG_ENDPOINTS.POLICIES}${buildQueryString(params)}`
     ),
 
-  getPolicy: (policyId: string): Promise<FleetSingleResponse<FleetPolicy>> =>
-    fleetRequestSingle<FleetPolicy>(
+  getPolicy: (
+    policyId: string
+  ): Promise<FleetSingleResponse<FleetPolicyDetail>> =>
+    fleetRequestSingle<FleetPolicyDetail>(
       FLEET_CONFIG_ENDPOINTS.POLICY_BY_ID(policyId),
       { method: 'GET' }
     ),
@@ -148,8 +151,8 @@ export const fleetRolloutService = {
   updatePolicy: (
     policyId: string,
     payload: FleetUpdatePolicyRequest
-  ): Promise<FleetSingleResponse<FleetPolicy>> =>
-    fleetRequestSingle<FleetPolicy>(
+  ): Promise<FleetSingleResponse<FleetPolicyUpdateResponse>> =>
+    fleetRequestSingle<FleetPolicyUpdateResponse>(
       FLEET_CONFIG_ENDPOINTS.POLICY_BY_ID(policyId),
       {
         method: 'PATCH',

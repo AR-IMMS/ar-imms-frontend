@@ -6,7 +6,9 @@ import {
 import {
   FLEET_ASSIGNMENT_POLL_INTERVAL_MS,
   FLEET_DEFAULT_STALE_TIME_MS,
+  FLEET_DEPLOYMENT_POLL_INTERVAL_MS,
 } from '@/features/web-dashboard/fleet-management/lib/fleet-constants';
+import { isDeploymentInProgress } from '@/features/web-dashboard/fleet-management/lib/fleet-deployment-utils';
 import { isFleetAssignmentInProgress } from '@/features/web-dashboard/fleet-management/lib/fleet-utils';
 import { queryKeys } from '@/lib/react-query/query-keys';
 import { fleetConfigService } from '@/services/fleet-config/fleet-config-service';
@@ -81,7 +83,11 @@ export function useInfiniteFleetDeploymentListQuery(
 export function useFleetDeploymentQuery(
   deploymentId: string,
   enabled = true,
-  options?: { refetchInterval?: number | false }
+  options?: {
+    refetchInterval?: number | false;
+    pollWhileInProgress?: boolean;
+    pollIntervalMs?: number;
+  }
 ) {
   const normalizedDeploymentId = deploymentId.trim();
 
@@ -90,7 +96,14 @@ export function useFleetDeploymentQuery(
     queryFn: () => fleetConfigService.getDeployment(normalizedDeploymentId),
     enabled: Boolean(enabled && normalizedDeploymentId),
     staleTime: FLEET_DEFAULT_STALE_TIME_MS,
-    refetchInterval: options?.refetchInterval,
+    refetchInterval: (query) => {
+      if (options?.pollWhileInProgress) {
+        return isDeploymentInProgress(query.state.data?.data.status)
+          ? (options.pollIntervalMs ?? FLEET_DEPLOYMENT_POLL_INTERVAL_MS)
+          : false;
+      }
+      return options?.refetchInterval ?? false;
+    },
   });
 }
 
