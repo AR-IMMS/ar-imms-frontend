@@ -1,0 +1,307 @@
+import { LineCounter, parseDocument, stringify as stringifyYaml } from 'yaml';
+import type {
+  FleetComposerGraph,
+  FleetComposerNode,
+  FleetComposerPipeline,
+  FleetComposerSignal,
+} from '@/types/fleet-config';
+import { FLEET_COMPOSER_SIGNALS } from './fleet-composer-constants';
+import { getNodeKey } from './fleet-composer-graph';
+import { FLEET_COMPOSER_SCHEMA_VERSION } from './fleet-constants';
+import type { FleetYamlSyntaxError } from './fleet-yaml-ast';
+
+export interface FleetPreservedRawBlocks {
+  extensions?: Record<string, unknown>;
+  connectors?: Record<string, unknown>;
+  serviceExtensions?: string[];
+  serviceTelemetry?: Record<string, unknown>;
+  extraPipelines?: Record<string, unknown>;
+}
+
+export type FleetComposerYamlSyncOutcome =
+  | {
+      ok: true;
+      data: {
+        graph: FleetComposerGraph;
+        preservedRawBlocks: FleetPreservedRawBlocks;
+      };
+    }
+  | { ok: false; error: string; syntaxErrors: FleetYamlSyntaxError[] };
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function splitComponentKey(key: string): { type: string; id?: string } {
+  const slashIndex = key.indexOf('/');
+  if (slashIndex <= 0) {
+    return { type: key };
+  }
+  const type = key.slice(0, slashIndex).trim();
+  const id = key.slice(slashIndex + 1).trim();
+  return id ? { type, id } : { type };
+}
+
+function parseNodesSection(section: unknown): FleetComposerNode[] {
+  if (!isPlainRecord(section)) {
+    return [];
+  }
+  return Object.entries(section).map(([key, value]) => {
+    const { type, id } = splitComponentKey(key);
+    return {
+      type,
+      ...(id ? { id } : {}),
+      config: isPlainRecord(value) ? value : {},
+    };
+  });
+}
+
+function serializeNodesSection(
+  nodes: readonly FleetComposerNode[]
+): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const node of nodes) {
+    result[getNodeKey(node)] = node.config ?? {};
+  }
+  return result;
+}
+
+function readStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.filter(
+    (item): item is string => typeof item === 'string' && item.trim().length > 0
+  );
+}
+
+function matchComposerSignal(name: string): FleetComposerSignal | null {
+  const base = name.trim().toLowerCase().split('/')[0] as FleetComposerSignal;
+  return FLEET_COMPOSER_SIGNALS.includes(base) ? base : null;
+}
+
+export function hasPreservedRawBlocks(
+  blocks?: FleetPreservedRawBlocks
+): boolean {
+  if (!blocks) {
+    return false;
+  }
+  return (
+    Object.keys(blocks.extensions ?? {}).length > 0 ||
+    Object.keys(blocks.connectors ?? {}).length > 0 ||
+    (blocks.serviceExtensions?.length ?? 0) > 0 ||
+    Object.keys(blocks.serviceTelemetry ?? {}).length > 0 ||
+    Object.keys(blocks.extraPipelines ?? {}).length > 0
+  );
+}
+
+export function describePreservedRawBlocks(
+  blocks?: FleetPreservedRawBlocks
+): string[] {
+  if (!blocks) {
+    return [];
+  }
+  const items: string[] = [];
+  const extKeys = Object.keys(blocks.extensions ?? {});
+  if (extKeys.length > 0) {
+    items.push(`Extensions preserved: ${extKeys.join(', ')}`);
+  }
+  const connKeys = Object.keys(blocks.connectors ?? {});
+  if (connKeys.length > 0) {
+    items.push(`Connectors preserved: ${connKeys.join(', ')}`);
+  }
+  const svcExt = blocks.serviceExtensions ?? [];
+  if (svcExt.length > 0) {
+    items.push(`Service extensions preserved: ${svcExt.join(', ')}`);
+  }
+  const extraPipeKeys = Object.keys(blocks.extraPipelines ?? {});
+  if (extraPipeKeys.length > 0) {
+    items.push(`Custom pipelines preserved: ${extraPipeKeys.join(', ')}`);
+  }
+  if (Object.keys(blocks.serviceTelemetry ?? {}).length > 0) {
+    items.push('Service telemetry preserved');
+  }
+  return items;
+}
+
+/**
+ * Serializes a Composer graph + preserved Raw-only blocks into normalized OTel YAML.
+ */
+export function serializeComposerToYaml(
+  graph: FleetComposerGraph,
+  preserved?: FleetPreservedRawBlocks
+): string {
+  const root: Record<string, unknown> = {};
+
+  if (preserved?.extensions && Object.keys(preserved.extensions).length > 0) {
+    root.extensions = preserved.extensions;
+  }
+  if (graph.receivers.length > 0) {
+    root.receivers = serializeNodesSection(graph.receivers);
+  }
+  if ((graph.processors?.length ?? 0) > 0) {
+    root.processors = serializeNodesSection(graph.processors ?? []);
+  }
+  if (graph.exporters.length > 0) {
+    root.exporters = serializeNodesSection(graph.exporters);
+  }
+  if (preserved?.connectors && Object.keys(preserved.connectors).length > 0) {
+    root.connectors = preserved.connectors;
+  }
+
+  const pipelinesRecord: Record<string, unknown> = {};
+  for (const pipeline of graph.pipelines) {
+    pipelinesRecord[pipeline.signal] = {
+      receivers: pipeline.receivers,
+      ...(pipeline.processors?.length
+        ? { processors: pipeline.processors }
+        : {}),
+      exporters: pipeline.exporters,
+    };
+  }
+  if (preserved?.extraPipelines) {
+    for (const [key, val] of Object.entries(preserved.extraPipelines)) {
+      if (!(key in pipelinesRecord)) {
+        pipelinesRecord[key] = val;
+      }
+    }
+  }
+
+  const serviceObj: Record<string, unknown> = {};
+  if (preserved?.serviceExtensions?.length) {
+    serviceObj.extensions = preserved.serviceExtensions;
+  }
+  if (Object.keys(pipelinesRecord).length > 0) {
+    serviceObj.pipelines = pipelinesRecord;
+  }
+  if (
+    preserved?.serviceTelemetry &&
+    Object.keys(preserved.serviceTelemetry).length > 0
+  ) {
+    serviceObj.telemetry = preserved.serviceTelemetry;
+  }
+  if (Object.keys(serviceObj).length > 0) {
+    root.service = serviceObj;
+  }
+
+  if (Object.keys(root).length === 0) {
+    return '';
+  }
+
+  return stringifyYaml(root, { indent: 2 });
+}
+
+/**
+ * Parses OTel YAML into a Visual Composer graph while preserving Raw-only sections
+ * (`extensions`, `connectors`, `service.extensions`, `service.telemetry`).
+ */
+export function parseYamlForComposerSync(
+  rawYaml: string
+): FleetComposerYamlSyncOutcome {
+  const normalized = rawYaml.replace(/\r\n/g, '\n');
+  const lineCounter = new LineCounter();
+  const doc = parseDocument(normalized, { lineCounter });
+
+  if (doc.errors.length > 0) {
+    const syntaxErrors: FleetYamlSyntaxError[] = doc.errors.map((err) => {
+      const start = Array.isArray(err.pos) ? err.pos[0] : 0;
+      const pos = lineCounter.linePos(Math.max(0, start));
+      return {
+        line: pos.line || 1,
+        col: pos.col || 1,
+        message: err.message.split('\n')[0]?.trim() || 'YAML syntax error',
+      };
+    });
+    return {
+      ok: false,
+      error: syntaxErrors[0]?.message ?? 'YAML syntax error.',
+      syntaxErrors,
+    };
+  }
+
+  const parsed = doc.toJS();
+  if (!isPlainRecord(parsed)) {
+    return {
+      ok: false,
+      error: 'YAML root must be a key-value mapping.',
+      syntaxErrors: [],
+    };
+  }
+
+  const preservedRawBlocks: FleetPreservedRawBlocks = {};
+  if (
+    isPlainRecord(parsed.extensions) &&
+    Object.keys(parsed.extensions).length > 0
+  ) {
+    preservedRawBlocks.extensions = parsed.extensions;
+  }
+  if (
+    isPlainRecord(parsed.connectors) &&
+    Object.keys(parsed.connectors).length > 0
+  ) {
+    preservedRawBlocks.connectors = parsed.connectors;
+  }
+
+  const receivers = parseNodesSection(parsed.receivers);
+  const processors = parseNodesSection(parsed.processors);
+  const exporters = parseNodesSection(parsed.exporters);
+
+  const pipelines: FleetComposerPipeline[] = [];
+  const usedSignals = new Set<FleetComposerSignal>();
+  const extraPipelines: Record<string, unknown> = {};
+
+  if (isPlainRecord(parsed.service)) {
+    const svcExt = readStringArray(parsed.service.extensions);
+    if (svcExt.length > 0) {
+      preservedRawBlocks.serviceExtensions = svcExt;
+    }
+    if (
+      isPlainRecord(parsed.service.telemetry) &&
+      Object.keys(parsed.service.telemetry).length > 0
+    ) {
+      preservedRawBlocks.serviceTelemetry = parsed.service.telemetry;
+    }
+    if (isPlainRecord(parsed.service.pipelines)) {
+      for (const [pipelineKey, pipelineDef] of Object.entries(
+        parsed.service.pipelines
+      )) {
+        const signal = matchComposerSignal(pipelineKey);
+        const exactName = pipelineKey.trim().toLowerCase() === signal;
+        if (
+          !signal ||
+          !exactName ||
+          usedSignals.has(signal) ||
+          !isPlainRecord(pipelineDef)
+        ) {
+          extraPipelines[pipelineKey] = pipelineDef;
+          continue;
+        }
+        usedSignals.add(signal);
+        pipelines.push({
+          signal,
+          receivers: readStringArray(pipelineDef.receivers),
+          processors: readStringArray(pipelineDef.processors),
+          exporters: readStringArray(pipelineDef.exporters),
+        });
+      }
+    }
+  }
+
+  if (Object.keys(extraPipelines).length > 0) {
+    preservedRawBlocks.extraPipelines = extraPipelines;
+  }
+
+  return {
+    ok: true,
+    data: {
+      graph: {
+        schema_version: FLEET_COMPOSER_SCHEMA_VERSION,
+        receivers,
+        processors,
+        exporters,
+        pipelines,
+      },
+      preservedRawBlocks,
+    },
+  };
+}

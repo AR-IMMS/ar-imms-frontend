@@ -10,6 +10,7 @@ import type {
   FleetRawYamlValidationResult,
   FleetRevision,
   FleetRevisionListParams,
+  FleetRevisionSummary,
   FleetStarterTemplate,
   FleetTemplateInstantiateRequest,
   FleetTemplateInstantiateResult,
@@ -80,8 +81,8 @@ export const fleetConfigService = {
 
   listRevisions: (
     params: FleetRevisionListParams = {}
-  ): Promise<FleetCursorListResponse<FleetRevision>> =>
-    fleetGetCursorList<FleetRevision>(
+  ): Promise<FleetCursorListResponse<FleetRevisionSummary>> =>
+    fleetGetCursorList<FleetRevisionSummary>(
       `${FLEET_CONFIG_ENDPOINTS.REVISIONS}${buildQueryString(params)}`
     ),
 

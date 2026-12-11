@@ -129,6 +129,7 @@ export function useFleetAgentDiagnosticsQuery(
       fleetConfigService.getAgentDiagnostics(normalizedAgentId, params),
     enabled: Boolean(enabled && normalizedAgentId),
     staleTime: FLEET_DEFAULT_STALE_TIME_MS,
+    meta: { suppressErrorToast: true },
   });
 }
 
@@ -181,5 +182,30 @@ export function useFleetAgentAuditListQuery(
     enabled: Boolean(enabled && normalizedAgentId),
     staleTime: FLEET_DEFAULT_STALE_TIME_MS,
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useInfiniteFleetAgentAuditListQuery(
+  agentId: string,
+  params: Omit<FleetAgentAuditListParams, 'cursor'> = {},
+  enabled = true
+) {
+  const normalizedAgentId = agentId.trim();
+
+  return useInfiniteQuery({
+    queryKey: [
+      ...queryKeys.fleetConfig.audit.byAgent(normalizedAgentId, params),
+      'infinite',
+    ] as const,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      fleetConfigService.listAgentAuditEvents(normalizedAgentId, {
+        ...params,
+        ...(pageParam ? { cursor: pageParam } : {}),
+      }),
+    getNextPageParam: (lastPage) =>
+      lastPage.pagination.next_cursor ?? undefined,
+    enabled: Boolean(enabled && normalizedAgentId),
+    staleTime: FLEET_DEFAULT_STALE_TIME_MS,
   });
 }
