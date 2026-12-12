@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { ArchiveRestore, Trash2 } from 'lucide-react';
 import { useTicketPriorities } from '@/hooks/tickets/use-ticket-priorities';
+import { useTicketStates } from '@/hooks/tickets/use-ticket-queries';
+import { withStateCatalog } from '@/services/tickets/ticket-contract';
 import TicketPriorityIcon from './ticket-priority-icon';
 import { useAuth } from '@/hooks/auth/use-auth';
 import { ticketService } from '@/services/tickets/ticket-service';
@@ -23,6 +25,7 @@ import type { Ticket } from '@/types/ticket';
 export default function ArchivedTicketList() {
   const { user } = useAuth();
   const catalog = useTicketPriorities();
+  const { data: states } = useTicketStates();
   const [restore, setRestore] = useState<Ticket | null>(null);
   const [evidence, setEvidence] = useState<number | null>(null);
   const query = useInfiniteQuery({
@@ -31,7 +34,13 @@ export default function ArchivedTicketList() {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
-  const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const items =
+    query.data?.pages.flatMap((page) =>
+      page.items.map((item) => ({
+        ...item,
+        ticket: withStateCatalog(item.ticket, states),
+      }))
+    ) ?? [];
   return (
     <section className={panelClass + ' overflow-hidden'}>
       <header className="border-b border-border p-4">
