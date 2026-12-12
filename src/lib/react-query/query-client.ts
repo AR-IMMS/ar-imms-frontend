@@ -41,7 +41,12 @@ function handleGlobalError(error: unknown, isMutation: boolean) {
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({
     // flag "false" để báo lỗi từ query (fetch)
-    onError: (error) => handleGlobalError(error, false),
+    onError: (error, query) => {
+      if (query.meta?.suppressErrorToast === true) {
+        return;
+      }
+      handleGlobalError(error, false);
+    },
   }),
   mutationCache: new MutationCache({
     // flag "true" để báo lỗi từ mutation (create/update/delete)

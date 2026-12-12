@@ -1,115 +1,75 @@
 import { create } from 'zustand';
-import {
-  createJSONStorage,
-  persist,
-  type StateStorage,
-} from 'zustand/middleware';
-import type {
-  LoginResponse,
-  AuthTokens,
-  UserProfileResponse,
-} from '@/types/auth';
+import type { IamCurrentPrincipal, IamNativeTokenSet } from '@/types/iam';
 
 interface AuthState {
-  user: Partial<UserProfileResponse> | null;
+  user: IamCurrentPrincipal | null;
   accessToken: string | null;
-  refreshToken: string | null;
-  sessionId: string | null;
+  mustChangePassword: boolean;
   hasHydrated: boolean;
+  sessionRestoreError: string | null;
 
-  login: (data: LoginResponse | null) => void;
-  logout: () => void;
-  setTokens: (tokens: Partial<AuthTokens> | null) => void;
-  setUser: (user: Partial<UserProfileResponse> | null) => void;
-  setHasHydrated: (value: boolean) => void;
+  setNativeSession: (_session: IamNativeTokenSet) => void;
+  setUser: (_user: IamCurrentPrincipal | null) => void;
+  setMustChangePassword: (_required: boolean) => void;
+  clearSession: () => void;
+  setHasHydrated: (_value: boolean) => void;
+  setSessionRestoreError: (_message: string | null) => void;
 }
 
-type PersistedAuthState = Pick<
-  AuthState,
-  'user' | 'accessToken' | 'refreshToken' | 'sessionId'
->;
+export const REFRESH_TOKEN_STORAGE_KEY = 'ar-imms:iam:refresh-token';
+const LEGACY_CSRF_TOKEN_STORAGE_KEY = 'ar-imms:iam:csrf-token';
 
-const createFallbackStorage = (): StateStorage => {
-  const storage = new Map<string, string>();
-
-  return {
-    getItem: (name) => storage.get(name) ?? null,
-    setItem: (name, value) => {
-      storage.set(name, value);
-    },
-    removeItem: (name) => {
-      storage.delete(name);
-    },
-  };
-};
-
-const createBrowserStorage = (): StateStorage => {
+export function getStoredRefreshToken(): string | null {
   if (typeof window === 'undefined') {
-    return createFallbackStorage();
+    return null;
   }
 
-  return {
-    getItem: (name) => window.localStorage.getItem(name),
-    setItem: (name, value) => {
-      window.localStorage.setItem(name, value);
-    },
-    removeItem: (name) => {
-      window.localStorage.removeItem(name);
-    },
-  };
-};
+  return window.sessionStorage.getItem(REFRESH_TOKEN_STORAGE_KEY);
+}
 
-export const useAuthStore = create<AuthState>()(
-  persist<AuthState, [], [], PersistedAuthState>(
-    (set) => ({
+export const useAuthStore = create<AuthState>((set) => ({
+  user: null,
+  accessToken: null,
+  mustChangePassword: false,
+  hasHydrated: false,
+  sessionRestoreError: null,
+
+  setNativeSession: (session) => {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(
+        REFRESH_TOKEN_STORAGE_KEY,
+        session.refresh_token
+      );
+      window.sessionStorage.removeItem(LEGACY_CSRF_TOKEN_STORAGE_KEY);
+    }
+
+    set({
+      accessToken: session.access_token,
+      mustChangePassword: session.must_change_password,
+      sessionRestoreError: null,
+    });
+  },
+  setUser: (user) =>
+    set((state) => ({
+      user,
+      mustChangePassword:
+        user?.must_change_password ?? state.mustChangePassword,
+    })),
+  setMustChangePassword: (required) => set({ mustChangePassword: required }),
+  clearSession: () => {
+    set({
       user: null,
       accessToken: null,
-      refreshToken: null,
-      sessionId: null,
-      hasHydrated: false,
+      mustChangePassword: false,
+      sessionRestoreError: null,
+    });
 
-      login: (data) =>
-        set({
-          user: data?.user ?? null,
-          accessToken: data?.tokens.accessToken ?? null,
-          refreshToken: data?.tokens.refreshToken ?? null,
-          sessionId: data?.tokens.sessionId ?? null,
-        }),
-      setTokens: (tokens) =>
-        set((state) => ({
-          accessToken: tokens?.accessToken ?? state.accessToken,
-          refreshToken: tokens?.refreshToken ?? state.refreshToken,
-          sessionId: tokens?.sessionId ?? state.sessionId,
-        })),
-      setUser: (user) => set({ user }),
-      logout: () =>
-        set({
-          user: null,
-          accessToken: null,
-          refreshToken: null,
-          sessionId: null,
-        }),
-      setHasHydrated: (value) => set({ hasHydrated: value }),
-    }),
-    {
-      name: 'auth-store',
-      storage: createJSONStorage<PersistedAuthState>(createBrowserStorage),
-      partialize: (state): PersistedAuthState => ({
-        user: state.user
-          ? {
-              id: state.user.id,
-              username: state.user.username,
-              avatarUrl: state.user.avatarUrl,
-              roleCodes: state.user.roleCodes,
-            }
-          : null,
-        accessToken: state.accessToken,
-        refreshToken: state.refreshToken,
-        sessionId: state.sessionId,
-      }),
-      onRehydrateStorage: () => (state) => {
-        state?.setHasHydrated(true);
-      },
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+      window.sessionStorage.removeItem(LEGACY_CSRF_TOKEN_STORAGE_KEY);
+      window.localStorage.removeItem('auth-store');
     }
-  )
-);
+  },
+  setHasHydrated: (value) => set({ hasHydrated: value }),
+  setSessionRestoreError: (message) => set({ sessionRestoreError: message }),
+}));

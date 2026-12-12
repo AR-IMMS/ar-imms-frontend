@@ -1,5 +1,26 @@
-import type { ListUsersRequest } from '@/types/users';
+import type { RoomStatus } from '@/types/asset-topology';
+import type { IamListUsersParams } from '@/types/iam';
 import type { ListTicketsParams } from '@/types/ticket';
+import type {
+  AssetApiListParams,
+  AssetApiModelListParams,
+  AssetApiNodeLifecycleOpsParams,
+  AssetApiRackListParams,
+} from '@/types/assets';
+import type {
+  FleetAgentAuditListParams,
+  FleetAuditListParams,
+  FleetCatalogListParams,
+  FleetDeploymentListParams,
+  FleetDiagnosticsParams,
+  FleetPolicyListParams,
+  FleetRevisionListParams,
+  FleetTemplateListParams,
+} from '@/types/fleet-config';
+import type {
+  FleetAgentListParams,
+  FleetAssetAssociationListParams,
+} from '@/types/fleet-inventory';
 
 export const queryKeys = {
   auth: {
@@ -9,9 +30,10 @@ export const queryKeys = {
   identity: {
     all: ['identity'] as const,
     roles: () => ['identity', 'roles'] as const,
+    permissions: () => ['identity', 'permissions'] as const,
     users: {
       all: ['identity', 'users'] as const,
-      list: (params: ListUsersRequest) =>
+      list: (params: IamListUsersParams) =>
         ['identity', 'users', 'list', params] as const,
       technicians: () => ['identity', 'users', 'technicians'] as const,
       detailById: (userId: string) =>
@@ -20,6 +42,33 @@ export const queryKeys = {
   },
   asset: {
     all: ['asset'] as const,
+    models: (params: AssetApiModelListParams = {}) =>
+      ['asset', 'models', params] as const,
+    assets: {
+      all: ['asset', 'assets'] as const,
+      list: (params: AssetApiListParams = {}) =>
+        ['asset', 'assets', 'list', params] as const,
+      detail: (assetId: string) =>
+        ['asset', 'assets', 'detail', assetId] as const,
+      qr: (assetId: string) => ['asset', 'assets', 'qr', assetId] as const,
+      placementHistory: (assetId: string) =>
+        ['asset', 'assets', 'placement-history', assetId] as const,
+    },
+    racks: {
+      all: ['asset', 'racks'] as const,
+      list: (params: AssetApiRackListParams = {}) =>
+        ['asset', 'racks', 'list', params] as const,
+      detail: (rackId: string) => ['asset', 'racks', 'detail', rackId] as const,
+      qr: (rackId: string) => ['asset', 'racks', 'qr', rackId] as const,
+      locationHistory: (rackId: string) =>
+        ['asset', 'racks', 'location-history', rackId] as const,
+    },
+    nodeLifecycleOperationsAll: ['asset', 'node-lifecycle-operations'] as const,
+    nodeLifecycleOperations: (params: AssetApiNodeLifecycleOpsParams = {}) =>
+      ['asset', 'node-lifecycle-operations', params] as const,
+    qrResolutions: ['asset', 'qr', 'resolution'] as const,
+    qrResolution: (value: string) =>
+      ['asset', 'qr', 'resolution', value] as const,
     topologyTree: () => ['asset', 'topology'] as const,
     rackTopology: (rackId: string) =>
       ['asset', 'topology', 'rack', rackId] as const,
@@ -32,6 +81,28 @@ export const queryKeys = {
       ['asset', 'search', params ?? {}] as const,
     pendingAssignmentNodes: () =>
       ['asset', 'pending-assignment-nodes'] as const,
+  },
+  assetTopology: {
+    all: ['asset-topology'] as const,
+    defaultDataCenter: () =>
+      ['asset-topology', 'data-center', 'default'] as const,
+    siteLists: (dataCenterId: string) =>
+      ['asset-topology', 'sites', dataCenterId] as const,
+    sites: (dataCenterId: string, search?: string) =>
+      ['asset-topology', 'sites', dataCenterId, search ?? ''] as const,
+    site: (siteId: string) => ['asset-topology', 'site', siteId] as const,
+    roomLists: (siteId: string) => ['asset-topology', 'rooms', siteId] as const,
+    rooms: (siteId: string, search?: string, status?: RoomStatus) =>
+      [
+        'asset-topology',
+        'rooms',
+        siteId,
+        search ?? '',
+        status ?? 'ACTIVE',
+      ] as const,
+    room: (roomId: string) => ['asset-topology', 'room', roomId] as const,
+    roomMap: (roomId: string) =>
+      ['asset-topology', 'room', roomId, 'map'] as const,
   },
   monitoring: {
     all: ['monitoring'] as const,
@@ -50,18 +121,105 @@ export const queryKeys = {
   },
   tickets: {
     all: ['tickets'] as const,
-    lists: () => ['tickets', 'list'] as const,
-    list: (params?: ListTicketsParams) =>
-      ['tickets', 'list', params ?? {}] as const,
-    myList: (params?: ListTicketsParams) =>
-      ['tickets', 'list', 'me', params ?? {}] as const,
-    detail: (ticketId: string) => ['tickets', 'detail', ticketId] as const,
-    evidence: (ticketId: string) =>
-      ['tickets', 'detail', ticketId, 'evidence'] as const,
+    list: (actor?: string, params?: ListTicketsParams) =>
+      ['tickets', 'list', actor, params] as const,
+    detail: (actor?: string, id?: number) =>
+      ['tickets', 'detail', actor, id] as const,
+    articles: (actor?: string, id?: number) =>
+      ['tickets', 'articles', actor, id] as const,
+    links: (actor?: string, id?: number) =>
+      ['tickets', 'links', actor, id] as const,
+    owner: (actor?: string, id?: number, version?: string) =>
+      ['tickets', 'owner', actor, id, version] as const,
+    assets: (actor?: string) => ['tickets', 'assets', actor] as const,
   },
   incidents: {
     all: ['incidents'] as const,
     detail: (incidentId: string) =>
       ['incidents', 'detail', incidentId] as const,
+  },
+  fleetInventory: {
+    all: ['fleet-inventory'] as const,
+    invitations: {
+      all: ['fleet-inventory', 'invitations'] as const,
+      detail: (invitationId: string) =>
+        ['fleet-inventory', 'invitations', 'detail', invitationId] as const,
+    },
+    agents: {
+      all: ['fleet-inventory', 'agents'] as const,
+      summary: ['fleet-inventory', 'agents', 'summary'] as const,
+      list: (params: FleetAgentListParams = {}) =>
+        ['fleet-inventory', 'agents', 'list', params] as const,
+      detail: (agentId: string) =>
+        ['fleet-inventory', 'agents', 'detail', agentId] as const,
+      runtime: (agentId: string) =>
+        ['fleet-inventory', 'agents', 'runtime', agentId] as const,
+    },
+    assetAssociations: {
+      all: ['fleet-inventory', 'asset-associations'] as const,
+      list: (params: FleetAssetAssociationListParams = {}) =>
+        ['fleet-inventory', 'asset-associations', 'list', params] as const,
+      detail: (associationId: string) =>
+        [
+          'fleet-inventory',
+          'asset-associations',
+          'detail',
+          associationId,
+        ] as const,
+    },
+    operations: {
+      all: ['fleet-inventory', 'operations'] as const,
+      detail: (operationId: string) =>
+        ['fleet-inventory', 'operations', 'detail', operationId] as const,
+    },
+  },
+  fleetConfig: {
+    all: ['fleet-config'] as const,
+    catalog: {
+      components: (params: FleetCatalogListParams = {}) =>
+        ['fleet-config', 'catalog', 'components', params] as const,
+    },
+    templates: {
+      all: ['fleet-config', 'templates'] as const,
+      list: (params: FleetTemplateListParams = {}) =>
+        ['fleet-config', 'templates', 'list', params] as const,
+    },
+    revisions: {
+      all: ['fleet-config', 'revisions'] as const,
+      list: (params: FleetRevisionListParams = {}) =>
+        ['fleet-config', 'revisions', 'list', params] as const,
+      detail: (revisionId: string) =>
+        ['fleet-config', 'revisions', 'detail', revisionId] as const,
+    },
+    assignments: {
+      all: ['fleet-config', 'assignments'] as const,
+      byAgent: (agentId: string) =>
+        ['fleet-config', 'assignments', 'agent', agentId] as const,
+    },
+    deployments: {
+      all: ['fleet-config', 'deployments'] as const,
+      list: (params: FleetDeploymentListParams = {}) =>
+        ['fleet-config', 'deployments', 'list', params] as const,
+      detail: (deploymentId: string) =>
+        ['fleet-config', 'deployments', 'detail', deploymentId] as const,
+    },
+    policies: {
+      all: ['fleet-config', 'policies'] as const,
+      list: (params: FleetPolicyListParams = {}) =>
+        ['fleet-config', 'policies', 'list', params] as const,
+      detail: (policyId: string) =>
+        ['fleet-config', 'policies', 'detail', policyId] as const,
+    },
+    diagnostics: {
+      byAgent: (agentId: string, params: FleetDiagnosticsParams = {}) =>
+        ['fleet-config', 'diagnostics', agentId, params] as const,
+    },
+    audit: {
+      all: ['fleet-config', 'audit'] as const,
+      list: (params: FleetAuditListParams = {}) =>
+        ['fleet-config', 'audit', 'list', params] as const,
+      byAgent: (agentId: string, params: FleetAgentAuditListParams = {}) =>
+        ['fleet-config', 'audit', 'agent', agentId, params] as const,
+    },
   },
 } as const;

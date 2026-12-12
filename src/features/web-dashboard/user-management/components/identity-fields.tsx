@@ -1,200 +1,129 @@
 'use client';
 
 interface FormErrors {
-  fullName?: string;
+  display_name?: string;
   username?: string;
   email?: string;
-  department?: string;
-  roleCodes?: string;
-  apiError?: string;
 }
 
 interface IdentityFieldsProps {
-  fullName: string;
+  idPrefix: string;
+  displayName: string;
   username: string;
   email: string;
-  phoneNumber: string;
-  jobTitle: string;
-  department: string;
-  avatarUrl: string;
   errors: FormErrors;
   isPending: boolean;
-  onFullNameChange: (val: string) => void;
-  onUsernameChange: (val: string) => void;
-  onEmailChange: (val: string) => void;
-  onPhoneNumberChange: (val: string) => void;
-  onJobTitleChange: (val: string) => void;
-  onDepartmentChange: (val: string) => void;
-  onAvatarUrlChange: (val: string) => void;
+  onDisplayNameChange: (_value: string) => void;
+  onUsernameChange: (_value: string) => void;
+  onEmailChange: (_value: string) => void;
+  onFieldBlur: (_field: keyof FormErrors) => void;
 }
 
 export default function IdentityFields({
-  fullName,
+  idPrefix,
+  displayName,
   username,
   email,
-  phoneNumber,
-  jobTitle,
-  department,
-  avatarUrl,
   errors,
   isPending,
-  onFullNameChange,
+  onDisplayNameChange,
   onUsernameChange,
   onEmailChange,
-  onPhoneNumberChange,
-  onJobTitleChange,
-  onDepartmentChange,
-  onAvatarUrlChange,
+  onFieldBlur,
 }: IdentityFieldsProps) {
+  const usernameId = `${idPrefix}-username`;
+  const emailId = `${idPrefix}-email`;
+  const displayNameId = `${idPrefix}-display-name`;
+
   return (
     <div className="space-y-4">
-      <h3 className="title-display text-[10px] tracking-wider text-cyan-ice">
-        Primary Identity Context
+      <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-foreground">
+        Account details
       </h3>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {/* Full Name */}
         <div className="flex flex-col gap-1.5">
-          <label className="label-mono text-[9px] text-muted-foreground">
-            Full Name <span className="text-[#ff4d6d]">*</span>
+          <label
+            htmlFor={usernameId}
+            className="text-xs font-medium text-muted-foreground"
+          >
+            Username <span className="text-critical">*</span>
           </label>
           <input
+            id={usernameId}
             type="text"
-            disabled={isPending}
-            value={fullName}
-            onChange={(e) => onFullNameChange(e.target.value)}
-            placeholder="E.g., Lena Okafor"
-            className={`h-9 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all duration-200 ${
-              errors.fullName
-                ? 'border-critical shadow-[0_0_8px_rgba(247,84,84,0.2)]'
-                : 'border-border focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20'
-            }`}
-          />
-          {errors.fullName && (
-            <span className="text-[10px] text-[#ff4d6d]">
-              {errors.fullName}
-            </span>
-          )}
-        </div>
-
-        {/* Username */}
-        <div className="flex flex-col gap-1.5">
-          <label className="label-mono text-[9px] text-muted-foreground">
-            Username <span className="text-[#ff4d6d]">*</span>
-          </label>
-          <input
-            type="text"
+            required
+            minLength={3}
+            maxLength={64}
+            spellCheck={false}
             disabled={isPending}
             value={username}
-            onChange={(e) => onUsernameChange(e.target.value)}
-            placeholder="alpha_numeric-only"
-            className={`h-9 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all duration-200 ${
-              errors.username
-                ? 'border-critical shadow-[0_0_8px_rgba(247,84,84,0.2)]'
-                : 'border-border focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20'
+            onChange={(event) => onUsernameChange(event.target.value)}
+            onBlur={() => onFieldBlur('username')}
+            autoComplete="off"
+            className={`h-10 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
+              errors.username ? 'border-critical' : 'border-border'
             }`}
           />
-          {errors.username && (
-            <span className="text-[10px] text-[#ff4d6d]">
-              {errors.username}
-            </span>
-          )}
+          {errors.username ? (
+            <span className="text-xs text-critical">{errors.username}</span>
+          ) : null}
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {/* Email */}
         <div className="flex flex-col gap-1.5">
-          <label className="label-mono text-[9px] text-muted-foreground">
-            Email Address <span className="text-[#ff4d6d]">*</span>
+          <label
+            htmlFor={emailId}
+            className="text-xs font-medium text-muted-foreground"
+          >
+            Email address <span className="text-critical">*</span>
           </label>
           <input
-            type="text"
+            id={emailId}
+            type="email"
+            required
+            maxLength={254}
+            spellCheck={false}
             disabled={isPending}
             value={email}
-            onChange={(e) => onEmailChange(e.target.value)}
-            placeholder="name@gmail.com"
-            className={`h-9 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all duration-200 ${
-              errors.email
-                ? 'border-critical shadow-[0_0_8px_rgba(247,84,84,0.2)]'
-                : 'border-border focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20'
+            onChange={(event) => onEmailChange(event.target.value)}
+            onBlur={() => onFieldBlur('email')}
+            autoComplete="off"
+            className={`h-10 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
+              errors.email ? 'border-critical' : 'border-border'
             }`}
           />
-          {errors.email && (
-            <span className="text-[10px] text-[#ff4d6d]">{errors.email}</span>
-          )}
-        </div>
-
-        {/* Phone Number (Optional) */}
-        <div className="flex flex-col gap-1.5">
-          <label className="label-mono text-[9px] text-muted-foreground">
-            Phone Number (Optional)
-          </label>
-          <input
-            type="text"
-            disabled={isPending}
-            value={phoneNumber}
-            onChange={(e) => onPhoneNumberChange(e.target.value)}
-            placeholder="+1 (555) 000-0000"
-            className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all duration-200 focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20"
-          />
+          {errors.email ? (
+            <span className="text-xs text-critical">{errors.email}</span>
+          ) : null}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {/* Department */}
-        <div className="flex flex-col gap-1.5">
-          <label className="label-mono text-[9px] text-muted-foreground">
-            Department (Optional)
-          </label>
-          <input
-            type="text"
-            disabled={isPending}
-            value={department}
-            onChange={(e) => onDepartmentChange(e.target.value)}
-            placeholder="E.g., Infrastructure, IT Support"
-            className={`h-9 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all duration-200 ${
-              errors.department
-                ? 'border-critical shadow-[0_0_8px_rgba(247,84,84,0.2)]'
-                : 'border-border focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20'
-            }`}
-          />
-          {errors.department && (
-            <span className="text-[10px] text-[#ff4d6d]">
-              {errors.department}
-            </span>
-          )}
-        </div>
-
-        {/* Job Title (Optional) */}
-        <div className="flex flex-col gap-1.5">
-          <label className="label-mono text-[9px] text-muted-foreground">
-            Job Title (Optional)
-          </label>
-          <input
-            type="text"
-            disabled={isPending}
-            value={jobTitle}
-            onChange={(e) => onJobTitleChange(e.target.value)}
-            placeholder="E.g., Senior Systems Analyst"
-            className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all duration-200 focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20"
-          />
-        </div>
-      </div>
-
-      {/* Avatar URL (Optional) */}
       <div className="flex flex-col gap-1.5">
-        <label className="label-mono text-[9px] text-muted-foreground">
-          Avatar Image URL (Optional)
+        <label
+          htmlFor={displayNameId}
+          className="text-xs font-medium text-muted-foreground"
+        >
+          Display name{' '}
+          <span className="font-normal text-muted-foreground/80">
+            (optional)
+          </span>
         </label>
         <input
+          id={displayNameId}
           type="text"
+          minLength={1}
+          maxLength={128}
           disabled={isPending}
-          value={avatarUrl}
-          onChange={(e) => onAvatarUrlChange(e.target.value)}
-          placeholder="https://example.com/avatar.jpg"
-          className="h-9 w-full rounded-md border border-border bg-background px-3 font-mono text-xs text-foreground outline-none transition-all duration-200 focus:border-cyan/50 focus:ring-1 focus:ring-cyan/20"
+          value={displayName}
+          onChange={(event) => onDisplayNameChange(event.target.value)}
+          onBlur={() => onFieldBlur('display_name')}
+          className={`h-10 w-full rounded-md border bg-background px-3 font-mono text-xs text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
+            errors.display_name ? 'border-critical' : 'border-border'
+          }`}
         />
+        {errors.display_name ? (
+          <span className="text-xs text-critical">{errors.display_name}</span>
+        ) : null}
       </div>
     </div>
   );

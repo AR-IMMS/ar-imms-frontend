@@ -1,68 +1,127 @@
 import type {
   ApiError,
   ErrorResponse,
-  FieldError,
   ListResponse,
   SingleResponse,
-  ValidationErrorCode,
 } from '@/types/api';
-import { kyClient } from './ky-client';
+import { kyClient, toApiError } from './ky-client';
 import { HTTPError, Options } from 'ky';
+import parseProblemResponse, {
+  isApiError,
+  isRecord,
+} from '../utils/parseProblemResponse';
 
 export interface ExtendedHttpOptions extends Options {
   includeAuth?: boolean;
   skipAuthHooks?: boolean;
   timeout?: number;
   idempotencyKey?: string;
-  service?: 'identity' | 'asset' | 'monitoring' | 'ticket' | 'incident';
+  service?:
+    'identity' | 'asset' | 'monitoring' | 'ticket' | 'incident' | 'fleet';
 }
 
 export type HttpResponse<T> = SingleResponse<T> | ListResponse<T>;
+
+export interface HttpResponseWithHeaders<T> {
+  response: HttpResponse<T> | null;
+  headers: Headers;
+}
 
 const SERVICE_URLS: Record<
   NonNullable<ExtendedHttpOptions['service']>,
   string
 > = {
-  identity: process.env.NEXT_PUBLIC_IDENTITY_API_URL || '',
-  asset: process.env.NEXT_PUBLIC_ASSET_API_URL || '',
-  monitoring: process.env.NEXT_PUBLIC_MONITORING_API_URL || '',
-  ticket: process.env.NEXT_PUBLIC_TICKET_API_URL || '',
+  identity:
+    process.env.NEXT_PUBLIC_IDENTITY_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    '',
+  asset:
+    process.env.NEXT_PUBLIC_ASSET_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    '',
+  monitoring:
+    process.env.NEXT_PUBLIC_MONITORING_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    '',
+  ticket:
+    process.env.NEXT_PUBLIC_TICKET_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    '',
   incident:
-    process.env.NEXT_PUBLIC_INCIDENT_WORKFLOW_API_URL ||
     process.env.NEXT_PUBLIC_INCIDENT_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    '',
+  fleet:
+    process.env.NEXT_PUBLIC_FLEET_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
     '',
 };
 
-export async function http<T>(
-  url: string,
-  options: ExtendedHttpOptions = {}
-): Promise<T> {
-  const envelope = await httpResponse<T | T[]>(url, options);
+// export async function http<T>(
+//   url: string,
+//   options: ExtendedHttpOptions = {}
+// ): Promise<T> {
+//   const envelope = await httpResponse<T | T[]>(url, options);
 
-  if (envelope === null) {
-    return null as T;
-  }
+//   if (envelope === null) {
+//     return null as T;
+//   }
 
-  return envelope.data as T;
-}
+//   return envelope.data as T;
+// }
 
 export async function httpResponse<T>(
   url: string,
   options: ExtendedHttpOptions = {}
 ): Promise<HttpResponse<T> | null> {
+  const { response } = await httpResponseWithHeaders<T>(url, options);
+  return response;
+}
+
+export async function httpResponseWithHeaders<T>(
+  url: string,
+  options: ExtendedHttpOptions = {}
+): Promise<HttpResponseWithHeaders<T>> {
+  const response = await requestRawResponse(url, options);
+
+  if (response.status === 204) {
+    return { response: null, headers: response.headers };
+  }
+
+  let json: unknown;
   try {
-    const response = await kyClient(url, prepareHttpOptions(options));
+    json = await response.json();
+  } catch {
+    throw createInvalidEnvelopeError(
+      response,
+      'The API returned an invalid JSON success response.'
+    );
+  }
 
-    if (response.status === 204) {
-      return null;
-    }
+  if (!isRecord(json) || !('data' in json)) {
+    throw createInvalidEnvelopeError(response);
+  }
 
-    const json = await response.json();
-    if (!isRecord(json) || !('data' in json)) {
-      throw createInvalidEnvelopeError(response);
-    }
+  return {
+    response: json as unknown as HttpResponse<T>,
+    headers: response.headers,
+  };
+}
 
-    return json as unknown as HttpResponse<T>;
+export async function httpBlob(
+  url: string,
+  options: ExtendedHttpOptions = {}
+): Promise<Blob> {
+  const response = await requestRawResponse(url, options);
+  return response.blob();
+}
+
+export async function requestRawResponse(
+  url: string,
+  options: ExtendedHttpOptions
+): Promise<Response> {
+  try {
+    return await kyClient(url, prepareHttpOptions(url, options));
   } catch (error: unknown) {
     if (isApiError(error)) {
       throw error;
@@ -98,7 +157,7 @@ export async function httpList<T>(
     throw {
       status: 204,
       code: 'NO_CONTENT',
-      message: 'The list endpoint returned no content.',
+      message: 'The list returned no content.',
     } satisfies ApiError;
   }
 
@@ -106,14 +165,34 @@ export async function httpList<T>(
     throw {
       status: 200,
       code: 'INVALID_RESPONSE',
-      message: 'The list endpoint returned an invalid response envelope.',
+      message: 'The list returned an invalid response format.',
     } satisfies ApiError;
   }
 
   return response as ListResponse<T>;
 }
 
-function prepareHttpOptions(options: ExtendedHttpOptions): ExtendedHttpOptions {
+function shouldUseLocalApiProxy(url: string, servicePrefix?: string): boolean {
+  if (
+    typeof window === 'undefined' ||
+    process.env.NODE_ENV !== 'development' ||
+    !url.startsWith('/api/v1/')
+  ) {
+    return false;
+  }
+
+  const publicApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (!publicApiUrl) {
+    return false;
+  }
+
+  return !servicePrefix || servicePrefix === publicApiUrl;
+}
+
+function prepareHttpOptions(
+  url: string,
+  options: ExtendedHttpOptions
+): ExtendedHttpOptions {
   const headers = new Headers(options.headers as HeadersInit);
 
   if (options.idempotencyKey) {
@@ -133,31 +212,33 @@ function prepareHttpOptions(options: ExtendedHttpOptions): ExtendedHttpOptions {
     ? SERVICE_URLS[options.service]
     : undefined;
 
+  if (shouldUseLocalApiProxy(url, servicePrefix)) {
+    return {
+      ...options,
+      headers,
+      prefix: '',
+    };
+  }
+
   return {
     ...options,
     headers,
-    ...(servicePrefix ? { prefix: servicePrefix } : {}),
+    ...(options.prefix !== undefined
+      ? { prefix: options.prefix }
+      : servicePrefix
+        ? { prefix: servicePrefix }
+        : {}),
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-function isApiError(value: unknown): value is ApiError {
-  return (
-    isRecord(value) &&
-    typeof value.status === 'number' &&
-    typeof value.code === 'string' &&
-    typeof value.message === 'string'
-  );
-}
-
-function createInvalidEnvelopeError(response: Response): ApiError {
+function createInvalidEnvelopeError(
+  response: Response,
+  message = 'The API returned an invalid success response envelope.'
+): ApiError {
   return {
     status: response.status,
     code: 'INVALID_RESPONSE',
-    message: 'The API returned an invalid success response envelope.',
+    message,
   };
 }
 
@@ -177,105 +258,4 @@ async function readProblemResponse(
   } catch {
     return null;
   }
-}
-
-function parseProblemResponse(
-  value: unknown,
-  status: number
-): ErrorResponse | null {
-  if (!isRecord(value)) {
-    return null;
-  }
-
-  return {
-    type: typeof value.type === 'string' ? value.type : 'about:blank',
-    title:
-      typeof value.title === 'string' ? value.title : 'An API request failed',
-    status:
-      typeof value.status === 'number' && Number.isInteger(value.status)
-        ? value.status
-        : status,
-    detail:
-      typeof value.detail === 'string'
-        ? value.detail
-        : typeof value.message === 'string'
-          ? value.message
-          : 'The API request failed.',
-    instance: typeof value.instance === 'string' ? value.instance : '',
-    code: typeof value.code === 'string' ? value.code : 'UNKNOWN_ERROR',
-    request_id:
-      typeof value.request_id === 'string'
-        ? value.request_id
-        : typeof value.requestId === 'string'
-          ? value.requestId
-          : '',
-    trace_id: typeof value.trace_id === 'string' ? value.trace_id : undefined,
-    errors: parseFieldErrors(value.errors),
-  };
-}
-
-function parseFieldErrors(value: unknown): FieldError[] | undefined {
-  if (!Array.isArray(value)) {
-    return undefined;
-  }
-
-  const errors = value.flatMap((item): FieldError[] => {
-    if (!isRecord(item) || !isValidationErrorCode(item.code)) {
-      return [];
-    }
-
-    if (!Array.isArray(item.field) || typeof item.message !== 'string') {
-      return [];
-    }
-
-    const field = item.field.filter(
-      (segment): segment is string | number =>
-        typeof segment === 'string' ||
-        (typeof segment === 'number' &&
-          Number.isInteger(segment) &&
-          segment >= 0)
-    );
-
-    return [{ field, code: item.code, message: item.message }];
-  });
-
-  return errors.length > 0 ? errors : undefined;
-}
-
-function isValidationErrorCode(value: unknown): value is ValidationErrorCode {
-  return (
-    typeof value === 'string' &&
-    [
-      'INVALID_TYPE',
-      'INVALID_FORMAT',
-      'OUT_OF_RANGE',
-      'UNKNOWN_FIELD',
-      'INVALID_VALUE',
-    ].includes(value)
-  );
-}
-
-function toApiError(
-  problem: ErrorResponse | null,
-  response: Response
-): ApiError {
-  if (problem) {
-    return {
-      status: problem.status,
-      code: problem.code,
-      message: problem.detail,
-      title: problem.title,
-      detail: problem.detail,
-      instance: problem.instance,
-      requestId: problem.request_id,
-      traceId: problem.trace_id,
-      errors: problem.errors,
-    };
-  }
-
-  return {
-    status: response.status,
-    code: 'HTTP_ERROR',
-    message: response.statusText || 'The API request failed.',
-  };
 }

@@ -30,9 +30,9 @@ export function Avatar({
   const shapeClass = variant === 'circle' ? 'rounded-full' : 'rounded-md';
 
   const sizeClasses = {
-    sm: 'size-9 text-sm',
-    md: 'size-16 text-xl',
-    lg: 'size-24 text-3xl',
+    sm: 'size-9 text-xs',
+    md: 'size-16 text-lg',
+    lg: 'size-24 text-2xl',
   };
 
   const currentSizeClass = sizeClasses[size];
@@ -41,7 +41,7 @@ export function Avatar({
   if (isError || !cleanUrl) {
     return (
       <div
-        className={`${currentSizeClass} ${shapeClass} flex items-center justify-center select-none border-2 border-[#25304A] bg-gradient-to-br from-cyan/20 to-purple/20 text-lg font-bold text-foreground`}
+        className={`${currentSizeClass} ${shapeClass} flex shrink-0 items-center justify-center select-none border border-border bg-surface-2 font-mono font-semibold text-foreground`}
         title={fullName}
       >
         {getUserFullNameInitial(fullName)}
@@ -51,7 +51,7 @@ export function Avatar({
 
   return (
     <div
-      className={`relative ${currentSizeClass} ${shapeClass} border-2 border-[#25304A] bg-[#0b1020] overflow-hidden`}
+      className={`relative shrink-0 ${currentSizeClass} ${shapeClass} overflow-hidden border border-border bg-surface-2`}
     >
       <Image
         src={cleanUrl}

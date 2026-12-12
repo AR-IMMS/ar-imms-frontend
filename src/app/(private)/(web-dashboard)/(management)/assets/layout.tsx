@@ -1,17 +1,12 @@
 'use client';
 
-import Header from '@/components/layout/web-dashboard/header';
 import BulkMarkerExport from '@/features/web-dashboard/asset-management/bulk-marker-export';
-import HierarchicalTreeSidebar from '@/features/web-dashboard/asset-management/components/hierachical-tree';
-import { UnmappedAssetsDrawer } from '@/features/web-dashboard/asset-management/components/panel/unmapped-asset-drawer';
-import { QrCode, Plus } from 'lucide-react';
-import { ReactNode, useState, useEffect } from 'react';
+import { AssetLeftRail } from '@/features/web-dashboard/asset-management/components/asset-left-rail';
+import { Clock, Cpu, Plus, QrCode, ScanLine } from 'lucide-react';
+import { ReactNode, useEffect, useState } from 'react';
 import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
-import {
-  useUiConfigStore,
-  type NavigationPathItem,
-} from '@/stores/ui-config-store';
-import { motion } from 'framer-motion';
+import { useAssetPermissions } from '@/features/web-dashboard/asset-management/hooks/useAssetPermissions';
+import { useActivePendingOps } from '@/features/web-dashboard/asset-management/hooks/useActivePendingOps';
 import { WorkspaceBreadcrumbs } from '@/components/common/workspace-breadcrumbs';
 
 export default function AssetManagementLayout({
@@ -19,109 +14,132 @@ export default function AssetManagementLayout({
 }: {
   children: ReactNode;
 }) {
-  const { setCreateEditRackModal } = useAssetStore();
+  const setCreateEditRackModal = useAssetStore((s) => s.setCreateEditRackModal);
+  const setAssetModalState = useAssetStore((s) => s.setAssetModalState);
+  const setPendingLifecycleOpsOpen = useAssetStore(
+    (s) => s.setPendingLifecycleOpsOpen
+  );
+  const setQrLookupModalOpen = useAssetStore((s) => s.setQrLookupModalOpen);
+  const selectedRoomId = useAssetStore((s) => s.selectedRoomId);
+  const { canManageAssets } = useAssetPermissions();
   const [exportOpen, setExportOpen] = useState(false);
 
-  const { isTopologyTreeCollapsed, setActiveNavigationPath } =
-    useUiConfigStore();
-  const { selectedSiteCode, selectedRoomCode, selectedRackId, topologyData } =
-    useAssetStore();
-
-  // Dynamic hierarchy synchronization
+  // Clear asset selection only when leaving the Asset Management route
   useEffect(() => {
-    const path: NavigationPathItem[] = [];
-    if (selectedSiteCode !== null) {
-      path.push({
-        id: selectedSiteCode,
-        name: selectedSiteCode || 'Unassigned Site',
-        type: 'site',
-      });
+    return () => {
+      useAssetStore.getState().resetSelection();
+    };
+  }, []);
 
-      if (selectedRoomCode !== null) {
-        path.push({
-          id: selectedRoomCode,
-          name: selectedRoomCode || 'Unknown Room',
-          type: 'room',
-        });
-
-        if (selectedRackId !== null) {
-          const rack = topologyData.find(
-            (t) => t.rack.id === selectedRackId
-          )?.rack;
-          const rackName = rack
-            ? rack.displayName || rack.rackCode
-            : selectedRackId;
-          path.push({
-            id: selectedRackId,
-            name: rackName,
-            type: 'rack',
-          });
-        }
-      }
-    }
-    setActiveNavigationPath(path);
-  }, [
-    selectedSiteCode,
-    selectedRoomCode,
-    selectedRackId,
-    topologyData,
-    setActiveNavigationPath,
-  ]);
+  const { pendingCount, hasMore } = useActivePendingOps(canManageAssets);
+  const badgeText = `${pendingCount}${hasMore ? '+' : ''}`;
 
   return (
-    <div className="flex flex-col gap-4 flex-1 min-h-0 w-full overflow-hidden">
-      <div className="pt-6 px-6">
-        <Header
-          eyebrow="ADMIN // TOPOLOGY VISUALIZER"
-          title="Asset Management"
-          // subtitle="Three-layout topology · digital twin · marker mapping"
-          actions={
+    <div className="flex flex-1 min-h-0 w-full flex-col overflow-hidden bg-background">
+      {/* Unified Blueprint Header Bar */}
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-1 px-5 py-3 shrink-0">
+        <div className="flex min-w-0 items-center">
+          <h1 className="shrink-0 text-base font-semibold tracking-tight text-foreground text-balance">
+            Asset Management
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setQrLookupModalOpen(true)}
+            disabled={exportOpen}
+            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <ScanLine className="size-3.5" aria-hidden="true" />
+            <span>QR Lookup</span>
+          </button>
+
+          {canManageAssets && (
             <>
               <button
-                onClick={() => setExportOpen(true)}
-                // disabled={registerOpen}
-                disabled={true}
-                className="glass rounded-lg px-3 py-2 text-xs label-mono text-cyan-ice hover:border-cyan/50 transition inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                type="button"
+                onClick={() => setPendingLifecycleOpsOpen(true)}
+                className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  pendingCount > 0
+                    ? 'border-amber/40 bg-amber/10 text-amber hover:border-amber'
+                    : 'border-border bg-surface-1 text-muted-foreground hover:border-primary/50 hover:bg-surface-2 hover:text-foreground'
+                }`}
               >
-                <QrCode className="size-3.5" /> Bulk Marker Export
+                <Clock className="size-3.5" aria-hidden="true" />
+                <span>Pending Ops</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 font-mono text-xs leading-none font-semibold tabular-nums ${
+                    pendingCount > 0
+                      ? 'bg-amber/20 text-amber'
+                      : 'bg-surface-2 text-muted-foreground'
+                  }`}
+                >
+                  {badgeText}
+                </span>
               </button>
+
               <button
-                onClick={() => setCreateEditRackModal({ isOpen: true })}
+                type="button"
+                onClick={() => setExportOpen(true)}
                 disabled={exportOpen}
-                className="rounded-lg px-3 py-2 text-xs label-mono bg-gradient-to-r from-cyan to-electric text-primary-foreground light:text-destructive-foreground light:font-bold hover:shadow-[0_0_20px_rgba(0,209,255,0.4)] transition inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Plus className="size-3.5" /> Register New Rack
+                <QrCode className="size-3.5" aria-hidden="true" />
+                <span>Bulk Label Export</span>
+              </button>
+
+              <span
+                className="hidden h-5 w-px bg-border sm:inline-block"
+                aria-hidden="true"
+              />
+
+              <button
+                type="button"
+                onClick={() =>
+                  setAssetModalState({ isOpen: true, mode: 'create' })
+                }
+                disabled={exportOpen}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-2 px-3 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Cpu className="size-3.5 text-entity-node" aria-hidden="true" />
+                <span>Register Node</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setCreateEditRackModal({
+                    isOpen: true,
+                    roomId: selectedRoomId,
+                  })
+                }
+                disabled={exportOpen}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                <span>Register Rack</span>
               </button>
             </>
-          }
-        />
+          )}
+        </div>
+      </header>
+
+      {/* Docked 3-Column Workspace (No absolute overlays) */}
+      <div className="relative flex flex-1 min-h-0 w-full overflow-hidden">
+        <AssetLeftRail />
+
+        <div className="relative flex flex-1 min-w-0 flex-col overflow-hidden">
+          <div className="flex shrink-0 items-center border-b border-border bg-surface-1/70 px-4 py-1.5">
+            <WorkspaceBreadcrumbs className="max-w-full border-0 bg-transparent px-0 shadow-none" />
+          </div>
+          {children}
+        </div>
       </div>
 
-      <div className="relative flex items-stretch flex-1 min-h-0 w-full overflow-hidden">
-        <motion.aside
-          initial={false}
-          animate={{
-            width: isTopologyTreeCollapsed ? 0 : '20%',
-            minWidth: isTopologyTreeCollapsed ? 0 : 240,
-            paddingLeft: 24,
-          }}
-          transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-          className="relative pb-6 z-10 shrink-0 flex flex-col overflow-visible"
-        >
-          <HierarchicalTreeSidebar />
-        </motion.aside>
-
-        <main className="relative flex-1 min-w-0 overflow-hidden flex flex-col">
-          <WorkspaceBreadcrumbs
-            className={`absolute top-0 ${isTopologyTreeCollapsed ? 'left-0' : 'left-4'}`}
-          />
-          <div className="flex-1 min-h-0 h-full w-full">{children}</div>
-        </main>
-
-        <UnmappedAssetsDrawer />
-      </div>
-
-      {exportOpen && <BulkMarkerExport onClose={() => setExportOpen(false)} />}
+      {canManageAssets && exportOpen && (
+        <BulkMarkerExport onClose={() => setExportOpen(false)} />
+      )}
     </div>
   );
 }

@@ -1,22 +1,28 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import {
-  X,
-  AlertTriangle,
-  Cpu,
-  StoreIcon,
-  Edit,
-  Power,
-  CpuIcon,
-  QrCode,
-} from 'lucide-react';
-import { useAssetStore } from '../../hooks/useAssetStore';
-import { CAPACITY_COLOR, LIFECYCLE_COLOR_TEXT } from '../../lib/constant';
-import Stat from '@/components/common/stat';
+import { Cpu, CpuIcon, Server, StoreIcon, X } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
+import Stat from '@/components/common/stat';
+import {
+  useAssetListQuery,
+  useRackLocationHistoryQuery,
+  useRackQuery,
+} from '@/hooks/asset/use-asset-queries';
+import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
+import { useAssetStore } from '../../hooks/useAssetStore';
+import { useAssetPermissions } from '../../hooks/useAssetPermissions';
+import {
+  ASSET_PAGE_SIZE_MAX,
+  RACK_ROTATION_LABEL,
+  RACK_STATUS_COLOR,
+} from '../../lib/constant';
+import { formatCellLabel } from '../../lib/utils/room-grid';
 import AssetQrModal from '../modal/asset-qr-modal';
-import type { MarkerEntity } from '@/types/assets';
+import { DetailSection } from './detail-section';
+import { RackDetailActions } from './rack-detail-actions';
+import { RackHistoryList } from './rack-history-list';
+import { RackPlacedNodes } from './rack-placed-nodes';
 
 interface RackDetailPanelProps {
   onClose: () => void;
@@ -24,302 +30,260 @@ interface RackDetailPanelProps {
 
 export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
   const [isQrOpen, setIsQrOpen] = useState(false);
-  const [createdQrMarker, setCreatedQrMarker] = useState<MarkerEntity>();
-  const {
-    selectedRackId,
-    topologyData,
-    setSelectedNodeCode,
-    setCreateEditRackModal,
-    setLifecycleModalState,
-    setDraggedAsset,
-    setDragOverGridCell,
-    setDragOverRackId,
-  } = useAssetStore();
+  const { canManageAssets } = useAssetPermissions();
 
-  const rackTopology = useMemo(() => {
-    if (!selectedRackId) return null;
-    return topologyData.find((item) => item.rack.id === selectedRackId);
-  }, [topologyData, selectedRackId]);
+  const selectedRackId = useAssetStore((s) => s.selectedRackId);
+  const setSelectedAssetId = useAssetStore((s) => s.setSelectedAssetId);
+  const setSelectedNodeCode = useAssetStore((s) => s.setSelectedNodeCode);
+  const setActivePanelType = useAssetStore((s) => s.setActivePanelType);
+  const setCreateEditRackModal = useAssetStore((s) => s.setCreateEditRackModal);
+  const setRelocateRackModalState = useAssetStore(
+    (s) => s.setRelocateRackModalState
+  );
+  const setLifecycleModalState = useAssetStore((s) => s.setLifecycleModalState);
+  const setPurgeModalState = useAssetStore((s) => s.setPurgeModalState);
 
-  const unmappedNodes = useMemo(() => {
-    if (!rackTopology?.nodes) return [];
-    return rackTopology.nodes.filter((node) => !node.metadata?.markerCode);
-  }, [rackTopology]);
+  const rackId = selectedRackId ?? '';
+  const rackQuery = useRackQuery(rackId, !!rackId);
+  const rack = rackQuery.data?.data;
 
-  if (!rackTopology) return null;
+  const roomId = rack?.current_location?.room_id ?? '';
+  const roomQuery = useRoomQuery(roomId, !!roomId);
+  const assetsQuery = useAssetListQuery(
+    { rack_id: rackId, page_size: ASSET_PAGE_SIZE_MAX },
+    !!rackId
+  );
+  const historyQuery = useRackLocationHistoryQuery(rackId, !!rackId);
 
-  const { rack, nodes } = rackTopology;
-  const rackQrMarker =
-    rackTopology.markers?.[0] ??
-    (createdQrMarker?.targetId === rack.id ? createdQrMarker : undefined);
+  const sortedNodes = useMemo(() => {
+    const items = assetsQuery.data?.data ?? [];
+    return [...items].sort((a, b) => {
+      const posA = a.current_placement?.u_position ?? 0;
+      const posB = b.current_placement?.u_position ?? 0;
+      return posB - posA;
+    });
+  }, [assetsQuery.data]);
 
-  // #region - render section
+  if (!selectedRackId) return null;
+
+  const isRetired = rack?.status === 'RETIRED';
+  const activeCount = sortedNodes.filter(
+    (n) => n.lifecycle_state === 'ACTIVE'
+  ).length;
+  const availableSlots = rack
+    ? Math.max(0, rack.u_capacity - sortedNodes.length)
+    : 0;
+  const locationText = rack?.current_location
+    ? `${roomQuery.data?.data.name ?? 'Room'} · ${formatCellLabel(
+        rack.current_location.column,
+        rack.current_location.row
+      )} · ${RACK_ROTATION_LABEL[rack.current_location.rotation]}`
+    : 'N/A';
 
   return (
     <>
-      <div className="fixed inset-0 z-40 flex justify-end pointer-events-none">
-        <div className="glass light:bg-muted/90 light:border-2 light:border-l-primary/50 relative h-full w-full max-w-md overflow-y-auto border-l border-cyan/20 p-6 pointer-events-auto flex flex-col justify-between">
-          <div className="space-y-6">
-            {/* Header */}
-            <div className="flex items-start justify-between">
-              <div>
-                <div className="label-mono light:text-primary light:font-bold text-[10px] text-cyan-ice uppercase tracking-wider">
-                  RACK DETAIL PROFILE
-                </div>
-                <div className="title-display mt-1 text-lg text-foreground truncate max-w-70">
-                  {rack.displayName || rack.rackCode}
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <div className="font-mono text-xs text-muted-foreground/60 light:text-muted-foreground/80 light:font-semibold">
-                    RACK CODE{': '}
+      <aside
+        aria-label="Rack details"
+        className="fixed inset-y-0 right-0 z-30 flex h-full w-full max-w-[380px] flex-col overflow-hidden border-l border-border bg-background shadow-xl xl:static xl:z-auto xl:w-[380px] xl:shrink-0 xl:shadow-none"
+      >
+        {/* Sticky Entity Header */}
+        <div className="shrink-0 space-y-3.5 border-b border-border bg-surface-1 px-5 py-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <span className="inline-flex items-center gap-1 rounded border border-entity-rack/30 bg-entity-rack/10 px-1.5 py-0.5 font-mono text-xs font-semibold uppercase text-entity-rack">
+                <Server className="size-3" aria-hidden="true" />
+                Rack
+              </span>
+              {rack ? (
+                <>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <h2 className="truncate text-base font-semibold text-foreground text-balance">
+                      {rack.name}
+                    </h2>
+                    <span
+                      className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-medium ${RACK_STATUS_COLOR[rack.status]}`}
+                    >
+                      {rack.status}
+                    </span>
                   </div>
-                  <CopyableUserId
-                    value={rack.rackCode}
-                    className="font-mono text-xs"
-                  />
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsQrOpen(true)}
-                  className="rounded p-1 text-muted-foreground transition hover:bg-white/5 hover:text-cyan"
-                  title={rackQrMarker ? 'View Rack QR' : 'Create Rack QR'}
-                >
-                  <QrCode className="size-4" />
-                </button>
-                <button
-                  onClick={() =>
-                    setCreateEditRackModal({ isOpen: true, rackId: rack.id })
-                  }
-                  className="rounded p-1 hover:bg-white/5 cursor-pointer text-muted-foreground hover:text-cyan transition"
-                  title="Edit Cabinet"
-                >
-                  <Edit className="size-4" />
-                </button>
-                <button
-                  onClick={() =>
-                    setLifecycleModalState({
-                      entityType: 'rack',
-                      entityId: rack.id,
-                      action:
-                        rack.lifecycleState === 'ACTIVE'
-                          ? 'retire'
-                          : 'activate',
-                      displayName: rack.displayName || rack.rackCode,
-                    })
-                  }
-                  className="rounded p-1 hover:bg-white/5 cursor-pointer text-muted-foreground hover:text-red-400 transition"
-                  title={
-                    rack.lifecycleState === 'ACTIVE'
-                      ? 'Retire Cabinet'
-                      : 'Activate Cabinet'
-                  }
-                >
-                  <Power
-                    className={`size-4 ${rack.lifecycleState === 'ACTIVE' ? 'text-red-400' : 'text-emerald-400 light:text-emerald-500'}`}
-                  />
-                </button>
-                <button
-                  onClick={onClose}
-                  className="rounded p-1 hover:bg-white/5 cursor-pointer"
-                >
-                  <X className="size-4 text-muted-foreground" />
-                </button>
-              </div>
-            </div>
-
-            {/* Physical Information */}
-            <div className="panel light:bg-secondary p-3 space-y-3 flex flex-col">
-              <div className="font-bold text-xs text-cyan-ice uppercase py-2">
-                PHYSICAL INFORMATION
-              </div>
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between mb-1.5">
-                  <div className="text-[11px] label-mono uppercase text-muted-foreground">
-                    Rack ID
-                  </div>
-                  <div className="text-xs font-semibold">
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <span className="text-xs text-muted-foreground">ID</span>
                     <CopyableUserId value={rack.id} />
                   </div>
+                </>
+              ) : (
+                <div className="mt-2 space-y-2" aria-busy="true">
+                  <div className="h-5 w-44 animate-pulse rounded bg-surface-2" />
+                  <div className="h-4 w-36 animate-pulse rounded bg-surface-2" />
                 </div>
-
-                <div className="flex items-center justify-between">
-                  <div className="text-[11px] label-mono uppercase text-muted-foreground">
-                    Location
-                  </div>
-                  <div className="text-xs font-semibold text-foreground/80 truncate">
-                    {rack.siteCode} · {rack.roomCode} · {rack.rowCode} ·{' '}
-                    {rack.positionCode}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div className="text-[11px] label-mono uppercase text-muted-foreground">
-                    Vendor
-                  </div>
-                  <div className="text-xs font-semibold text-foreground/80 truncate">
-                    {rack.vendor || 'GENERIC'}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div className="text-[11px] label-mono uppercase text-muted-foreground">
-                    Capacity Limit
-                  </div>
-                  <div className="text-xs font-semibold text-foreground/80 truncate">
-                    {rack.capacityLimit || 'Undefined'}U
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div className="text-[11px] label-mono uppercase text-muted-foreground">
-                    Capacity State
-                  </div>
-                  {rack.capacityState ? (
-                    <div
-                      className={`text-xs font-semibold light:font-bold ${CAPACITY_COLOR[rack.capacityState]}`}
-                    >
-                      {rack.capacityState}
-                    </div>
-                  ) : (
-                    <div className="text-xs font-semibold text-foreground/80 truncate">
-                      Undefined
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div className="text-[11px] label-mono uppercase text-muted-foreground">
-                    Lifecycle State
-                  </div>
-                  {rack.lifecycleState ? (
-                    <div
-                      className={`text-xs font-semibold light:font-bold ${LIFECYCLE_COLOR_TEXT[rack.lifecycleState]}`}
-                    >
-                      {rack.lifecycleState}
-                    </div>
-                  ) : (
-                    <div className="text-xs font-semibold text-foreground/80 truncate">
-                      Undefined
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between gap-5">
-                  <div className="text-[11px] label-mono uppercase text-muted-foreground">
-                    Note
-                  </div>
-                  <div className="text-xs font-semibold text-muted-foreground/80 text-end truncate">
-                    {rack.notes || 'No notes available'}
-                  </div>
-                </div>
-              </div>
+              )}
             </div>
 
-            {/* Active Node Matrix Breakdown */}
-            <div className="grid grid-cols-3 gap-2">
-              <Stat
-                icon={<Cpu className="size-3.5 text-purple" />}
-                label="TOTAL NODES"
-                value={`${nodes.length}`}
-                themeConfig="light:bg-secondary"
-              />
-              <Stat
-                icon={<CpuIcon className="size-3.5 text-neon-green" />}
-                label="ACTIVE NODES"
-                value={`${nodes.filter((node) => node.lifecycleState === 'ACTIVE').length}`}
-                themeConfig="light:bg-secondary"
-              />
-              <Stat
-                icon={<StoreIcon className="size-3.5 text-cyan" />}
-                label="AVAILABLE SLOTS"
-                value={`${rack.capacityLimit ? rack.capacityLimit - nodes.length : 'N/A'}`}
-                themeConfig="light:bg-secondary"
-              />
-            </div>
-
-            {/* Unmapped AR Nodes Summary List */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between label-mono text-[10px] text-muted-foreground light:font-bold border-b border-[#25304A]/60 pb-1">
-                <div className="flex items-center gap-1.5">
-                  <AlertTriangle className="size-3.5 text-amber" />
-                  <span>UNMAPPED AR NODES</span>
-                </div>
-                <span
-                  className={
-                    unmappedNodes.length > 0
-                      ? 'text-[9px] px-1.5 py-0.5 rounded uppercase font-bold tracking-wide text-amber light:text-foreground light:bg-amber-300'
-                      : 'text-[9px] px-1.5 py-0.5 rounded uppercase font-bold tracking-wide text-neon-green light:text-foreground light:bg-neon-green/70'
-                  }
-                >
-                  {unmappedNodes.length} WARNING(S)
-                </span>
-              </div>
-
-              <div className="space-y-1.5">
-                {unmappedNodes.map((node) => (
-                  <button
-                    key={node.id}
-                    draggable={true}
-                    onDragStart={(e) => {
-                      setDraggedAsset({
-                        type: 'node',
-                        id: node.id,
-                        origin: 'canvas',
-                      });
-                      e.dataTransfer.setData(
-                        'application/react-dnd',
-                        JSON.stringify({ type: 'node', id: node.id })
-                      );
-                    }}
-                    onDragEnd={() => {
-                      setDraggedAsset(null);
-                      setDragOverGridCell(null);
-                      setDragOverRackId(null);
-                    }}
-                    onClick={() => setSelectedNodeCode(node.id)}
-                    className="w-full flex items-center justify-between panel light:bg-primary p-3 font-mono text-xs hover:border-cyan hover:bg-cyan/5 hover:light:bg-primary/80 text-left transition duration-200 cursor-pointer pointer-events-auto active:scale-[0.98]"
-                  >
-                    <div className="min-w-0 pr-2">
-                      <div className="text-foreground/90 font-medium truncate text-sm light:text-white light:font-bold">
-                        {node.displayName || node.nodeCode}
-                      </div>
-                      <div className="text-[10px] text-muted-foreground/70 truncate light:text-white light:font-semibold">
-                        ID: {node.id} · SLOT: {node.positionCode || 'U--'}
-                      </div>
-                    </div>
-                    <span className="text-[9px] text-amber bg-amber/10 border border-amber/20 light:bg-amber-300 light:text-foreground px-1 py-0.5 rounded shrink-0 uppercase tracking-widest font-bold">
-                      NO MARKER
-                    </span>
-                  </button>
-                ))}
-
-                {unmappedNodes.length === 0 && (
-                  <div className="text-center font-mono text-[9px] text-muted-foreground/45 py-6 bg-white/1 border border-[#25304A]/25 border-dashed rounded-lg">
-                    ALL CABINET NODES MAPPED TO AR
-                  </div>
-                )}
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close rack panel"
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
           </div>
+
+          {/* Action Strip */}
+          {canManageAssets && (
+            <RackDetailActions
+              rack={rack}
+              isRetired={isRetired}
+              placedNodeCount={sortedNodes.length}
+              onOpenQr={() => setIsQrOpen(true)}
+              onEdit={() =>
+                rack &&
+                setCreateEditRackModal({ isOpen: true, rackId: rack.id })
+              }
+              onRelocate={() =>
+                rack &&
+                setRelocateRackModalState({ isOpen: true, rackId: rack.id })
+              }
+              onUnplace={() =>
+                rack?.current_location &&
+                setLifecycleModalState({
+                  entityType: 'rack',
+                  entityId: rack.id,
+                  action: 'unplace-rack',
+                  displayName: rack.name,
+                  roomId: rack.current_location.room_id,
+                })
+              }
+              onRetire={() =>
+                rack &&
+                setLifecycleModalState({
+                  entityType: 'rack',
+                  entityId: rack.id,
+                  action: 'retire-rack',
+                  displayName: rack.name,
+                  isPlaced: Boolean(rack.current_location),
+                  placedNodeCount: sortedNodes.length,
+                  roomId: rack.current_location?.room_id,
+                })
+              }
+              onRestore={() =>
+                rack &&
+                setLifecycleModalState({
+                  entityType: 'rack',
+                  entityId: rack.id,
+                  action: 'unretire-rack',
+                  displayName: rack.name,
+                })
+              }
+              onDelete={() =>
+                rack &&
+                setPurgeModalState({
+                  entityType: 'rack',
+                  entityId: rack.id,
+                  displayName: rack.name,
+                  isPlaced: Boolean(rack.current_location),
+                  placedNodeCount: sortedNodes.length,
+                })
+              }
+            />
+          )}
         </div>
-      </div>
-      {isQrOpen && (
+
+        {/* Scrollable Recessed Body */}
+        <div className="custom-scrollbar flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
+          {rackQuery.isError && (
+            <div className="rounded-lg border border-critical/30 bg-critical/10 p-3 text-xs text-critical">
+              Could not load rack details.{' '}
+              <button
+                type="button"
+                onClick={() => rackQuery.refetch()}
+                className="font-medium underline underline-offset-2"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {/* Stats */}
+          <div className="grid grid-cols-3 gap-2">
+            <Stat
+              icon={<Cpu className="size-3.5 text-entity-node" />}
+              label="Nodes"
+              value={sortedNodes.length.toString()}
+            />
+            <Stat
+              icon={<CpuIcon className="size-3.5 text-neon-green" />}
+              label="Active"
+              value={activeCount.toString()}
+            />
+            <Stat
+              icon={<StoreIcon className="size-3.5 text-entity-rack" />}
+              label="Free slots"
+              value={rack ? availableSlots.toString() : '–'}
+            />
+          </div>
+
+          {/* Physical Information Module */}
+          <DetailSection title="Physical information">
+            <dl className="divide-y divide-border">
+              <InfoRow label="Location" value={locationText} />
+              <InfoRow
+                label="Location label"
+                value={rack?.location_label ?? 'Archived'}
+              />
+              <InfoRow
+                label="U Capacity"
+                value={rack ? `${rack.u_capacity}U` : '–'}
+              />
+              <InfoRow
+                label="Occupied"
+                value={
+                  rack ? `${sortedNodes.length} / ${rack.u_capacity}U` : '–'
+                }
+              />
+            </dl>
+          </DetailSection>
+
+          <RackPlacedNodes
+            nodes={sortedNodes}
+            isLoading={assetsQuery.isLoading}
+            onSelectNode={(nodeId) => {
+              setSelectedAssetId(nodeId);
+              setSelectedNodeCode(nodeId);
+              setActivePanelType('node');
+            }}
+          />
+
+          <RackHistoryList
+            locations={historyQuery.data?.data.locations ?? []}
+            isLoading={historyQuery.isLoading}
+          />
+        </div>
+      </aside>
+
+      {canManageAssets && isQrOpen && rack && (
         <AssetQrModal
           target={{
             id: rack.id,
             type: 'rack',
-            code: rack.rackCode,
-            name: rack.displayName || rack.rackCode,
+            code: rack.id,
+            name: rack.name,
+            isRetired,
           }}
-          existingMarker={rackQrMarker}
-          onCreated={setCreatedQrMarker}
           onClose={() => setIsQrOpen(false)}
         />
       )}
     </>
   );
+}
 
-  // #endregion - render section
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4 px-3.5 py-2.5 text-xs">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="truncate text-right font-mono font-medium tabular-nums text-foreground">
+        {value}
+      </dd>
+    </div>
+  );
 }

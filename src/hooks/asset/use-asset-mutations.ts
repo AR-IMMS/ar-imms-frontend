@@ -2,487 +2,252 @@ import { useMutation } from '@tanstack/react-query';
 import { assetService } from '@/services/asset/asset-service';
 import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';
+import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
+import {
+  isConflictError,
+  isNodeLifecyclePendingError,
+} from '@/features/web-dashboard/asset-management/lib/utils/etag';
 import type {
-  CreateRackRequestDto,
-  UpdateRackRequestDto,
-  AssignNodeToRackRequestDto,
-  CreateMarkerRequestDto,
+  AssetApiPlacementRequest,
+  AssetApiRegisterRequest,
+  AssetApiUpdateRequest,
 } from '@/types/assets';
 
-// --- Admin Topology - Racks Mutations ---
+export * from './use-asset-rack-mutations';
+export * from './use-asset-qr-mutations';
 
-export function useCreateRackMutation() {
+export function useRegisterAssetMutation() {
   return useMutation({
-    mutationFn: (payload: CreateRackRequestDto) =>
-      assetService.createRack(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.topologyTree(),
-      });
-      queryClient.invalidateQueries({ queryKey: queryKeys.asset.search() });
-    },
+    mutationFn: (payload: AssetApiRegisterRequest) =>
+      assetService.registerAsset(payload),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.asset.assets.all }),
   });
 }
 
-export function useUpdateRackMutation() {
+export function useUpdateAssetMutation() {
   return useMutation({
     mutationFn: ({
-      rackId,
+      assetId,
       payload,
     }: {
-      rackId: string;
-      payload: UpdateRackRequestDto;
-    }) => assetService.updateRack(rackId, payload),
-    onSuccess: (_, { rackId }) => {
+      assetId: string;
+      payload: AssetApiUpdateRequest;
+    }) => assetService.updateAsset(assetId, payload),
+    onSuccess: (_, { assetId }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.asset.assets.all });
       queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.topologyTree(),
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.rackTopology(rackId),
-      });
-      queryClient.invalidateQueries({ queryKey: queryKeys.asset.search() });
-    },
-  });
-}
-
-export function useActivateRackMutation() {
-  return useMutation({
-    mutationFn: (rackId: string) => assetService.activateRack(rackId),
-    onSuccess: (_, rackId) => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.topologyTree(),
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.rackTopology(rackId),
+        queryKey: queryKeys.asset.assets.detail(assetId),
       });
     },
   });
 }
 
-export function useRetireRackMutation() {
-  return useMutation({
-    mutationFn: (rackId: string) => assetService.retireRack(rackId),
-    onSuccess: (_, rackId) => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.topologyTree(),
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.rackTopology(rackId),
-      });
-      queryClient.invalidateQueries({ queryKey: queryKeys.asset.search() });
-    },
-  });
-}
-
-export function useRetireAndReplaceRackMutation() {
-  return useMutation({
-    mutationFn: async ({ rackId }: { rackId: string }) => {
-      await assetService.retireRack(rackId);
-      const updatedRack = await assetService.updateRack(rackId, {
-        siteCode: '',
-        roomCode: '',
-        rowCode: '',
-        positionCode: '',
-      });
-      return updatedRack;
-    },
-    onSuccess: (_, { rackId }) => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.topologyTree(),
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.rackTopology(rackId),
-      });
-      queryClient.invalidateQueries({ queryKey: queryKeys.asset.search() });
-    },
-  });
-}
-
-// export function useConfirmReadyRackMutation() {
-//   return useMutation({
-//     mutationFn: (rackId: string) => assetService.confirmReadyRack(rackId),
-//     onSuccess: (_, rackId) => {
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.topologyTree(),
-//       });
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.rackTopology(rackId),
-//       });
-//     },
-//   });
-// }
-
-// export function useDrainRackMutation() {
-//   return useMutation({
-//     mutationFn: (rackId: string) => assetService.drainRack(rackId),
-//     onSuccess: (_, rackId) => {
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.topologyTree(),
-//       });
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.rackTopology(rackId),
-//       });
-//     },
-//   });
-// }
-
-// --- Admin Topology - Nodes Mutations ---
-
-// export function useUpdateNodeMutation() {
-//   return useMutation({
-//     mutationFn: ({
-//       nodeId,
-//       payload,
-//     }: {
-//       nodeId: string;
-//       payload: UpdateNodeRequestDto;
-//     }) => assetService.updateNode(nodeId, payload),
-//     onSuccess: (updatedNode) => {
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.topologyTree(),
-//       });
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.nodeContext(updatedNode.id),
-//       });
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.nodeContext(updatedNode.nodeCode),
-//       });
-//       queryClient.invalidateQueries({ queryKey: queryKeys.asset.search() });
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.pendingAssignmentNodes(),
-//       });
-//       if (updatedNode.rackId) {
-//         queryClient.invalidateQueries({
-//           queryKey: queryKeys.asset.rackTopology(updatedNode.rackId),
-//         });
-//       }
-//     },
-//   });
-// }
-
-export function useAssignNodeMutation() {
+export function useRetireAssetMutation() {
   return useMutation({
     mutationFn: ({
-      nodeId,
+      assetId,
+      idempotencyKey,
+    }: {
+      assetId: string;
+      idempotencyKey?: string;
+    }) => assetService.retireAsset(assetId, idempotencyKey),
+    onSuccess: (_, { assetId }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.asset.assets.all });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.assets.detail(assetId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
+      });
+    },
+    onError: (error, { assetId }) => {
+      if (isConflictError(error)) {
+        invalidateAssetPlacement(assetId);
+      } else if (isNodeLifecyclePendingError(error)) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
+        });
+      }
+    },
+  });
+}
+
+export function useUnretireAssetMutation() {
+  return useMutation({
+    mutationFn: ({
+      assetId,
+      idempotencyKey,
+    }: {
+      assetId: string;
+      idempotencyKey?: string;
+    }) => assetService.unretireAsset(assetId, idempotencyKey),
+    onSuccess: (_, { assetId }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.asset.assets.all });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.assets.detail(assetId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
+      });
+    },
+    onError: (error, { assetId }) => {
+      if (isConflictError(error)) {
+        invalidateAssetPlacement(assetId);
+      } else if (isNodeLifecyclePendingError(error)) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
+        });
+      }
+    },
+  });
+}
+
+export function usePlaceAssetMutation() {
+  return useMutation({
+    mutationFn: ({
+      assetId,
       payload,
     }: {
-      nodeId: string;
-      payload: AssignNodeToRackRequestDto;
-    }) => assetService.assignNode(nodeId, payload),
-    onSuccess: (updatedNode) => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.topologyTree(), // after updating, need to be removed
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.nodeContext(updatedNode.id),
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.pendingAssignmentNodes(),
-      });
-      if (updatedNode.rackId) {
+      assetId: string;
+      payload: AssetApiPlacementRequest;
+    }) => assetService.placeAsset(assetId, payload),
+    onSuccess: (_, { assetId }) => invalidateAssetPlacement(assetId),
+    onError: (error, { assetId }) => {
+      if (isConflictError(error)) {
+        invalidateAssetPlacement(assetId);
+      } else if (isNodeLifecyclePendingError(error)) {
         queryClient.invalidateQueries({
-          queryKey: queryKeys.asset.rackTopology(updatedNode.rackId),
+          queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
         });
       }
     },
   });
 }
 
-export function useActivateNodeMutation() {
+export function useMoveAssetPlacementMutation() {
   return useMutation({
-    mutationFn: (nodeId: string) => assetService.activateNode(nodeId),
-    onSuccess: (updatedNode) => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.topologyTree(), // after updating, need to be removed
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.nodeContext(updatedNode.id),
-      });
-      // if (updatedNode.rackId) {
-      //   queryClient.invalidateQueries({
-      //     queryKey: queryKeys.asset.rackTopology(updatedNode.rackId),
-      //   });
-      // }
-    },
-  });
-}
-
-export function useRetireNodeMutation() {
-  return useMutation({
-    mutationFn: (nodeId: string) => assetService.retireNode(nodeId),
-    onSuccess: (updatedNode) => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.topologyTree(), // after updating, need to be removed
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.nodeContext(updatedNode.id),
-      });
-      // if (updatedNode.rackId) {
-      //   queryClient.invalidateQueries({
-      //     queryKey: queryKeys.asset.rackTopology(updatedNode.rackId),
-      //   });
-      // }
-    },
-  });
-}
-
-export function useRetireAndReplaceNodeMutation() {
-  return useMutation({
-    mutationFn: async ({ nodeId }: { nodeId: string }) => {
-      const retiredNode = await assetService.retireNode(nodeId);
-      const oldRackId = retiredNode.rackId;
-      const updatedNode = await assetService.updateNode(nodeId, {
-        positionCode: '',
-        rackId: '',
-      });
-      return { updatedNode, oldRackId };
-    },
-    onSuccess: ({ updatedNode, oldRackId }) => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.topologyTree(), // after updating, need to be removed
-      });
-      // if (oldRackId) {
-      //   queryClient.invalidateQueries({
-      //     queryKey: queryKeys.asset.rackTopology(oldRackId),
-      //   });
-      // }
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.nodeContext(updatedNode.id),
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.pendingAssignmentNodes(),
-      });
-    },
-  });
-}
-
-// export function useNormalizeNodeMutation() {
-//   return useMutation({
-//     mutationFn: (payload: NormalizeNodeRequestDto) =>
-//       assetService.normalizeNode(payload),
-//     onSuccess: () => {
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.topologyTree(),
-//       });
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.pendingAssignmentNodes(),
-//       });
-//     },
-//   });
-// }
-
-// export function useDrainNodeMutation() {
-//   return useMutation({
-//     mutationFn: (nodeId: string) => assetService.drainNode(nodeId),
-//     onSuccess: (updatedNode) => {
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.topologyTree(),
-//       });
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.nodeContext(updatedNode.id),
-//       });
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.nodeContext(updatedNode.nodeCode),
-//       });
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.pendingAssignmentNodes(),
-//       });
-//       if (updatedNode.rackId) {
-//         queryClient.invalidateQueries({
-//           queryKey: queryKeys.asset.rackTopology(updatedNode.rackId),
-//         });
-//       }
-//     },
-//   });
-// }
-
-// --- Admin Markers Mutations ---
-
-export function useCreateMarkerMutation() {
-  return useMutation({
-    mutationFn: (payload: CreateMarkerRequestDto) =>
-      assetService.createMarker(payload),
-    onSuccess: (marker) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.asset.search() });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.resolveMarker(marker.markerCode),
-      });
-      if (marker.targetType === 'node' && marker.targetId) {
+    mutationFn: ({
+      assetId,
+      payload,
+    }: {
+      assetId: string;
+      payload: AssetApiPlacementRequest;
+    }) => assetService.moveAsset(assetId, payload),
+    onSuccess: (_, { assetId }) => invalidateAssetPlacement(assetId),
+    onError: (error, { assetId }) => {
+      if (isConflictError(error)) {
+        invalidateAssetPlacement(assetId);
+      } else if (isNodeLifecyclePendingError(error)) {
         queryClient.invalidateQueries({
-          queryKey: queryKeys.asset.nodeContext(marker.targetId),
-        });
-      }
-      if (marker.targetType === 'rack' && marker.targetId) {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.asset.topologyTree(),
-        });
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.asset.rackTopology(marker.targetId),
+          queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
         });
       }
     },
   });
 }
 
-// export function useUpdateMarkerMutation() {
-//   return useMutation({
-//     mutationFn: ({
-//       markerId,
-//       payload,
-//     }: {
-//       markerId: string;
-//       payload: UpdateMarkerRequestDto;
-//     }) => assetService.updateMarker(markerId, payload),
-//     onSuccess: (updatedMarker) => {
-//       queryClient.invalidateQueries({ queryKey: queryKeys.asset.search() });
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.resolveMarker(updatedMarker.markerCode),
-//       });
-//       if (updatedMarker.targetId) {
-//         queryClient.invalidateQueries({
-//           queryKey: queryKeys.asset.nodeContext(updatedMarker.targetId),
-//         });
-//         queryClient.invalidateQueries({
-//           queryKey: queryKeys.asset.rackTopology(updatedMarker.targetId),
-//         });
-//       }
-//     },
-//   });
-// }
+export function useUnmapAssetMutation() {
+  return useMutation({
+    mutationFn: ({
+      assetId,
+      idempotencyKey,
+    }: {
+      assetId: string;
+      idempotencyKey?: string;
+    }) => assetService.unmapAsset(assetId, idempotencyKey),
+    onSuccess: (_, { assetId }) => {
+      invalidateAssetPlacement(assetId);
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
+      });
+    },
+    onError: (error, { assetId }) => {
+      if (isConflictError(error)) {
+        invalidateAssetPlacement(assetId);
+      } else if (isNodeLifecyclePendingError(error)) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
+        });
+      }
+    },
+  });
+}
 
-// export function useGenerateMarkerMutation() {
-//   return useMutation({
-//     mutationFn: (markerId: string) => assetService.generateMarker(markerId),
-//     onSuccess: (updatedMarker) => {
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.resolveMarker(updatedMarker.markerCode),
-//       });
-//     },
-//   });
-// }
+export function useRetryNodeLifecycleOperationMutation() {
+  return useMutation({
+    mutationFn: (operationId: string) =>
+      assetService.retryNodeLifecycleOperation(operationId),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
+      });
+      if (result.data.stage === 'COMPLETE') {
+        queryClient.invalidateQueries({ queryKey: queryKeys.asset.assets.all });
+        queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
+      }
+    },
+  });
+}
 
-// export function usePrintMarkerMutation() {
-//   return useMutation({
-//     mutationFn: (markerId: string) => assetService.printMarker(markerId),
-//     onSuccess: (updatedMarker) => {
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.resolveMarker(updatedMarker.markerCode),
-//       });
-//     },
-//   });
-// }
+export function usePurgeAssetMutation() {
+  return useMutation({
+    mutationFn: (assetId: string) => assetService.purgeAsset(assetId),
+    onSuccess: (_, assetId) => {
+      const store = useAssetStore.getState();
+      store.removeQrMapping('asset', assetId);
 
-// export function useMountMarkerMutation() {
-//   return useMutation({
-//     mutationFn: (markerId: string) => assetService.mountMarker(markerId),
-//     onSuccess: (updatedMarker) => {
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.topologyTree(),
-//       });
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.resolveMarker(updatedMarker.markerCode),
-//       });
-//       if (updatedMarker.targetId) {
-//         queryClient.invalidateQueries({
-//           queryKey: queryKeys.asset.nodeContext(updatedMarker.targetId),
-//         });
-//         queryClient.invalidateQueries({
-//           queryKey: queryKeys.asset.rackTopology(updatedMarker.targetId),
-//         });
-//       }
-//     },
-//   });
-// }
+      if (
+        store.selectedAssetId === assetId ||
+        store.selectedNodeCode === assetId
+      ) {
+        store.setSelectedAssetId(null);
+        store.setSelectedNodeCode(null);
+        if (store.activePanelType === 'node') {
+          store.setActivePanelType(null);
+        }
+      }
 
-// export function useValidateMarkerMutation() {
-//   return useMutation({
-//     mutationFn: (markerId: string) => assetService.validateMarker(markerId),
-//     onSuccess: (updatedMarker) => {
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.resolveMarker(updatedMarker.markerCode),
-//       });
-//       if (updatedMarker.targetId) {
-//         queryClient.invalidateQueries({
-//           queryKey: queryKeys.asset.nodeContext(updatedMarker.targetId),
-//         });
-//         queryClient.invalidateQueries({
-//           queryKey: queryKeys.asset.rackTopology(updatedMarker.targetId),
-//         });
-//       }
-//     },
-//   });
-// }
+      void queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey[0] === queryKeys.asset.all[0] &&
+          query.queryKey[1] === 'assets' &&
+          query.queryKey[2] === 'list',
+      });
+      void queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey[0] === queryKeys.asset.all[0] &&
+          query.queryKey[1] === 'racks' &&
+          query.queryKey[2] === 'list',
+      });
 
-// export function useActivateMarkerMutation() {
-//   return useMutation({
-//     mutationFn: (markerId: string) => assetService.activateMarker(markerId),
-//     onSuccess: (updatedMarker) => {
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.topologyTree(),
-//       });
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.resolveMarker(updatedMarker.markerCode),
-//       });
-//       if (updatedMarker.targetId) {
-//         queryClient.invalidateQueries({
-//           queryKey: queryKeys.asset.nodeContext(updatedMarker.targetId),
-//         });
-//         queryClient.invalidateQueries({
-//           queryKey: queryKeys.asset.rackTopology(updatedMarker.targetId),
-//         });
-//       }
-//     },
-//   });
-// }
+      window.setTimeout(() => {
+        queryClient.removeQueries({
+          queryKey: queryKeys.asset.assets.detail(assetId),
+        });
+        queryClient.removeQueries({
+          queryKey: queryKeys.asset.assets.qr(assetId),
+        });
+        queryClient.removeQueries({
+          queryKey: queryKeys.asset.assets.placementHistory(assetId),
+        });
+      }, 0);
+    },
+    onError: (error, assetId) => {
+      if (isConflictError(error)) {
+        invalidateAssetPlacement(assetId);
+      }
+    },
+  });
+}
 
-// export function useRemapMarkerMutation() {
-//   return useMutation({
-//     mutationFn: ({
-//       markerId,
-//       payload,
-//     }: {
-//       markerId: string;
-//       payload: RemapMarkerTargetRequestDto;
-//     }) => assetService.remapMarker(markerId, payload),
-//     onSuccess: (updatedMarker) => {
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.topologyTree(),
-//       });
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.resolveMarker(updatedMarker.markerCode),
-//       });
-//       queryClient.invalidateQueries({ queryKey: queryKeys.asset.search() });
-//       if (updatedMarker.targetId) {
-//         queryClient.invalidateQueries({
-//           queryKey: queryKeys.asset.nodeContext(updatedMarker.targetId),
-//         });
-//         queryClient.invalidateQueries({
-//           queryKey: queryKeys.asset.rackTopology(updatedMarker.targetId),
-//         });
-//       }
-//     },
-//   });
-// }
-
-// export function useRetireMarkerMutation() {
-//   return useMutation({
-//     mutationFn: (markerId: string) => assetService.retireMarker(markerId),
-//     onSuccess: (updatedMarker) => {
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.topologyTree(),
-//       });
-//       queryClient.invalidateQueries({
-//         queryKey: queryKeys.asset.resolveMarker(updatedMarker.markerCode),
-//       });
-//       queryClient.invalidateQueries({ queryKey: queryKeys.asset.search() });
-//       if (updatedMarker.targetId) {
-//         queryClient.invalidateQueries({
-//           queryKey: queryKeys.asset.nodeContext(updatedMarker.targetId),
-//         });
-//         queryClient.invalidateQueries({
-//           queryKey: queryKeys.asset.rackTopology(updatedMarker.targetId),
-//         });
-//       }
-//     },
-//   });
-// }
+function invalidateAssetPlacement(assetId: string) {
+  queryClient.invalidateQueries({ queryKey: queryKeys.asset.assets.all });
+  queryClient.invalidateQueries({
+    queryKey: queryKeys.asset.assets.detail(assetId),
+  });
+  queryClient.invalidateQueries({
+    queryKey: queryKeys.asset.assets.placementHistory(assetId),
+  });
+  queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
+}

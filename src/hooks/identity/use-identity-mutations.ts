@@ -1,276 +1,210 @@
 import { useMutation } from '@tanstack/react-query';
-import { identityService } from '@/services/identity/identity-service';
+import { iamApi } from '@/services/identity/iam-service';
 import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';
-import { useAuthStore } from '@/stores/auth-store';
-import type { ListResponse } from '@/types/api';
 import type {
-  CreateUserRequestPayload,
-  UserProfileResponse,
-} from '@/types/auth';
-import {
-  UpdateUserRolesRequestPayload,
-  UpdateUserStatusRequestPayload,
-} from '@/types/users';
+  IamCreateUserRequest,
+  IamCreatedUser,
+  IamPermissionCode,
+  IamReplaceRoleRequest,
+  IamSetUserStatusRequest,
+  IamResendSetupEmailResult,
+  IamUpdateUserProfileRequest,
+  IamUser,
+} from '@/types/iam';
 
-type UsersListQueryParams = typeof queryKeys.identity.users.list extends (
-  ...args: infer Args
-) => unknown
-  ? Args[0]
-  : never;
-
-type CreateUserMutationContext = {
-  optimisticUserId: string;
-  previousListQueries: Array<
-    [readonly unknown[], ListResponse<UserProfileResponse> | undefined]
-  >;
+type EditUserMutationInput = {
+  userId: string;
+  profile?: IamUpdateUserProfileRequest;
+  role?: IamReplaceRoleRequest['role'];
+  additionalPermissions?: IamPermissionCode[];
 };
 
-function isPaginatedUserResponse(
-  value: unknown
-): value is ListResponse<UserProfileResponse> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'data' in value &&
-    Array.isArray((value as ListResponse<UserProfileResponse>).data)
-  );
-}
+type UserUpdateStep = 'profile' | 'role' | 'permissions';
 
-function syncUpdatedUserCaches(updatedUser: UserProfileResponse) {
-  queryClient.setQueriesData(
-    { queryKey: queryKeys.identity.users.all },
-    (cachedData: unknown) => {
-      if (!cachedData) {
-        return cachedData;
-      }
+export class PasswordResetEmailError extends Error {
+  readonly resendError: unknown;
 
-      if (isPaginatedUserResponse(cachedData)) {
-        return {
-          ...cachedData,
-          data: cachedData.data.map((user) =>
-            user.id === updatedUser.id ? { ...user, ...updatedUser } : user
-          ),
-        };
-      }
-
-      if (
-        typeof cachedData === 'object' &&
-        cachedData !== null &&
-        'id' in cachedData &&
-        (cachedData as { id?: string }).id === updatedUser.id
-      ) {
-        return {
-          ...cachedData,
-          ...updatedUser,
-        };
-      }
-
-      return cachedData;
-    }
-  );
-
-  const currentUser = queryClient.getQueryData<UserProfileResponse | null>(
-    queryKeys.auth.currentUser()
-  );
-
-  if (currentUser?.id === updatedUser.id) {
-    queryClient.setQueryData(queryKeys.auth.currentUser(), updatedUser);
-    useAuthStore.getState().setUser(updatedUser);
+  constructor(resendError: unknown) {
+    super(
+      'The password was reset, but the account setup email could not be queued.'
+    );
+    this.name = 'PasswordResetEmailError';
+    this.resendError = resendError;
   }
 }
 
-function createOptimisticUser(
-  payload: CreateUserRequestPayload
-): UserProfileResponse {
-  const now = new Date().toISOString();
+export class PartialUserUpdateError extends Error {
+  readonly completedSteps: UserUpdateStep[];
+  readonly originalError: unknown;
 
-  return {
-    id: `temp-user-${Date.now()}`,
-    username: payload.username,
-    email: payload.email,
-    fullName: payload.fullName,
-    phoneNumber: payload.phoneNumber,
-    jobTitle: payload.jobTitle,
-    department: payload.department,
-    avatarUrl: payload.avatarUrl,
-    roleCodes: payload.roleCodes,
-    status: 'ACTIVE',
-    mustChangePassword: false,
-    lastLoginAt: now,
-    createdAt: now,
-    updatedAt: now,
-  };
+  constructor(completedSteps: UserUpdateStep[], originalError: unknown) {
+    super(
+      `Some user changes (${completedSteps.join(
+        ', '
+      )}) were saved, but another update failed. The latest user state has been reloaded.`
+    );
+    this.name = 'PartialUserUpdateError';
+    this.completedSteps = completedSteps;
+    this.originalError = originalError;
+  }
 }
 
-function isUsersListQueryKey(queryKey: readonly unknown[]): boolean {
-  return (
-    queryKey[0] === 'identity' &&
-    queryKey[1] === 'users' &&
-    queryKey[2] === 'list' &&
-    typeof queryKey[3] === 'object' &&
-    queryKey[3] !== null
-  );
-}
-
-function matchesUsersListFilters(
-  _user: UserProfileResponse,
-  _params: UsersListQueryParams
-): boolean {
-  return true;
-}
-
-function insertOptimisticUserIntoList(
-  data: ListResponse<UserProfileResponse>,
-  optimisticUser: UserProfileResponse,
-  params: UsersListQueryParams
-): ListResponse<UserProfileResponse> {
-  const nextItems = [
-    optimisticUser,
-    ...data.data.filter((item) => item.id !== optimisticUser.id),
+function invalidateUserQueries(userId?: string) {
+  const invalidations = [
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.identity.users.all,
+    }),
   ];
 
-  return {
-    ...data,
-    data: params.cursor ? data.data : nextItems,
-  };
-}
-
-function replaceOptimisticUserInList(
-  data: ListResponse<UserProfileResponse>,
-  optimisticUserId: string,
-  createdUser: UserProfileResponse,
-  params: UsersListQueryParams
-): ListResponse<UserProfileResponse> {
-  const nextItems = data.data.map((item) =>
-    item.id === optimisticUserId ? createdUser : item
-  );
-
-  if (params.cursor) {
-    return data;
-  }
-
-  return {
-    ...data,
-    data: nextItems,
-  };
-}
-
-function syncCreatedUserCaches(
-  createdUser: UserProfileResponse,
-  optimisticUserId: string
-) {
-  const listQueries = queryClient.getQueriesData<
-    ListResponse<UserProfileResponse>
-  >({ queryKey: queryKeys.identity.users.all });
-
-  for (const [queryKey, cachedData] of listQueries) {
-    if (!cachedData || !isUsersListQueryKey(queryKey)) {
-      continue;
-    }
-
-    const params = queryKey[3] as UsersListQueryParams;
-
-    if (!matchesUsersListFilters(createdUser, params)) {
-      continue;
-    }
-
-    queryClient.setQueryData(
-      queryKey,
-      replaceOptimisticUserInList(
-        cachedData,
-        optimisticUserId,
-        createdUser,
-        params
-      )
+  if (userId) {
+    invalidations.push(
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.identity.users.detailById(userId),
+      })
     );
   }
 
-  queryClient.setQueryData(
-    queryKeys.identity.users.detailById(createdUser.id),
-    createdUser
-  );
+  return Promise.all(invalidations);
+}
+
+function cacheUpdatedUser(user: IamUser) {
+  queryClient.setQueryData(queryKeys.identity.users.detailById(user.id), user);
+  return invalidateUserQueries(user.id);
 }
 
 export function useCreateUserMutation() {
   return useMutation({
-    mutationFn: (payload: CreateUserRequestPayload) =>
-      identityService.createUser(payload),
-    onMutate: async (payload): Promise<CreateUserMutationContext> => {
-      await queryClient.cancelQueries({
+    mutationFn: async (
+      payload: IamCreateUserRequest
+    ): Promise<IamCreatedUser> => (await iamApi.createUser(payload)).data,
+    onSuccess: () => invalidateUserQueries(),
+    onError: () => invalidateUserQueries(),
+  });
+}
+
+export function useResendUserSetupEmailMutation() {
+  return useMutation({
+    mutationFn: async ({
+      userId,
+    }: {
+      userId: string;
+    }): Promise<IamResendSetupEmailResult> =>
+      (await iamApi.resendUserSetupEmail(userId)).data,
+    onSuccess: (_result, { userId }) => invalidateUserQueries(userId),
+    onError: (_error, { userId }) => invalidateUserQueries(userId),
+  });
+}
+
+export function useDeleteUserMutation() {
+  return useMutation({
+    mutationFn: async ({ userId }: { userId: string }): Promise<void> =>
+      iamApi.deleteUser(userId),
+    onSuccess: async (_result, { userId }) => {
+      queryClient.removeQueries({
+        queryKey: queryKeys.identity.users.detailById(userId),
+        exact: true,
+      });
+      await queryClient.invalidateQueries({
         queryKey: queryKeys.identity.users.all,
       });
+    },
+    onError: (_error, { userId }) => invalidateUserQueries(userId),
+  });
+}
 
-      const optimisticUser = createOptimisticUser(payload);
-      const previousListQueries = queryClient.getQueriesData<
-        ListResponse<UserProfileResponse>
-      >({ queryKey: queryKeys.identity.users.all });
+export function useEditUserMutation() {
+  return useMutation({
+    mutationFn: async ({
+      userId,
+      profile,
+      role,
+      additionalPermissions,
+    }: EditUserMutationInput): Promise<IamUser> => {
+      const completedSteps: UserUpdateStep[] = [];
+      let updatedUser: IamUser | null = null;
+      const hasRequestedUpdate =
+        profile !== undefined ||
+        role !== undefined ||
+        additionalPermissions !== undefined;
 
-      for (const [queryKey, cachedData] of previousListQueries) {
-        if (!cachedData || !isUsersListQueryKey(queryKey)) {
-          continue;
+      if (!hasRequestedUpdate) {
+        throw new Error('No user changes were provided.');
+      }
+
+      try {
+        if (profile) {
+          updatedUser = (await iamApi.updateUserProfile(userId, profile)).data;
+          completedSteps.push('profile');
+        }
+        if (role) {
+          updatedUser = (await iamApi.replaceUserRole(userId, { role })).data;
+          completedSteps.push('role');
+        }
+        if (additionalPermissions) {
+          updatedUser = (
+            await iamApi.replaceUserPermissions(userId, {
+              permissions: additionalPermissions,
+            })
+          ).data;
+          completedSteps.push('permissions');
         }
 
-        const params = queryKey[3] as UsersListQueryParams;
-
-        if (!matchesUsersListFilters(optimisticUser, params)) {
-          continue;
+        if (!updatedUser) {
+          throw new Error('The IAM API did not return an updated user.');
         }
 
-        queryClient.setQueryData(
-          queryKey,
-          insertOptimisticUserIntoList(cachedData, optimisticUser, params)
-        );
-      }
-
-      return {
-        optimisticUserId: optimisticUser.id,
-        previousListQueries,
-      };
-    },
-    onError: (_error, _payload, context) => {
-      if (!context) {
-        return;
-      }
-
-      for (const [queryKey, cachedData] of context.previousListQueries) {
-        queryClient.setQueryData(queryKey, cachedData);
+        return updatedUser;
+      } catch (error: unknown) {
+        if (completedSteps.length > 0) {
+          throw new PartialUserUpdateError(completedSteps, error);
+        }
+        throw error;
       }
     },
-    onSuccess: (createdUser, _payload, context) => {
-      syncCreatedUserCaches(createdUser, context?.optimisticUserId ?? '');
-    },
+    onSuccess: cacheUpdatedUser,
+    onError: (_error, { userId }) => invalidateUserQueries(userId),
   });
 }
 
 export function useUpdateUserStatusMutation() {
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       userId,
       payload,
     }: {
       userId: string;
-      payload: UpdateUserStatusRequestPayload;
-    }): Promise<UserProfileResponse> =>
-      identityService.updateUserStatus(userId, payload),
-    onSuccess: (updatedUser) => {
-      syncUpdatedUserCaches(updatedUser);
-    },
+      payload: IamSetUserStatusRequest;
+    }): Promise<IamUser> => (await iamApi.setUserStatus(userId, payload)).data,
+    onSuccess: cacheUpdatedUser,
+    onError: (_error, { userId }) => invalidateUserQueries(userId),
   });
 }
 
-export function useUpdateUserRolesMutation() {
+export function useResetUserPasswordMutation() {
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       userId,
-      payload,
     }: {
       userId: string;
-      payload: UpdateUserRolesRequestPayload;
-    }): Promise<UserProfileResponse> =>
-      identityService.updateUserRoles(userId, payload),
-    onSuccess: (updatedUser) => {
-      syncUpdatedUserCaches(updatedUser);
+    }): Promise<IamResendSetupEmailResult> => {
+      await iamApi.resetUserPassword(userId);
+
+      try {
+        return (await iamApi.resendUserSetupEmail(userId)).data;
+      } catch (error: unknown) {
+        throw new PasswordResetEmailError(error);
+      }
     },
+    onSuccess: (_result, { userId }) => invalidateUserQueries(userId),
+    onError: (_error, { userId }) => invalidateUserQueries(userId),
+  });
+}
+
+export function useRevokeUserSessionsMutation() {
+  return useMutation({
+    mutationFn: async ({ userId }: { userId: string }) =>
+      (await iamApi.revokeUserSessions(userId)).data,
+    onError: (_error, { userId }) => invalidateUserQueries(userId),
   });
 }

@@ -1,4 +1,4 @@
-import { httpGet } from '@/lib/http/http-methods';
+import { httpGetList, httpGetSingle } from '@/lib/http/http-methods';
 import { INCIDENT_ENDPOINTS } from '@/lib/react-query/api-endpoint';
 import type { IncidentDetail, IncidentListItem } from '@/types/incident';
 import buildQueryString from '@/lib/utils/buildQueryString';
@@ -18,12 +18,14 @@ export const incidentService = {
     params?: ListIncidentsParams
   ): Promise<IncidentListItem[]> => {
     const qs = params ? buildQueryString(params) : '';
-    return httpGet<IncidentListItem[]>(`${INCIDENT_ENDPOINTS.INCIDENTS}${qs}`, {
-      service: INCIDENT_SERVICE_NAME,
-    });
+    return httpGetList<IncidentListItem>(
+      `${INCIDENT_ENDPOINTS.INCIDENTS}${qs}`,
+      { service: INCIDENT_SERVICE_NAME }
+    ).then(({ data }) => data);
   },
   getIncident: (incidentId: string): Promise<IncidentDetail> =>
-    httpGet<IncidentDetail>(INCIDENT_ENDPOINTS.INCIDENT_BY_ID(incidentId), {
-      service: INCIDENT_SERVICE_NAME,
-    }),
+    httpGetSingle<IncidentDetail>(
+      INCIDENT_ENDPOINTS.INCIDENT_BY_ID(incidentId),
+      { service: INCIDENT_SERVICE_NAME }
+    ).then(({ data }) => data),
 };

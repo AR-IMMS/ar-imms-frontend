@@ -1,82 +1,90 @@
-export const AUTH_ENDPOINTS = {
-  LOGIN: '/api/v1/auth/login',
-  REFRESH: '/api/v1/auth/refresh',
-  LOGOUT: '/api/v1/auth/logout',
-  ME: '/api/v1/auth/me',
+export const IAM_API_ENDPOINTS = {
+  NATIVE_LOGIN: '/api/v1/auth/login',
+  NATIVE_REFRESH: '/api/v1/auth/refresh',
+  NATIVE_LOGOUT: '/api/v1/auth/logout',
+  CURRENT_PRINCIPAL: '/api/v1/auth/me',
+  PRESENCE_HEARTBEAT: '/api/v1/auth/me/presence/heartbeat',
+  PRESENCE_PREFERENCE: '/api/v1/auth/me/presence-preference',
   CHANGE_PASSWORD: '/api/v1/auth/change-password',
-} as const;
-
-export const IDENTITY_ENDPOINTS = {
-  GET_ROLES: '/api/v1/iam/roles',
-  CREATE_USERS: '/api/v1/users',
-  GET_USERS: '/api/v1/users',
-  GET_USER_BY_ID: (userId: string) =>
-    `/api/v1/users/${encodeURIComponent(userId)}`,
-  UPDATE_USER_STATUS: (userId: string) =>
-    `/api/v1/users/${encodeURIComponent(userId)}/status`,
-  UPDATE_USER_ROLES: (userId: string) =>
+  ACCOUNT_SETUP: '/api/v1/auth/account-setup',
+  USERS: '/api/v1/users',
+  USER_BY_ID: (userId: string) => `/api/v1/users/${encodeURIComponent(userId)}`,
+  USER_ROLE: (userId: string) =>
     `/api/v1/users/${encodeURIComponent(userId)}/role`,
-  GET_TECHNICIANS: '/technicians',
+  USER_ADDITIONAL_PERMISSIONS: (userId: string) =>
+    `/api/v1/users/${encodeURIComponent(userId)}/additional-permissions`,
+  USER_STATUS: (userId: string) =>
+    `/api/v1/users/${encodeURIComponent(userId)}/status`,
+  USER_RESET_PASSWORD: (userId: string) =>
+    `/api/v1/users/${encodeURIComponent(userId)}/reset-password`,
+  USER_SETUP_EMAIL_RESEND: (userId: string) =>
+    `/api/v1/users/${encodeURIComponent(userId)}/setup-email/resend`,
+  USER_REVOKE_SESSIONS: (userId: string) =>
+    `/api/v1/users/${encodeURIComponent(userId)}/revoke-sessions`,
+  ROLES: '/api/v1/iam/roles',
+  PERMISSIONS: '/api/v1/iam/permissions',
 } as const;
 
 export const ASSET_ENDPOINTS = {
-  TOPOLOGY_TREE: '/topology/tree',
-  RACK_TOPOLOGY: (rackId: string) =>
-    `/racks/${encodeURIComponent(rackId)}/topology`,
-  ASSET_BY_CODE: (code: string) =>
-    `/assets/by-code/${encodeURIComponent(code)}`,
-  SEARCH_ASSETS: '/assets/search',
-  NODE_CONTEXT: (nodeId: string) =>
-    `/nodes/${encodeURIComponent(nodeId)}/context`,
-  RESOLVE_MARKER: (markerCode: string) =>
-    `/markers/resolve/${encodeURIComponent(markerCode)}`,
-
-  // Admin Topology
-  ADMIN_RACKS: '/admin/topology/racks',
-  ADMIN_RACK_BY_ID: (rackId: string) =>
-    `/admin/topology/racks/${encodeURIComponent(rackId)}`,
-  ACTIVATE_RACK: (rackId: string) =>
-    `/admin/topology/racks/${encodeURIComponent(rackId)}/activate`,
+  ASSET_MODELS: '/api/v1/asset-topology/asset-models',
+  ASSETS: '/api/v1/asset-topology/assets',
+  ASSET_BY_ID: (assetId: string) =>
+    `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}`,
+  PURGE_ASSET: (assetId: string) =>
+    `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/purge`,
+  RETIRE_ASSET: (assetId: string) =>
+    `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/retire`,
+  UNRETIRE_ASSET: (assetId: string) =>
+    `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/unretire`,
+  ASSET_PLACEMENT: (assetId: string) =>
+    `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/placement`,
+  ASSET_PLACEMENT_HISTORY: (assetId: string) =>
+    `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/placement-history`,
+  NODE_LIFECYCLE_OPERATIONS: '/api/v1/asset-topology/node-lifecycle-operations',
+  RETRY_NODE_LIFECYCLE_OPERATION: (operationId: string) =>
+    `/api/v1/asset-topology/node-lifecycle-operations/${encodeURIComponent(operationId)}/retry`,
+  RACKS: '/api/v1/asset-topology/racks',
+  RACK_BY_ID: (rackId: string) =>
+    `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}`,
+  PURGE_RACK: (rackId: string) =>
+    `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}/purge`,
   RETIRE_RACK: (rackId: string) =>
-    `/admin/topology/racks/${encodeURIComponent(rackId)}/retire`,
-  // DRAIN_RACK: (rackId: string) =>
-  //   `/admin/topology/racks/${encodeURIComponent(rackId)}/drain`,
-  // CONFIRM_READY_RACK: (rackId: string) =>
-  //   `/admin/topology/racks/${encodeURIComponent(rackId)}/confirm-ready`,
+    `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}/retire`,
+  UNRETIRE_RACK: (rackId: string) =>
+    `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}/unretire`,
+  RACK_LOCATION: (rackId: string) =>
+    `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}/location`,
+  RACK_LOCATIONS: (rackId: string) =>
+    `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}/locations`,
+  ASSET_QR: (assetId: string) =>
+    `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/qr`,
+  RACK_QR: (rackId: string) =>
+    `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}/qr`,
+  QR_BY_VALUE: (value: string) =>
+    `/api/v1/asset-topology/qr/${encodeURIComponent(value)}`,
+  LABELS: (format: 'pdf' | 'svg') => `/api/v1/asset-topology/labels/${format}`,
+} as const;
 
-  // NORMALIZE_NODE: "/admin/topology/nodes/normalize",
-  // DISCOVERED_NODES: "/admin/topology/discovered-nodes",
-  // UNASSIGNED_NODES: "/admin/topology/nodes/unassigned",
-  PENDING_ASSIGNMENT_NODES: '/admin/topology/nodes/pending-assignment',
-  ADMIN_NODE_BY_ID: (nodeId: string) =>
-    `/admin/topology/nodes/${encodeURIComponent(nodeId)}`,
-  ASSIGN_RACK: (nodeId: string) =>
-    `/admin/topology/nodes/${encodeURIComponent(nodeId)}/assign`,
-  ACTIVATE_NODE: (nodeId: string) =>
-    `/admin/topology/nodes/${encodeURIComponent(nodeId)}/activate`,
-  RETIRE_NODE: (nodeId: string) =>
-    `/admin/topology/nodes/${encodeURIComponent(nodeId)}/retire`,
-  // DRAIN_NODE: (nodeId: string) =>
-  //   `/admin/topology/nodes/${encodeURIComponent(nodeId)}/drain`,
-
-  // Admin Markers
-  ADMIN_MARKERS: '/admin/markers',
-  // ADMIN_MARKER_BY_ID: (markerId: string) =>
-  //   `/admin/markers/${encodeURIComponent(markerId)}`,
-  // GENERATE_MARKER: (markerId: string) =>
-  //   `/admin/markers/${encodeURIComponent(markerId)}/generate`,
-  // PRINT_MARKER: (markerId: string) =>
-  //   `/admin/markers/${encodeURIComponent(markerId)}/print`,
-  // MOUNT_MARKER: (markerId: string) =>
-  //   `/admin/markers/${encodeURIComponent(markerId)}/mount`,
-  // VALIDATE_MARKER: (markerId: string) =>
-  //   `/admin/markers/${encodeURIComponent(markerId)}/validate`,
-  // ACTIVATE_MARKER: (markerId: string) =>
-  //   `/admin/markers/${encodeURIComponent(markerId)}/activate`,
-  // REMAP_MARKER: (markerId: string) =>
-  //   `/admin/markers/${encodeURIComponent(markerId)}/remap`,
-  // RETIRE_MARKER: (markerId: string) =>
-  //   `/admin/markers/${encodeURIComponent(markerId)}/retire`,
+export const ASSET_TOPOLOGY_ENDPOINTS = {
+  DEFAULT_DATA_CENTER: '/api/v1/asset-topology/data-centers/default',
+  SITES_BY_DATA_CENTER: (dataCenterId: string) =>
+    `/api/v1/asset-topology/data-centers/${encodeURIComponent(dataCenterId)}/sites`,
+  SITE_BY_ID: (siteId: string) =>
+    `/api/v1/asset-topology/sites/${encodeURIComponent(siteId)}`,
+  PURGE_SITE: (siteId: string) =>
+    `/api/v1/asset-topology/sites/${encodeURIComponent(siteId)}/purge`,
+  ROOMS_BY_SITE: (siteId: string) =>
+    `/api/v1/asset-topology/sites/${encodeURIComponent(siteId)}/rooms`,
+  ROOM_BY_ID: (roomId: string) =>
+    `/api/v1/asset-topology/rooms/${encodeURIComponent(roomId)}`,
+  PURGE_ROOM: (roomId: string) =>
+    `/api/v1/asset-topology/rooms/${encodeURIComponent(roomId)}/purge`,
+  UNRETIRE_ROOM: (roomId: string) =>
+    `/api/v1/asset-topology/rooms/${encodeURIComponent(roomId)}/unretire`,
+  ROOM_MAP: (roomId: string) =>
+    `/api/v1/asset-topology/rooms/${encodeURIComponent(roomId)}/map`,
+  ROOM_RACKS: (roomId: string) =>
+    `/api/v1/asset-topology/rooms/${encodeURIComponent(roomId)}/racks`,
 } as const;
 
 export const MONITORING_ENDPOINTS = {
@@ -90,27 +98,80 @@ export const MONITORING_ENDPOINTS = {
     `/monitoring/nodes/${encodeURIComponent(nodeCode)}/metrics/live`,
 } as const;
 
+const ticketBase = '/api/v1/tickets';
+const ticketPath = (id: number) => `${ticketBase}/${id}`;
 export const TICKET_ENDPOINTS = {
-  TICKETS: '/tickets',
-  MY_TICKETS: '/tickets/me',
-  EVENTS: '/tickets/events',
-  TICKET_BY_ID: (ticketId: string) =>
-    `/tickets/${encodeURIComponent(ticketId)}`,
-  STATUS: (ticketId: string) =>
-    `/tickets/${encodeURIComponent(ticketId)}/status`,
-  ASSIGNMENT: (ticketId: string) =>
-    `/tickets/${encodeURIComponent(ticketId)}/assignment`,
-  CLOSE: (ticketId: string) => `/tickets/${encodeURIComponent(ticketId)}/close`,
-  COMMENTS: (ticketId: string) =>
-    `/tickets/${encodeURIComponent(ticketId)}/comments`,
-  EVIDENCE: (ticketId: string) =>
-    `/tickets/${encodeURIComponent(ticketId)}/evidence`,
-  EVIDENCE_UPLOAD_URL: (ticketId: string) =>
-    `/tickets/${encodeURIComponent(ticketId)}/evidence/upload-url`,
+  TICKETS: ticketBase,
+  TICKET_BY_ID: ticketPath,
+  STATUS: (id: number) => `${ticketPath(id)}/status`,
+  RESPONSIBILITIES: (id: number) => `${ticketPath(id)}/responsibilities`,
+  ARTICLES: (id: number) => `${ticketPath(id)}/articles`,
+  LINKS: (id: number) => `${ticketPath(id)}/links`,
+  CLOSE: (id: number) => `${ticketPath(id)}/close`,
+  REOPEN: (id: number) => `${ticketPath(id)}/reopen`,
 } as const;
 
 export const INCIDENT_ENDPOINTS = {
   INCIDENTS: '/incidents',
   INCIDENT_BY_ID: (incidentId: string) =>
     `/incidents/${encodeURIComponent(incidentId)}`,
+} as const;
+
+export const FLEET_INVENTORY_ENDPOINTS = {
+  INVITATIONS: '/api/v1/fleet/invitations',
+  INVITATION_BY_ID: (invitationId: string) =>
+    `/api/v1/fleet/invitations/${encodeURIComponent(invitationId)}`,
+  SYNCHRONIZE_INVITATION: (invitationId: string) =>
+    `/api/v1/agent-fleet-invitations/${encodeURIComponent(invitationId)}/synchronize`,
+  AGENTS_SUMMARY: '/api/v1/fleet/agents/summary',
+  AGENTS: '/api/v1/fleet/agents',
+  AGENT_BY_ID: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}`,
+  AGENT_RUNTIME: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/runtime`,
+  AGENT_COMPATIBILITY_CHECK: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/compatibility-check`,
+  ASSET_ASSOCIATIONS: '/api/v1/fleet/asset-associations',
+  ASSET_ASSOCIATION_BY_ID: (associationId: string) =>
+    `/api/v1/fleet/asset-associations/${encodeURIComponent(associationId)}`,
+  UNLINK_ASSET_ASSOCIATION: (associationId: string) =>
+    `/api/v1/fleet/asset-associations/${encodeURIComponent(associationId)}/unlink`,
+  OPERATION_BY_ID: (operationId: string) =>
+    `/api/v1/fleet/operations/${encodeURIComponent(operationId)}`,
+} as const;
+
+export const FLEET_CONFIG_ENDPOINTS = {
+  CATALOG_COMPONENTS: '/api/v1/fleet/catalog/components',
+  TEMPLATES: '/api/v1/fleet/templates',
+  INSTANTIATE_TEMPLATE: (templateId: string) =>
+    `/api/v1/fleet/templates/${encodeURIComponent(templateId)}/instantiate`,
+  COMPOSER_COMPILE: '/api/v1/fleet/composer/compile',
+  REVISIONS: '/api/v1/fleet/revisions',
+  REVISION_BY_ID: (revisionId: string) =>
+    `/api/v1/fleet/revisions/${encodeURIComponent(revisionId)}`,
+  VALIDATE_REVISION: '/api/v1/fleet/revisions/validate',
+  AGENT_ASSIGNMENT: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/assignment`,
+  AGENT_ASSIGNMENT_ROLLBACK: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/assignment/rollback`,
+  AGENT_ASSIGNMENT_MANUAL_LOCK: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/assignment/manual-lock`,
+  DEPLOYMENTS: '/api/v1/fleet/deployments',
+  DEPLOYMENT_BY_ID: (deploymentId: string) =>
+    `/api/v1/fleet/deployments/${encodeURIComponent(deploymentId)}`,
+  DEPLOYMENT_TARGET_ROLLBACK: (deploymentId: string, agentId: string) =>
+    `/api/v1/fleet/deployments/${encodeURIComponent(deploymentId)}/targets/${encodeURIComponent(agentId)}/rollback`,
+  POLICIES: '/api/v1/fleet/policies',
+  POLICY_BY_ID: (policyId: string) =>
+    `/api/v1/fleet/policies/${encodeURIComponent(policyId)}`,
+  AGENT_SNAPSHOTS: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/snapshots`,
+  PREVIEW: '/api/v1/fleet/preview',
+  AGENT_DIAGNOSTICS: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/diagnostics`,
+  AGENT_RESTART: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/restart`,
+  AUDIT_EVENTS: '/api/v1/fleet/audit-events',
+  AGENT_AUDIT_EVENTS: (agentId: string) =>
+    `/api/v1/fleet/agents/${encodeURIComponent(agentId)}/audit-events`,
 } as const;

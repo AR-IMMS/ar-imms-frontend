@@ -1,7 +1,14 @@
+export const AUTH_HEADERS = {
+  SKIP_AUTH_INJECTION: 'X-Skip-Auth-Injection',
+  SKIP_AUTH_REFRESH: 'X-Skip-Auth-Refresh',
+} as const;
+
 export interface MetaResponse {
   request_id: string;
   trace_id?: string;
 }
+
+export type ApiContractMeta = Partial<MetaResponse>;
 
 export interface CursorPagination {
   type: 'cursor';
@@ -53,6 +60,9 @@ export interface ErrorResponse {
   code: string;
   request_id: string;
   trace_id?: string;
+  operation_id?: string;
+  branchTag?: string;
+  fallback?: string;
   errors?: FieldError[];
 }
 
@@ -65,6 +75,10 @@ export interface ApiError {
   instance?: string;
   requestId?: string;
   traceId?: string;
+  operationId?: string;
+  branchTag?: string;
+  fallback?: string;
+  retryAfter?: string;
   errors?: FieldError[];
 }
 

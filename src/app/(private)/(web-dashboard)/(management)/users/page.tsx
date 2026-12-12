@@ -1,45 +1,53 @@
 'use client';
 
-import Header from '@/components/layout/web-dashboard/header';
-import BulkGmailImport from '@/features/web-dashboard/user-management/bulk-gmail-import';
-import UserListView from '@/features/web-dashboard/user-management/user-list-view';
+import UserListContainer from '@/features/web-dashboard/user-management/user-list-container';
 import AddUserModal from '@/features/web-dashboard/user-management/add-user-modal';
-import { Plus, Upload } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { useAuth } from '@/hooks/auth/use-auth';
+import { hasPermission } from '@/lib/auth/auth-permissions';
 
 export default function UserManagementPage() {
-  const [importOpen, setImportOpen] = useState(false);
   const [addUserOpen, setAddUserOpen] = useState(false);
+  const { user } = useAuth();
+  const canReadUsers = hasPermission(user, 'user:read');
+  const canManageUsers = canReadUsers && hasPermission(user, 'user:manage');
 
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <Header
-        eyebrow="ADMIN // IDENTITY CONTROL"
-        title="User Management"
-        actions={
-          <>
-            <button
-              onClick={() => setImportOpen(true)}
-              disabled={true}
-              className="glass rounded-lg px-3 py-2 text-xs label-mono text-cyan-ice hover:border-cyan/50 transition inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Upload className="size-3.5" /> Bulk Import Users
-            </button>
-            <button
-              onClick={() => setAddUserOpen(true)}
-              disabled={importOpen}
-              className="rounded-lg px-3 py-2 text-xs label-mono bg-gradient-to-r from-cyan to-electric text-primary-foreground light:text-destructive-foreground light:font-bold hover:shadow-[0_0_20px_rgba(0,209,255,0.4)] transition inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Plus className="size-3.5" /> Add User
-            </button>
-          </>
-        }
-      />
+    <div className="flex flex-1 min-h-0 w-full flex-col overflow-hidden bg-background">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-1 px-5 py-3">
+        <h1 className="text-base font-semibold tracking-tight text-foreground text-balance">
+          User Management
+        </h1>
 
-      <UserListView />
+        {canManageUsers ? (
+          <button
+            type="button"
+            onClick={() => setAddUserOpen(true)}
+            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Plus className="size-3.5" aria-hidden="true" />
+            <span>Add User</span>
+          </button>
+        ) : null}
+      </header>
 
-      {importOpen && <BulkGmailImport onClose={() => setImportOpen(false)} />}
-      {addUserOpen && <AddUserModal onClose={() => setAddUserOpen(false)} />}
+      <div className="custom-scrollbar flex-1 min-h-0 space-y-4 overflow-y-auto p-5">
+        {canReadUsers ? (
+          <UserListContainer />
+        ) : (
+          <p
+            role="alert"
+            className="rounded-lg border border-border bg-surface-1 p-6 text-sm text-muted-foreground"
+          >
+            You do not have permission to view user management.
+          </p>
+        )}
+      </div>
+
+      {canManageUsers && addUserOpen ? (
+        <AddUserModal onClose={() => setAddUserOpen(false)} />
+      ) : null}
     </div>
   );
 }

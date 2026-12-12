@@ -1,186 +1,289 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { useAssetStore } from '../../hooks/useAssetStore';
-import { useRackTopologyQuery } from '@/hooks/asset/use-asset-queries';
-import { useAssignNodeMutation } from '@/hooks/asset/use-asset-mutations';
 import ModalLayout from '@/components/layout/modal-layout';
+import {
+  useMoveAssetPlacementMutation,
+  usePlaceAssetMutation,
+  useUnretireAssetMutation,
+} from '@/hooks/asset/use-asset-mutations';
+import {
+  useAssetListQuery,
+  useAssetQuery,
+  useRackListQuery,
+  useRackQuery,
+} from '@/hooks/asset/use-asset-queries';
+import { isApiError } from '@/lib/utils/parseProblemResponse';
+import type { AssetApiAsset } from '@/types/assets';
+import { useNodeActivePendingOp } from '../../hooks/useActivePendingOps';
+import { useAssetStore } from '../../hooks/useAssetStore';
+import {
+  ASSET_PAGE_SIZE_MAX,
+  RACK_DEFAULT_U_CAPACITY,
+} from '../../lib/constant';
+import { isNodeLifecyclePendingError } from '../../lib/utils/etag';
+import { NodePendingOperationBanner } from '../panel/node-pending-operation-banner';
+import { NodeSlotGrid } from './node-slot-grid';
 
-export default function AssignUnmapNodeModal() {
-  const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+export default function SelectNodeSlotModal() {
+  const modalState = useAssetStore((s) => s.assignNodeModalState);
+  if (!modalState) return null;
 
-  const assignNodeMutation = useAssignNodeMutation();
-  const {
-    assignNodeModalState,
-    setAssignNodeModalState,
-    setConfirmMoveModalState,
-  } = useAssetStore();
+  return (
+    <SlotSelectionForm
+      key={`${modalState.nodeId}-${modalState.rackId || 'pick'}`}
+      nodeId={modalState.nodeId}
+      initialRackId={modalState.rackId}
+      isRetired={modalState.isRetired}
+    />
+  );
+}
 
-  const isOpen = !!assignNodeModalState;
-  const nodeId = assignNodeModalState?.nodeId ?? '';
-  const rackId = assignNodeModalState?.rackId ?? '';
+function SlotSelectionForm({
+  nodeId,
+  initialRackId,
+  isRetired,
+}: {
+  nodeId: string;
+  initialRackId: string;
+  isRetired?: boolean;
+}) {
+  const setAssignNodeModalState = useAssetStore(
+    (s) => s.setAssignNodeModalState
+  );
+  const setConfirmMoveModalState = useAssetStore(
+    (s) => s.setConfirmMoveModalState
+  );
+  const setPendingLifecycleOpsOpen = useAssetStore(
+    (s) => s.setPendingLifecycleOpsOpen
+  );
+  const { pendingOp } = useNodeActivePendingOp(nodeId, Boolean(nodeId));
 
-  // Fetch target rack data
-  const { data: rackTopology, isLoading } = useRackTopologyQuery(
-    rackId,
-    isOpen
+  const placeAsset = usePlaceAssetMutation();
+  const moveAsset = useMoveAssetPlacementMutation();
+  const unretireAsset = useUnretireAssetMutation();
+
+  const racksQuery = useRackListQuery();
+  const placedRacks = useMemo(
+    () =>
+      (racksQuery.data?.data ?? []).filter(
+        (rack) => rack.status !== 'RETIRED' && rack.current_location !== null
+      ),
+    [racksQuery.data]
   );
 
-  const capacity = rackTopology?.rack?.capacityLimit ?? 42;
-  const rackName =
-    rackTopology?.rack?.displayName || rackTopology?.rack?.rackCode || rackId;
-  const occupiedSlots = useMemo(() => {
-    if (!rackTopology?.nodes) return new Set<string>();
-    return new Set(
-      rackTopology.nodes
-        .map((n) => n.positionCode?.trim())
-        .filter(Boolean) as string[]
-    );
-  }, [rackTopology]);
+  const [selectedRackId, setSelectedRackId] = useState(initialRackId);
+  const effectiveRackId = selectedRackId || placedRacks[0]?.id || '';
 
-  // #region - handle actions and state
+  const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
+
+  const assetQuery = useAssetQuery(nodeId, !!nodeId);
+  const rackQuery = useRackQuery(effectiveRackId, !!effectiveRackId);
+  const rackAssetsQuery = useAssetListQuery(
+    { rack_id: effectiveRackId, page_size: ASSET_PAGE_SIZE_MAX },
+    !!effectiveRackId
+  );
+
+  const asset = assetQuery.data?.data;
+  const rack = rackQuery.data?.data;
+  const capacity = rack?.u_capacity ?? RACK_DEFAULT_U_CAPACITY;
+  const rackName = rack?.name ?? effectiveRackId;
+  const isAlreadyPlaced = !!asset?.current_placement;
+  const isRetiredNode = Boolean(
+    isRetired || asset?.lifecycle_state === 'RETIRED'
+  );
+
+  const occupiedMap = useMemo(() => {
+    const map = new Map<number, AssetApiAsset>();
+    for (const item of rackAssetsQuery.data?.data ?? []) {
+      const uPos = item.current_placement?.u_position;
+      if (typeof uPos === 'number') {
+        map.set(uPos, item);
+      }
+    }
+    return map;
+  }, [rackAssetsQuery.data]);
+
+  const isLoading =
+    assetQuery.isLoading ||
+    rackQuery.isLoading ||
+    rackAssetsQuery.isLoading ||
+    racksQuery.isLoading;
 
   const handleClose = () => {
-    setSelectedSlot(null);
     setAssignNodeModalState(null);
   };
 
   const handleNext = () => {
-    if (!selectedSlot) {
-      toast.error('Please select a target U-position slot');
+    if (pendingOp) {
+      toast.warning(
+        'This node has a pending Fleet gate operation. Resolve it in Pending Ops first.'
+      );
+      return;
+    }
+    if (!effectiveRackId || selectedSlot === null) {
+      toast.error('Select a target rack and U-position slot.');
       return;
     }
 
-    const targetCoords = {
-      siteCode: rackTopology?.rack?.siteCode ?? 'N/A',
-      roomCode: rackTopology?.rack?.roomCode ?? 'N/A',
-      rowCode: rackTopology?.rack?.rowCode ?? 'N/A',
-      positionCode: selectedSlot,
-      rackId,
-      rackName,
-    };
-
-    // Close ourselves and trigger confirm-move-asset modal
+    const unretireKey = crypto.randomUUID();
+    const label = asset?.name ?? 'node';
     handleClose();
     setConfirmMoveModalState({
       assetType: 'node',
-      assetId: null,
-      targetCoords,
-      onConfirm: () => {
-        const payload = {
-          rackId,
-          positionCode: selectedSlot,
-        };
-
-        const successCallback = () => {
-          toast.success(
-            `Node assigned to ${rackName} with position ${selectedSlot} successfully`
-          );
-        };
-        const errorCallback = (err: Error) => {
-          toast.error(err.message || `Failed to assign node to ${rackName}`);
-        };
-
-        assignNodeMutation.mutate(
-          { nodeId, payload },
-          { onSuccess: successCallback, onError: errorCallback }
-        );
+      assetId: nodeId,
+      targetCoords: {
+        siteCode: null,
+        roomCode: null,
+        rowCode: null,
+        positionCode: `U${selectedSlot}`,
+        rackId: effectiveRackId,
+        rackName,
+        uPosition: selectedSlot,
+      },
+      onConfirm: async () => {
+        const payload = { rack_id: effectiveRackId, u_position: selectedSlot };
+        try {
+          if (isRetiredNode) {
+            await unretireAsset.mutateAsync({
+              assetId: nodeId,
+              idempotencyKey: unretireKey,
+            });
+          }
+          if (isAlreadyPlaced) {
+            await moveAsset.mutateAsync({ assetId: nodeId, payload });
+            toast.success(`Moved ${label} to ${rackName} (U${selectedSlot}).`);
+          } else {
+            await placeAsset.mutateAsync({ assetId: nodeId, payload });
+            toast.success(
+              `${isRetiredNode ? 'Restored and placed' : 'Placed'} ${label} in ${rackName} (U${selectedSlot}).`
+            );
+          }
+        } catch (error) {
+          if (isNodeLifecyclePendingError(error)) {
+            const opId = isApiError(error) ? error.operationId : undefined;
+            toast.warning(
+              `Operation is pending in Fleet gate${opId ? ` (Operation ID: ${opId})` : ''}. Retry it from Pending Ops.`,
+              {
+                action: {
+                  label: 'Open Pending Ops',
+                  onClick: () => setPendingLifecycleOpsOpen(true),
+                },
+              }
+            );
+            return;
+          }
+          throw error;
+        }
       },
     });
   };
 
-  // #endregion - handle actions and state
-
-  // #region - render section
-
-  if (!isOpen) return null;
-
   return (
     <ModalLayout
       onClose={handleClose}
-      eyebrow="NODE ASSIGNMENT // SELECT TARGET SLOT"
-      title={`Node: ${nodeId}`}
+      eyebrow="NODE PLACEMENT // SELECT TARGET SLOT"
+      title={`Node: ${asset?.name ?? nodeId}`}
       isPending={isLoading}
       maxWidth="max-w-2xl"
     >
-      <div className="p-6 flex flex-col h-125 justify-between">
-        <div className="space-y-4 overflow-y-auto pr-1">
-          <div className="flex justify-between items-center text-xs font-mono text-muted-foreground light:font-bold border-b border-[#25304A]/60 pb-2">
-            <span>TARGET RACK:</span>
-            <span className="text-cyan-ice font-bold uppercase">
-              {rackName || rackId || 'Undefined'}
-            </span>
+      <div className="flex max-h-[75vh] flex-col justify-between gap-4 p-6">
+        <div className="custom-scrollbar space-y-4 overflow-y-auto pr-1">
+          {pendingOp && (
+            <NodePendingOperationBanner
+              operation={pendingOp}
+              onOpenPendingOps={() => {
+                handleClose();
+                setPendingLifecycleOpsOpen(true);
+              }}
+            />
+          )}
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="target-rack-select"
+              className="font-mono text-xs font-medium uppercase tracking-wider text-muted-foreground"
+            >
+              Target rack
+            </label>
+            <select
+              id="target-rack-select"
+              value={effectiveRackId}
+              disabled={
+                Boolean(pendingOp) ||
+                racksQuery.isLoading ||
+                placedRacks.length === 0
+              }
+              onChange={(e) => {
+                setSelectedRackId(e.target.value);
+                setSelectedSlot(null);
+              }}
+              className="w-full rounded-lg border border-border bg-background p-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+            >
+              {placedRacks.length === 0 && (
+                <option value="">No placed racks available</option>
+              )}
+              {placedRacks.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} ({r.u_capacity}U
+                  {r.location_label ? ` · ${r.location_label}` : ''})
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className="space-y-2">
-            {isLoading ? (
-              <div className="grid grid-cols-4 gap-2 animate-pulse">
-                {Array.from({ length: 16 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="h-10 bg-white/5 rounded border border-[#25304A]/30"
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                {Array.from({ length: capacity }).map((_, i) => {
-                  const slotNum = i + 1; // typically 1 up to 42
-                  const slotStr = `${slotNum}U`;
-                  const isOccupied =
-                    occupiedSlots.has(slotStr) ||
-                    occupiedSlots.has(String(slotNum));
-
-                  return (
-                    <button
-                      key={slotNum}
-                      type="button"
-                      disabled={isOccupied}
-                      onClick={() => setSelectedSlot(slotStr)}
-                      className={`h-10 border font-mono text-[10px] rounded flex flex-col items-center justify-center transition ${
-                        isOccupied
-                          ? 'bg-red-500/10 border-red-500/25 text-red-500/70 cursor-not-allowed'
-                          : selectedSlot === slotStr
-                            ? 'bg-cyan/15 border-cyan text-cyan shadow-[0_0_10px_rgba(0,209,255,0.2)]'
-                            : 'bg-background border-[#25304A] text-foreground hover:border-cyan/50 hover:bg-cyan/10'
-                      }`}
-                    >
-                      <span className="font-bold">{slotStr}</span>
-                      {isOccupied && (
-                        <span className="text-[10px] text-red-500 font-bold scale-90">
-                          OCCUPIED
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          {!effectiveRackId ? (
+            <div className="rounded-lg border border-amber/30 bg-amber/10 p-4 text-xs text-amber">
+              Place a rack on a room floor grid before mounting nodes.
+            </div>
+          ) : isLoading ? (
+            <div
+              className="grid animate-pulse grid-cols-4 gap-2 sm:grid-cols-6"
+              aria-busy="true"
+            >
+              {Array.from({ length: 12 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="h-12 rounded-md border border-border bg-surface-2"
+                />
+              ))}
+            </div>
+          ) : (
+            <NodeSlotGrid
+              capacity={capacity}
+              nodeId={nodeId}
+              occupiedMap={occupiedMap}
+              selectedSlot={selectedSlot}
+              disabled={Boolean(pendingOp)}
+              onSelectSlot={setSelectedSlot}
+            />
+          )}
         </div>
 
-        {/* footer */}
-        <div className="flex items-center justify-end gap-3 border-t border-[#25304A] pt-4 mt-6 shrink-0">
+        <div className="flex shrink-0 items-center justify-center gap-2.5 border-t border-border pt-4">
           <button
             type="button"
             onClick={handleClose}
-            className="px-4 py-2 text-xs font-mono rounded-lg border border-border/30 text-muted-foreground hover:text-foreground hover:bg-white/5 transition"
+            className="min-h-9 rounded-lg border border-border px-4 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            CANCEL
+            Cancel
           </button>
           <button
             type="button"
-            disabled={!selectedSlot || isLoading}
+            disabled={
+              Boolean(pendingOp) ||
+              !effectiveRackId ||
+              selectedSlot === null ||
+              isLoading
+            }
             onClick={handleNext}
-            className="px-4 py-2 text-xs font-mono rounded-lg bg-cyan text-primary-foreground font-semibold hover:shadow-[0_0_15px_rgba(0,209,255,0.4)] transition disabled:opacity-30 disabled:hover:shadow-none"
+            className="min-h-9 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
-            REVIEW MOVEMENT
+            Review Movement
           </button>
         </div>
       </div>
     </ModalLayout>
   );
-
-  // #endregion - render section
 }

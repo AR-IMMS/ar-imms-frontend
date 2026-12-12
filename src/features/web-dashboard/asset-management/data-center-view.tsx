@@ -1,380 +1,245 @@
 'use client';
 
-import { useMemo, useRef, useEffect } from 'react';
-import {
-  TransformWrapper,
-  TransformComponent,
-  ReactZoomPanPinchRef,
-} from 'react-zoom-pan-pinch';
-import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
-import { toast } from 'sonner';
-import { RackTopologyResult } from '@/types/assets';
-import { useTopologyTreeQuery } from '@/hooks/asset/use-asset-queries';
-import { useUpdateRackMutation } from '@/hooks/asset/use-asset-mutations';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import type { ReactZoomPanPinchRef } from 'react-zoom-pan-pinch';
+import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
 import { useAssetStore } from './hooks/useAssetStore';
-import { RackCard } from './components/rack-card';
-import { CanvasBtn } from '@/components/common/canvas-btn';
-import { parseCoordinate } from './lib/utils/parse-coordinate';
+import { useAssetPermissions } from './hooks/useAssetPermissions';
+import { useCanvasDropHandlers } from './hooks/useCanvasDropHandlers';
+import { useRoomMapWithEtag } from './hooks/useRoomMapWithEtag';
+import { CANVAS_ZOOM_CONFIG } from './lib/constant';
+import { toggleWalkwayCell } from './lib/utils/room-grid';
+import { RoomCanvasViewport } from './components/canvas/room-canvas-viewport';
 import { SiteDetailPanel } from './components/panel/site-detail-panel';
+import { RoomDetailPanel } from './components/panel/room-detail-panel';
 import { RackDetailPanel } from './components/panel/rack-detail-panel';
 import { NodeDetailPanel } from './components/panel/node-detail-panel';
 
 export function TopologyPage() {
-  const { data: topology = [] } = useTopologyTreeQuery();
-
   const {
-    selectedSiteCode,
-    selectedRoomCode,
+    selectedSiteId,
+    selectedRoomId,
     selectedRackId,
+    selectedAssetId,
     selectedNodeCode,
-    setSelectedRackId,
-    setSelectedNodeCode,
     activePanelType,
+    isWalkwayEditMode,
+    draftWalkwayCells,
+    setSelectedRackId,
+    setSelectedAssetId,
+    setSelectedNodeCode,
     setActivePanelType,
-
-    // DND state
-    draggedAsset,
-    setDraggedAsset,
-    dragOverGridCell,
-    setDragOverGridCell,
-
-    // Modal state controllers
-    setConfirmMoveModalState,
+    setIsWalkwayEditMode,
+    setDraftWalkwayCells,
+    setCreateEditRackModal,
+    setRoomModalState,
   } = useAssetStore();
 
-  const updateRackMutation = useUpdateRackMutation();
+  const { canManageAssets } = useAssetPermissions();
+  const roomId = selectedRoomId ?? '';
+  const roomQuery = useRoomQuery(roomId, !!roomId);
+  const {
+    roomMap,
+    isLoading: isMapLoading,
+    isError: isMapError,
+    refetch: refetchMap,
+  } = useRoomMapWithEtag(roomId, !!roomId);
 
   const transformComponentRef = useRef<ReactZoomPanPinchRef>(null);
+  const roomName = roomQuery.data?.data.name ?? 'Room';
+  const {
+    draggedAsset,
+    dragOverGridCell,
+    isRoomDragOver,
+    canDropRetiredRoom,
+    setIsRoomDragOver,
+    handleRackDragOver,
+    handleRackDragLeave,
+    handleRackDrop,
+    handleCanvasRoomDrop,
+  } = useCanvasDropHandlers({ roomMap, roomName, canManageAssets });
+  const activeWalkwayCells = useMemo(
+    () =>
+      isWalkwayEditMode
+        ? (draftWalkwayCells ?? roomMap?.walkway_cells ?? [])
+        : (roomMap?.walkway_cells ?? []),
+    [isWalkwayEditMode, draftWalkwayCells, roomMap?.walkway_cells]
+  );
 
-  // Focus viewport on selected rack or node rack automatically
   useEffect(() => {
-    if (!transformComponentRef.current) return;
+    if (!transformComponentRef.current || !selectedRackId || !roomMap) return;
 
-    if (selectedRackId) {
-      setTimeout(() => {
-        transformComponentRef.current?.zoomToElement(
-          `rack-card-${selectedRackId}`,
-          1.75,
-          500,
-          'easeOut',
-          0,
-          -125
-        );
-      }, 100);
+    const timer = window.setTimeout(() => {
+      transformComponentRef.current?.zoomToElement(
+        `rack-card-${selectedRackId}`,
+        CANVAS_ZOOM_CONFIG.focusScale,
+        CANVAS_ZOOM_CONFIG.focusAnimationMs,
+        'easeOut',
+        0,
+        0
+      );
+    }, 100);
+
+    return () => window.clearTimeout(timer);
+  }, [selectedRackId, roomMap]);
+
+  const handleCloseActivePanel = useCallback(() => {
+    if (activePanelType === 'node') {
+      setSelectedAssetId(null);
+      setSelectedNodeCode(null);
+    } else if (activePanelType === 'rack') {
+      setSelectedAssetId(null);
+      setSelectedNodeCode(null);
+      setSelectedRackId(null);
     }
-  }, [selectedRackId, topology]);
+    setActivePanelType(null);
+  }, [
+    activePanelType,
+    setActivePanelType,
+    setSelectedAssetId,
+    setSelectedNodeCode,
+    setSelectedRackId,
+  ]);
+
+  useEffect(() => {
+    if (!activePanelType) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const state = useAssetStore.getState();
+      const hasOpenDialog = Boolean(
+        state.siteModalState ||
+        state.roomModalState ||
+        state.retireRoomModalState ||
+        state.createEditRackModal ||
+        state.relocateRackModalState ||
+        state.assetModalState ||
+        state.lifecycleModalState ||
+        state.purgeModalState ||
+        state.assignNodeModalState ||
+        state.confirmMoveModalState ||
+        state.pendingLifecycleOpsOpen ||
+        state.qrLookupModalOpen ||
+        document.querySelector('[role="dialog"]')
+      );
+      if (hasOpenDialog) return;
+      handleCloseActivePanel();
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [activePanelType, handleCloseActivePanel]);
 
   const activePanel = useMemo(() => {
-    if (activePanelType === 'node' && selectedNodeCode) {
-      return (
-        <NodeDetailPanel
-          onClose={() => {
-            setSelectedNodeCode(null);
-            setActivePanelType(null);
-          }}
-        />
-      );
+    if (activePanelType === 'node' && (selectedAssetId || selectedNodeCode)) {
+      return <NodeDetailPanel onClose={handleCloseActivePanel} />;
     }
     if (activePanelType === 'rack' && selectedRackId) {
-      return (
-        <RackDetailPanel
-          onClose={() => {
-            setSelectedNodeCode(null);
-            setSelectedRackId(null);
-            setActivePanelType(null);
-          }}
-        />
-      );
+      return <RackDetailPanel onClose={handleCloseActivePanel} />;
     }
-    if (activePanelType === 'site' && selectedSiteCode) {
-      return (
-        <SiteDetailPanel
-          onClose={() => {
-            const { setSelectedSiteCode } = useAssetStore.getState();
-            setSelectedSiteCode(null);
-            setSelectedNodeCode(null);
-            setSelectedRackId(null);
-            setActivePanelType(null);
-          }}
-        />
-      );
+    if (activePanelType === 'room' && selectedRoomId) {
+      return <RoomDetailPanel onClose={handleCloseActivePanel} />;
+    }
+    if (activePanelType === 'site' && selectedSiteId) {
+      return <SiteDetailPanel onClose={handleCloseActivePanel} />;
     }
     return null;
   }, [
     activePanelType,
+    selectedAssetId,
     selectedNodeCode,
     selectedRackId,
-    selectedSiteCode,
-    setSelectedNodeCode,
-    setSelectedRackId,
-    setActivePanelType,
+    selectedRoomId,
+    selectedSiteId,
+    handleCloseActivePanel,
   ]);
 
-  // Filter topology based on tree selections
-  const filteredTopology = useMemo(() => {
-    // Determine active room code based on selection or default to first rack's room code
-    const activeRoomCode = selectedRoomCode
-      ? selectedRoomCode
-      : topology[0]?.rack.roomCode || null;
+  const handleToggleWalkwayCell = (column: number, row: number) => {
+    if (!roomMap || roomMap.status === 'RETIRED') return;
+    const baseCells = draftWalkwayCells ?? roomMap.walkway_cells;
+    setDraftWalkwayCells(toggleWalkwayCell(baseCells, { column, row }));
+  };
 
-    return topology.filter((item) => {
-      const site = item.rack.siteCode || '';
-      const room = item.rack.roomCode || '';
-
-      if (selectedSiteCode !== null && site !== selectedSiteCode) return false;
-      if (activeRoomCode !== null && room !== activeRoomCode) return false;
-
-      return true;
+  const handleCreateRackAtCell = (column: number, row: number) => {
+    if (!canManageAssets || !roomMap || roomMap.status === 'RETIRED') return;
+    setCreateEditRackModal({
+      isOpen: true,
+      roomId: roomMap.id,
+      defaultCoords: { column, row },
     });
-  }, [topology, selectedSiteCode, selectedRoomCode]);
-
-  // Separate into Placed (with Row/Position)
-  const placedRacks = useMemo(() => {
-    const placed: Array<{
-      row: number;
-      col: number;
-      rackTopology: RackTopologyResult;
-    }> = [];
-
-    filteredTopology.forEach((item) => {
-      const rowVal = parseCoordinate(item.rack.rowCode);
-      const colVal = parseCoordinate(item.rack.positionCode);
-
-      if (rowVal !== null && colVal !== null) {
-        placed.push({
-          row: rowVal,
-          col: colVal,
-          rackTopology: item,
-        });
-      }
-    });
-
-    return placed;
-  }, [filteredTopology]);
-
-  // Grid dimensions (rows, cols)
-  const { maxRow, maxCol } = useMemo(() => {
-    if (placedRacks.length === 0) return { maxRow: 2, maxCol: 4 };
-    const rows = placedRacks.map((pr) => pr.row);
-    const cols = placedRacks.map((pr) => pr.col);
-    return {
-      maxRow: Math.max(2, ...rows),
-      maxCol: Math.max(4, ...cols),
-    };
-  }, [placedRacks]);
-
-  // Handle dropping a rack onto an empty cell
-  const handleRackDrop = (
-    e: React.DragEvent,
-    rowNum: number,
-    colNum: number
-  ) => {
-    e.preventDefault();
-    if (!draggedAsset || draggedAsset.type !== 'rack') return;
-
-    const finalSiteCode =
-      selectedSiteCode || filteredTopology[0]?.rack.siteCode || 'UNDEFINED';
-    const finalRoomCode =
-      selectedRoomCode || filteredTopology[0]?.rack.roomCode || 'UNDEFINED';
-
-    const targetCoords = {
-      siteCode: finalSiteCode,
-      roomCode: finalRoomCode,
-      rowCode: `ROW-${rowNum}`,
-      positionCode: `P-${colNum}`,
-    };
-
-    setConfirmMoveModalState({
-      assetType: 'rack',
-      assetId: null,
-      targetCoords,
-      onConfirm: () => {
-        updateRackMutation.mutate(
-          {
-            rackId: draggedAsset.id,
-            payload: {
-              siteCode: finalSiteCode || '',
-              roomCode: finalRoomCode || '',
-              rowCode: `ROW-${rowNum}`,
-              positionCode: `P-${colNum}`,
-            },
-          },
-          {
-            onSuccess: () => {
-              toast.success('Rack relocated successfully');
-            },
-            onError: (err: Error) => {
-              toast.error(err.message || 'Failed to relocate Rack');
-            },
-          }
-        );
-      },
-    });
-
-    setDraggedAsset(null);
-    setDragOverGridCell(null);
   };
 
   return (
-    <div className="w-full h-full flex-1 min-h-0 flex overflow-hidden rounded-2xl border border-border/10 relative">
-      {/* Left/Main Spatial Canvas */}
+    <div className="relative flex h-full w-full flex-1 min-h-0 overflow-hidden">
       <div
-        className={`flex-1 relative min-w-0 transition-all flex flex-col ${
-          activePanelType ? 'pr-112' : ''
-        }`}
+        onDragOver={(e) => {
+          if (canDropRetiredRoom) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            setIsRoomDragOver(true);
+          }
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setIsRoomDragOver(false);
+          }
+        }}
+        onDrop={handleCanvasRoomDrop}
+        className="relative flex flex-1 min-w-0 flex-col overflow-hidden"
       >
-        <div className="flex-1 min-h-0 relative">
-          <TransformWrapper
-            ref={transformComponentRef}
-            initialScale={1}
-            minScale={0.4}
-            maxScale={2.0}
-            centerOnInit={false}
-            limitToBounds={false}
-            doubleClick={{ disabled: true }}
-          >
-            {({ zoomIn, zoomOut, resetTransform }) => (
-              <main className="flex-1 relative overflow-hidden select-none outline-none cursor-grab active:cursor-grabbing w-full h-full">
-                <TransformComponent
-                  wrapperStyle={{
-                    width: '100%',
-                    height: '100%',
-                    overflow: 'hidden',
-                  }}
-                  contentStyle={{ width: 'auto', height: 'auto' }}
-                >
-                  {/* Viewport content */}
-                  <div
-                    className="p-24 origin-center"
-                    style={{
-                      display: 'grid',
-                      gridTemplateRows: `auto repeat(${maxRow}, minmax(380px, auto))`,
-                      gridTemplateColumns: `auto repeat(${maxCol}, minmax(180px, auto))`,
-                      gap: '1.5rem',
-                    }}
-                  >
-                    {/* Intersection Cell (0,0) */}
-                    <div className="size-12"></div>
-
-                    {/* Column Coordinates Row */}
-                    {Array.from({ length: maxCol }).map((_, cIdx) => (
-                      <div
-                        key={`col-head-${cIdx}`}
-                        className="flex items-center justify-center font-mono text-[9px] text-cyan-ice/50 light:text-cyan-ice/80 bg-background/50 light:bg-secondary/20 border border-border/20 rounded px-4 py-2 select-none tracking-widest"
-                      >
-                        POS {cIdx + 1}
-                      </div>
-                    ))}
-
-                    {/* Rows */}
-                    {Array.from({ length: maxRow }).map((_, rIdx) => {
-                      const rowNum = rIdx + 1;
-                      return (
-                        <div
-                          key={`row-wrap-${rIdx}`}
-                          style={{ display: 'contents' }}
-                        >
-                          {/* Row Coordinator Label (Col 0) */}
-                          <div className="flex items-center justify-center font-mono text-[9px] text-cyan-ice/70 light:text-cyan-ice/80 bg-background/50 light:bg-secondary/20 border border-border/20 rounded px-2 select-none tracking-widest">
-                            ROW {rowNum}
-                          </div>
-
-                          {/* Cells inside Row */}
-                          {Array.from({ length: maxCol }).map((_, cIdx) => {
-                            const colNum = cIdx + 1;
-                            const item = placedRacks.find(
-                              (pr) => pr.row === rowNum && pr.col === colNum
-                            );
-
-                            if (item) {
-                              return (
-                                <RackCard
-                                  key={item.rackTopology.rack.id}
-                                  rackResult={item.rackTopology}
-                                />
-                              );
-                            }
-
-                            // Empty Holographic Blueprint Cell
-                            const isCellDragOver =
-                              dragOverGridCell?.row === rowNum &&
-                              dragOverGridCell?.col === colNum;
-
-                            return (
-                              <div
-                                key={`empty-${rowNum}-${colNum}`}
-                                onDragOver={(e) => {
-                                  if (draggedAsset?.type === 'rack') {
-                                    e.preventDefault();
-                                    e.dataTransfer.dropEffect = 'move';
-                                    if (
-                                      dragOverGridCell?.row !== rowNum ||
-                                      dragOverGridCell?.col !== colNum
-                                    ) {
-                                      setDragOverGridCell({
-                                        row: rowNum,
-                                        col: colNum,
-                                      });
-                                    }
-                                  }
-                                }}
-                                onDragLeave={() => {
-                                  if (
-                                    dragOverGridCell?.row === rowNum &&
-                                    dragOverGridCell?.col === colNum
-                                  ) {
-                                    setDragOverGridCell(null);
-                                  }
-                                }}
-                                onDrop={(e) =>
-                                  handleRackDrop(e, rowNum, colNum)
-                                }
-                                className={`border rounded-2xl flex flex-col items-center justify-center p-8 transition-colors select-none ${
-                                  isCellDragOver
-                                    ? 'border-cyan bg-cyan/5 shadow-[0_0_12px_rgba(0,209,255,0.6)] border-solid'
-                                    : 'border-dashed border-border/10 bg-background/20 light:bg-secondary/15 hover:bg-foreground/3 hover:light:bg-secondary/30'
-                                }`}
-                              >
-                                <div className="font-mono text-[9px] text-muted-foreground/60 uppercase tracking-widest">
-                                  FREE SPACE
-                                </div>
-                                <div className="font-mono text-[8px] text-muted-foreground/40 mt-1">
-                                  R{rowNum}-P{colNum}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </TransformComponent>
-
-                {/* Floating Canvas Controls */}
-                <div className="absolute top-4 right-4 z-20 flex flex-col gap-2">
-                  <CanvasBtn
-                    onClick={() => zoomIn()}
-                    I={ZoomIn}
-                    label="Zoom In"
-                  />
-                  <CanvasBtn
-                    onClick={() => zoomOut()}
-                    I={ZoomOut}
-                    label="Zoom Out"
-                  />
-                  <CanvasBtn
-                    onClick={() => resetTransform()}
-                    I={RotateCcw}
-                    label="Reset Zoom"
-                  />
-                </div>
-              </main>
-            )}
-          </TransformWrapper>
-        </div>
+        {isRoomDragOver && (
+          <div className="pointer-events-none absolute inset-4 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-primary/10 backdrop-blur-[2px]">
+            <span className="rounded-lg border border-primary/40 bg-background/95 px-4 py-2 text-xs font-semibold text-primary shadow-sm">
+              Drop to restore room &ldquo;{draggedAsset?.roomName ?? 'Room'}
+              &rdquo;
+            </span>
+          </div>
+        )}
+        <RoomCanvasViewport
+          transformRef={transformComponentRef}
+          selectedSiteId={selectedSiteId}
+          selectedRoomId={selectedRoomId}
+          roomName={roomName}
+          roomMap={roomMap}
+          isMapLoading={isMapLoading}
+          isMapError={isMapError}
+          activeWalkwayCells={activeWalkwayCells}
+          isWalkwayEditMode={isWalkwayEditMode}
+          canManageAssets={canManageAssets}
+          canDropRack={canManageAssets && draggedAsset?.type === 'rack'}
+          dragOverGridCell={dragOverGridCell}
+          onRetryMap={() => refetchMap()}
+          onEditRoomDimensions={() =>
+            canManageAssets &&
+            roomMap &&
+            setRoomModalState({
+              isOpen: true,
+              mode: 'edit',
+              siteId: roomQuery.data?.data.site_id ?? selectedSiteId ?? '',
+              roomId: roomMap.id,
+            })
+          }
+          onToggleWalkwayMode={() => {
+            if (!canManageAssets) return;
+            setIsWalkwayEditMode(!isWalkwayEditMode);
+          }}
+          onToggleWalkwayCell={handleToggleWalkwayCell}
+          onCreateRackAtCell={handleCreateRackAtCell}
+          onRackDragOver={handleRackDragOver}
+          onRackDragLeave={handleRackDragLeave}
+          onRackDrop={handleRackDrop}
+        />
       </div>
 
-      {/* Right details panel overlay */}
+      {activePanel && (
+        <button
+          type="button"
+          aria-label="Close detail panel"
+          tabIndex={-1}
+          onClick={handleCloseActivePanel}
+          className="fixed inset-0 z-20 bg-black/45 light:bg-slate-900/25 xl:hidden"
+        />
+      )}
       {activePanel}
     </div>
   );

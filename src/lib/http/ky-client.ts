@@ -1,14 +1,11 @@
-import ky from 'ky';
-import { AUTH_HEADERS } from '@/types/auth';
+import ky, { HTTPError } from 'ky';
+import { AUTH_HEADERS } from '@/types/api';
+import { IAM_API_ENDPOINTS } from '@/lib/react-query/api-endpoint';
 import { handleAuthError } from '../auth/auth-handlers';
 import { useAuthStore } from '@/stores/auth-store';
-import type {
-  ApiError,
-  ErrorResponse,
-  FieldError,
-  ValidationErrorCode,
-} from '@/types/api';
-import { clearState } from '@/hooks/auth/use-auth-mutation';
+import type { ApiError, ErrorResponse } from '@/types/api';
+import { clearAuthState } from '@/lib/auth/browser-session';
+import parseProblemResponse from '../utils/parseProblemResponse';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? '';
 const DEFAULT_TIMEOUT = 15_000;
@@ -23,17 +20,18 @@ export const kyClient = ky.create({
   },
   hooks: {
     beforeRequest: [
-      ({ request }) => {
-        if (!request.headers.has('X-Request-Id')) {
+      ({ request, options }) => {
+        if (!options.context.core && !request.headers.has('X-Request-Id')) {
           request.headers.set('X-Request-Id', createRequestId());
         }
-        if (!request.headers.has('Traceparent')) {
+        if (!options.context.core && !request.headers.has('Traceparent')) {
           request.headers.set('Traceparent', createTraceparent());
         }
 
         // Kiểm tra xem request này có yêu cầu bỏ qua việc tiêm token không
         if (request.headers.has(AUTH_HEADERS.SKIP_AUTH_INJECTION)) {
           request.headers.delete(AUTH_HEADERS.SKIP_AUTH_INJECTION);
+          request.headers.delete(AUTH_HEADERS.SKIP_AUTH_REFRESH);
           return;
         }
 
@@ -46,10 +44,10 @@ export const kyClient = ky.create({
       },
     ],
     afterResponse: [
-      async ({ request, response }) => {
-        const shouldSkipAuthRefresh = request.headers.has(
-          AUTH_HEADERS.SKIP_AUTH_REFRESH
-        );
+      async ({ request, response, options, retryCount }) => {
+        const shouldSkipAuthRefresh =
+          request.headers.has(AUTH_HEADERS.SKIP_AUTH_REFRESH) ||
+          isNativeTokenEndpoint(request.url);
 
         const contentType = response.headers.get('content-type');
         let problemResponse: ErrorResponse | null = null;
@@ -71,27 +69,30 @@ export const kyClient = ky.create({
         if (!response.ok) {
           const apiError = toApiError(problemResponse, response);
 
-          const hasRetriedAuth = request.headers.has(AUTH_HEADERS.AUTH_RETRY);
-
-          // Nếu gặp lỗi 401 và KHÔNG mang cờ chặn refresh
           if (response.status === 401 && !shouldSkipAuthRefresh) {
-            if (!hasRetriedAuth) {
-              try {
-                const newToken = await handleAuthError(apiError);
+            if (options.context.core && retryCount > 0) {
+              clearAuthState();
+              throw apiError;
+            }
 
-                if (newToken) {
-                  const newRequest = request.clone();
-                  newRequest.headers.set('Authorization', `Bearer ${newToken}`);
-                  newRequest.headers.set(AUTH_HEADERS.AUTH_RETRY, 'true');
+            const newToken = await handleAuthError(apiError);
+            const newRequest = request.clone();
+            newRequest.headers.set('Authorization', `Bearer ${newToken}`);
 
-                  return ky(newRequest);
-                }
-              } catch (refreshError) {
-                throw refreshError;
+            if (options.context.core) {
+              return ky.retry({ request: newRequest });
+            }
+
+            try {
+              return await ky(newRequest);
+            } catch (retryError: unknown) {
+              if (
+                retryError instanceof HTTPError &&
+                retryError.response.status === 401
+              ) {
+                clearAuthState();
               }
-            } else {
-              // Đã retry nhưng vẫn bị 401 -> Token mới cũng không hợp lệ hoặc session đã bị huỷ
-              clearState();
+              throw retryError;
             }
           }
 
@@ -103,114 +104,12 @@ export const kyClient = ky.create({
   },
 });
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-function isValidationErrorCode(value: unknown): value is ValidationErrorCode {
-  return (
-    typeof value === 'string' &&
-    [
-      'INVALID_TYPE',
-      'INVALID_FORMAT',
-      'OUT_OF_RANGE',
-      'UNKNOWN_FIELD',
-      'INVALID_VALUE',
-    ].includes(value)
-  );
-}
-
-function parseFieldErrors(value: unknown): FieldError[] | undefined {
-  if (!Array.isArray(value)) {
-    return undefined;
-  }
-
-  const errors = value.flatMap((item): FieldError[] => {
-    if (!isRecord(item)) {
-      return [];
-    }
-
-    const field = Array.isArray(item.field)
-      ? item.field.filter(
-          (segment): segment is string | number =>
-            typeof segment === 'string' ||
-            (typeof segment === 'number' &&
-              Number.isInteger(segment) &&
-              segment >= 0)
-        )
-      : [];
-
-    if (!isValidationErrorCode(item.code) || typeof item.message !== 'string') {
-      return [];
-    }
-
-    return [{ field, code: item.code, message: item.message }];
-  });
-
-  return errors.length > 0 ? errors : undefined;
-}
-
-function parseProblemResponse(
-  value: unknown,
-  status: number
-): ErrorResponse | null {
-  if (!isRecord(value)) {
-    return null;
-  }
-
-  const code = typeof value.code === 'string' ? value.code : 'UNKNOWN_ERROR';
-  const requestId =
-    typeof value.request_id === 'string'
-      ? value.request_id
-      : typeof value.requestId === 'string'
-        ? value.requestId
-        : '';
-
-  return {
-    type: typeof value.type === 'string' ? value.type : 'about:blank',
-    title:
-      typeof value.title === 'string' ? value.title : 'An API request failed',
-    status:
-      typeof value.status === 'number' && Number.isInteger(value.status)
-        ? value.status
-        : status,
-    detail:
-      typeof value.detail === 'string'
-        ? value.detail
-        : typeof value.message === 'string'
-          ? value.message
-          : 'The API request failed.',
-    instance: typeof value.instance === 'string' ? value.instance : '',
-    code,
-    request_id: requestId,
-    trace_id: typeof value.trace_id === 'string' ? value.trace_id : undefined,
-    errors: parseFieldErrors(value.errors),
-  };
-}
-
-function toApiError(
-  problem: ErrorResponse | null,
-  response: Response
-): ApiError {
-  if (problem) {
-    return {
-      status: problem.status,
-      code: problem.code,
-      message: problem.detail,
-      title: problem.title,
-      detail: problem.detail,
-      instance: problem.instance,
-      requestId: problem.request_id,
-      traceId: problem.trace_id,
-      errors: problem.errors,
-    };
-  }
-
-  return {
-    status: response.status,
-    code: 'UNKNOWN_ERROR',
-    message: response.statusText || 'The API request failed.',
-  };
+function isNativeTokenEndpoint(requestUrl: string): boolean {
+  const pathname = new URL(requestUrl).pathname;
+  return [
+    IAM_API_ENDPOINTS.NATIVE_LOGIN,
+    IAM_API_ENDPOINTS.NATIVE_REFRESH,
+  ].some((endpoint) => pathname.endsWith(endpoint));
 }
 
 function createRequestId(): string {
@@ -236,4 +135,34 @@ function createTraceparent(): string {
   ).join('');
 
   return `00-${traceIdHex}-${spanIdHex}-01`;
+}
+
+export function toApiError(
+  problem: ErrorResponse | null,
+  response: Response
+): ApiError {
+  if (problem) {
+    return {
+      status: problem.status,
+      code: problem.code,
+      message: problem.detail,
+      title: problem.title,
+      detail: problem.detail,
+      instance: problem.instance,
+      requestId: problem.request_id,
+      traceId: problem.trace_id,
+      operationId: problem.operation_id,
+      branchTag: problem.branchTag,
+      fallback: problem.fallback,
+      retryAfter: response.headers.get('Retry-After') ?? undefined,
+      errors: problem.errors,
+    };
+  }
+
+  return {
+    status: response.status,
+    code: 'HTTP_ERROR',
+    message: response.statusText || 'The API request failed.',
+    retryAfter: response.headers.get('Retry-After') ?? undefined,
+  };
 }

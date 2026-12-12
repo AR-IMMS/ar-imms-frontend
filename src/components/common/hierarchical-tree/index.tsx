@@ -1,171 +1,126 @@
 'use client';
 
-import { useMemo, useState, useEffect } from 'react';
-import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Building2, Plus, Search, X } from 'lucide-react';
 import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
 import { useUiConfigStore } from '@/stores/ui-config-store';
-import { useTopologyTreeQuery } from '@/hooks/asset/use-asset-queries';
-import { HierarchicalTreeProps, SiteGroup } from './types';
+import {
+  useDefaultDataCenterQuery,
+  useSitesQuery,
+} from '@/hooks/asset/use-asset-topology-queries';
+import { useRackListQuery } from '@/hooks/asset/use-asset-queries';
+import type { AssetApiRack } from '@/types/assets';
+import { HierarchicalTreeProps } from './types';
 import { SiteItem } from './SiteItem';
+import { NodeSearchResults } from './NodeSearchResults';
+import { ArchivedSearchResults } from './ArchivedSearchResults';
+import { TreeCollapseToggle } from './TreeCollapseToggle';
+import { useTopologyNodeSearch } from './useTopologyNodeSearch';
+import { useArchivedTopologySearch } from './useArchivedTopologySearch';
 
 export default function HierarchicalTree({
   maxLevel = 'node',
-  searchPlaceholder = 'Search...',
+  selectionMode = 'topology',
+  nodeSearchScope = 'all',
+  enableNodeSearch = true,
+  includeArchivedInSearch = false,
+  searchPlaceholder = 'Search…',
   containerClassName = 'relative h-full flex flex-col select-none',
   panelClassName = '',
   emptyStateText = 'No assets match filters',
+  enableTopologyActions = false,
+  hideCollapseButton = false,
+  resetOnUnmount = true,
 }: HierarchicalTreeProps) {
-  const { data: topology = [], isLoading } = useTopologyTreeQuery();
   const {
     isTopologyTreeCollapsed,
     toggleTopologyTree,
     setTopologyTreeCollapsed,
   } = useUiConfigStore();
 
-  const selectedSiteCode = useAssetStore((s) => s.selectedSiteCode);
-  const selectedRoomCode = useAssetStore((s) => s.selectedRoomCode);
+  const resetSelection = useAssetStore((s) => s.resetSelection);
+  const setSiteModalState = useAssetStore((s) => s.setSiteModalState);
+  const selectedRoomId = useAssetStore((s) => s.selectedRoomId);
   const selectedRackId = useAssetStore((s) => s.selectedRackId);
+  const selectedAssetId = useAssetStore((s) => s.selectedAssetId);
   const selectedNodeCode = useAssetStore((s) => s.selectedNodeCode);
 
-  const resetFilters = useAssetStore((s) => s.resetFilters);
-  const setSelectedSiteCode = useAssetStore((s) => s.setSelectedSiteCode);
-  const setSelectedRoomCode = useAssetStore((s) => s.setSelectedRoomCode);
-  const setSelectedRackId = useAssetStore((s) => s.setSelectedRackId);
+  const dataCenterQuery = useDefaultDataCenterQuery();
+  const dataCenter = dataCenterQuery.data?.data;
+  const sitesQuery = useSitesQuery(
+    dataCenter?.id ?? '',
+    undefined,
+    !!dataCenter
+  );
+  const racksQuery = useRackListQuery();
 
-  // Clear selections when switching features (unmounting)
-  useEffect(() => {
-    return () => {
-      resetFilters();
-    };
-  }, [resetFilters]);
-
+  const [search, setSearch] = useState('');
   const [openNodes, setOpenNodes] = useState<Record<string, boolean>>({});
+  const query = search.trim().toLowerCase();
 
-  // Auto-expand tree path when Zustand selection state changes
+  // Clear selections when switching features (unmounting), unless managed by host route
   useEffect(() => {
-    if (topology.length === 0) return;
-
-    let activeTimer: NodeJS.Timeout | null = null;
-
-    const targetSiteCode = selectedSiteCode;
-    const targetRoomCode = selectedRoomCode;
-    const targetRackId = selectedRackId;
-
-    if (targetSiteCode) {
-      const siteKey = targetSiteCode || 'unassigned-site';
-      const roomKey = `${siteKey}/${targetRoomCode || 'unknown-room'}`;
-      const rackKey = `${roomKey}/${targetRackId}`;
-
-      activeTimer = setTimeout(() => {
-        setOpenNodes((prev) => {
-          const updates: Record<string, boolean> = {};
-          let changed = false;
-
-          if (!prev[siteKey]) {
-            updates[siteKey] = true;
-            changed = true;
-          }
-          if (targetRoomCode && !prev[roomKey]) {
-            updates[roomKey] = true;
-            changed = true;
-          }
-          if (targetRackId && !prev[rackKey]) {
-            updates[rackKey] = true;
-            changed = true;
-          }
-
-          if (changed) {
-            return { ...prev, ...updates };
-          }
-          return prev;
-        });
-      }, 0);
-    }
-
+    if (!resetOnUnmount) return;
     return () => {
-      if (activeTimer) clearTimeout(activeTimer);
+      resetSelection();
     };
-  }, [
-    selectedSiteCode,
-    selectedRoomCode,
-    selectedRackId,
-    selectedNodeCode,
-    topology,
-    setSelectedSiteCode,
-    setSelectedRoomCode,
-    setSelectedRackId,
-  ]);
+  }, [resetOnUnmount, resetSelection]);
 
-  // Expand toggles
-  const toggleSite = (siteKey: string) => {
-    setOpenNodes((o) => ({ ...o, [siteKey]: !o[siteKey] }));
-  };
+  const handleToggle = useCallback((key: string, currentlyOpen: boolean) => {
+    setOpenNodes((prev) => ({ ...prev, [key]: !currentlyOpen }));
+  }, []);
 
-  const toggleRoom = (roomKey: string) => {
-    setOpenNodes((o) => ({ ...o, [roomKey]: !o[roomKey] }));
-  };
+  const sites = useMemo(() => sitesQuery.data?.data ?? [], [sitesQuery.data]);
+  const activeRacks = useMemo(
+    () => racksQuery.data?.data ?? [],
+    [racksQuery.data]
+  );
 
-  const toggleRack = (rackKey: string) => {
-    setOpenNodes((o) => ({ ...o, [rackKey]: !o[rackKey] }));
-  };
+  const { racksByRoom, racksById } = useMemo(() => {
+    const byRoom = new Map<string, AssetApiRack[]>();
+    const byId = new Map<string, AssetApiRack>();
+    for (const rack of activeRacks) {
+      byId.set(rack.id, rack);
+      const roomId = rack.current_location?.room_id;
+      if (!roomId) continue;
+      const list = byRoom.get(roomId);
+      if (list) list.push(rack);
+      else byRoom.set(roomId, [rack]);
+    }
+    return { racksByRoom: byRoom, racksById: byId };
+  }, [activeRacks]);
 
-  // Aggregation logic
-  const treeData = useMemo(() => {
-    const sites: Record<string, SiteGroup> = {};
+  const nodeSearch = useTopologyNodeSearch({
+    search,
+    enableNodeSearch,
+    nodeSearchScope,
+    selectionMode,
+    racksById,
+  });
 
-    topology.forEach((item) => {
-      const sCode = item.rack.siteCode ? item.rack.siteCode.trim() : '';
-      const rCode = item.rack.roomCode ? item.rack.roomCode.trim() : '';
+  const archivedSearch = useArchivedTopologySearch({
+    debouncedQuery: nodeSearch.debouncedQuery,
+    enabled: Boolean(
+      includeArchivedInSearch && nodeSearch.debouncedQuery.length > 0
+    ),
+    sites,
+    activeRacks,
+  });
 
-      if (!sCode && !rCode) return;
-
-      const siteKey = sCode || 'unassigned-site';
-      const roomKey = rCode || 'unknown-room';
-      const siteName = sCode || 'Unassigned Site';
-      const roomName = rCode || 'Unknown Room';
-
-      if (!sites[siteKey]) {
-        sites[siteKey] = {
-          siteCode: sCode,
-          displayName: siteName,
-          rooms: {},
-        };
-      }
-
-      if (!sites[siteKey].rooms[roomKey]) {
-        sites[siteKey].rooms[roomKey] = {
-          roomCode: rCode,
-          displayName: roomName,
-          racks: [],
-        };
-      }
-
-      sites[siteKey].rooms[roomKey].racks.push({
-        id: item.rack.id,
-        rackCode: item.rack.rackCode,
-        displayName: item.rack.displayName || item.rack.rackCode,
-        nodes: item.nodes.map((n) => ({
-          id: n.id,
-          nodeCode: n.nodeCode,
-          displayName: n.displayName || n.nodeCode,
-        })),
-      });
-    });
-
-    return Object.values(sites);
-  }, [topology]);
+  const isLoading = dataCenterQuery.isLoading || sitesQuery.isLoading;
+  const selectedNodeId = selectedAssetId ?? selectedNodeCode;
 
   if (isLoading) {
     return (
       <div className={containerClassName}>
         <div
-          className={`panel p-4 space-y-4 h-full flex flex-col overflow-hidden animate-pulse ${panelClassName}`}
+          className={`flex h-full flex-col gap-3 overflow-hidden rounded-lg border border-border bg-surface-1 p-3 animate-pulse ${panelClassName}`}
         >
-          <div className="h-9 rounded-md bg-white/5 border border-border/20 shrink-0" />
-          <div className="h-4 w-24 bg-white/5 rounded" />
+          <div className="h-9 shrink-0 rounded-md border border-border bg-surface-2" />
+          <div className="h-4 w-28 rounded bg-surface-2" />
           <div className="flex-1 space-y-2">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="h-7 bg-white/5 rounded w-full" />
+              <div key={i} className="h-8 w-full rounded-md bg-surface-2" />
             ))}
           </div>
         </div>
@@ -175,76 +130,150 @@ export default function HierarchicalTree({
 
   return (
     <div className={containerClassName}>
-      {/* Sidebar Panel */}
       <div
-        className={`panel p-4 space-y-4 h-full flex flex-col overflow-hidden transition-all duration-300 ${panelClassName} ${
-          isTopologyTreeCollapsed
-            ? 'w-0 p-0 border-none opacity-0 pointer-events-none scale-95 -translate-x-4'
-            : 'opacity-100 scale-100 translate-x-0'
+        className={`flex h-full flex-col gap-3 overflow-hidden rounded-lg border border-border bg-surface-1 p-3 transition-[opacity,transform] duration-200 ${panelClassName} ${
+          !hideCollapseButton && isTopologyTreeCollapsed
+            ? 'pointer-events-none w-0 -translate-x-4 scale-95 border-none p-0 opacity-0'
+            : 'translate-x-0 scale-100 opacity-100'
         }`}
       >
-        {/* Search */}
-        <div className="flex items-center gap-2 px-2 h-9 rounded-md bg-surface-1 border border-border shrink-0">
-          <Search className="size-3.5 text-muted-foreground" />
-          <input
-            placeholder={searchPlaceholder}
-            className="flex-1 bg-transparent outline-none text-xs font-mono placeholder:text-muted-foreground/60"
-          />
+        <div className="flex shrink-0 items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <Building2
+              className="size-4 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <span
+              className="truncate text-xs font-semibold text-foreground"
+              title={dataCenter?.name}
+            >
+              {dataCenter?.name ?? 'Data Center'}
+            </span>
+          </div>
+          {enableTopologyActions && (
+            <button
+              type="button"
+              onClick={() =>
+                setSiteModalState({ isOpen: true, mode: 'create' })
+              }
+              aria-label="New site"
+              title="New site"
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-surface-2 text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
-        {/* Tree List */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar space-y-1 font-mono text-xs pr-1">
-          {treeData.length === 0 ? (
-            <div className="text-center text-muted-foreground/50 py-8 text-[11px]">
-              {emptyStateText}
+        <div className="flex h-9 shrink-0 items-center gap-2 rounded-md border border-border bg-surface-2 px-2.5 focus-within:ring-2 focus-within:ring-ring">
+          <Search
+            className="size-3.5 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={searchPlaceholder}
+            aria-label="Search topology"
+            autoComplete="off"
+            spellCheck={false}
+            className="w-full min-w-0 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+          />
+          {search.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear search"
+              className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex-1 space-y-1 overflow-x-hidden overflow-y-auto pb-4 pr-1 text-xs custom-scrollbar">
+          {nodeSearch.isSearching && (
+            <NodeSearchResults
+              nodes={nodeSearch.nodes}
+              hasMore={nodeSearch.hasMore}
+              isLoading={nodeSearch.isLoading}
+              isError={nodeSearch.isError}
+              selectedNodeId={selectedNodeId}
+              racksById={racksById}
+              onSelectNode={(asset) =>
+                void nodeSearch.selectSearchedNode(asset)
+              }
+              onRetry={() => void nodeSearch.refetch()}
+            />
+          )}
+
+          {includeArchivedInSearch && nodeSearch.debouncedQuery.length > 0 && (
+            <ArchivedSearchResults
+              racks={archivedSearch.racks}
+              retiredRooms={archivedSearch.retiredRooms}
+              isLoading={archivedSearch.isLoading}
+              isError={archivedSearch.isError}
+              selectedRoomId={selectedRoomId}
+              selectedRackId={selectedRackId}
+              selectedNodeId={selectedNodeId}
+              onSelectRack={archivedSearch.selectArchivedRack}
+              onSelectRoom={archivedSearch.selectRetiredRoom}
+              onRetry={archivedSearch.refetch}
+            />
+          )}
+
+          {sitesQuery.isError ? (
+            <div className="space-y-2 py-6 text-center text-xs text-muted-foreground">
+              <p>Could not load sites.</p>
+              <button
+                type="button"
+                onClick={() => sitesQuery.refetch()}
+                className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Retry
+              </button>
+            </div>
+          ) : sites.length === 0 ? (
+            <div className="space-y-2 py-8 text-center text-xs text-muted-foreground">
+              <p>{enableTopologyActions ? 'No sites yet' : emptyStateText}</p>
+              {enableTopologyActions && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSiteModalState({ isOpen: true, mode: 'create' })
+                  }
+                  className="rounded-md border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Create first site
+                </button>
+              )}
             </div>
           ) : (
-            treeData.map((site) => {
-              const siteKey = site.siteCode || 'unassigned-site';
-              const siteOpen = !!openNodes[siteKey];
-
-              return (
-                <SiteItem
-                  key={siteKey}
-                  site={site}
-                  maxLevel={maxLevel}
-                  siteKey={siteKey}
-                  siteOpen={siteOpen}
-                  toggleSite={toggleSite}
-                  openNodes={openNodes}
-                  toggleRoom={toggleRoom}
-                  toggleRack={toggleRack}
-                />
-              );
-            })
+            sites.map((site) => (
+              <SiteItem
+                key={site.id}
+                site={site}
+                maxLevel={maxLevel}
+                selectionMode={selectionMode}
+                query={query}
+                racksByRoom={racksByRoom}
+                matchedNodeRackIds={nodeSearch.matchedNodeRackIds}
+                matchedNodesByRack={nodeSearch.matchedNodesByRack}
+                openNodes={openNodes}
+                onToggle={handleToggle}
+                enableTopologyActions={enableTopologyActions}
+              />
+            ))
           )}
         </div>
       </div>
 
-      {/* Floating Toggle Button */}
-      <button
-        onClick={toggleTopologyTree}
-        className={`absolute top-1/2 -translate-y-1/2 z-30 flex items-center justify-center size-6 rounded-full bg-accent border border-accent-foreground/30 text-accent-foreground hover:border-cyan-400 hover:bg-cyan/30 transition duration-200 cursor-pointer ${
-          isTopologyTreeCollapsed ? '' : '-right-3'
-        }`}
-        title={
-          isTopologyTreeCollapsed
-            ? 'Expand Tree Sidebar'
-            : 'Collapse Tree Sidebar'
-        }
-      >
-        {isTopologyTreeCollapsed ? (
-          <ChevronRight className="size-3.5" />
-        ) : (
-          <ChevronLeft className="size-3.5" />
-        )}
-      </button>
-
-      {/* Micro-trigger zone when collapsed */}
-      {isTopologyTreeCollapsed && (
-        <div
-          onClick={() => setTopologyTreeCollapsed(false)}
-          className="absolute inset-y-0 right-0 w-4 cursor-pointer"
+      {!hideCollapseButton && (
+        <TreeCollapseToggle
+          isCollapsed={isTopologyTreeCollapsed}
+          onToggle={toggleTopologyTree}
+          onExpand={() => setTopologyTreeCollapsed(false)}
         />
       )}
     </div>

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import '../../ticket-blueprint.css';
 import TopBar from '@/components/layout/web-dashboard/topbar';
 import Sidebar from '@/components/layout/web-dashboard/sidebar';
 

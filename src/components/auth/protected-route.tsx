@@ -1,38 +1,40 @@
 'use client';
 
 import { useEffect, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/auth/use-auth';
 import {
+  canAccessRoutePath,
   hasAllPermissions,
   hasAnyPermission,
-  hasAnyRole,
 } from '@/lib/auth/auth-permissions';
-import type {
-  PermissionCode,
-  RoleCode,
-  UserProfileResponse,
-} from '@/types/auth';
+import type { IamPermissionCode } from '@/types/iam';
 
 type ProtectedRouteProps = {
   children: ReactNode;
   redirectTo?: string;
-  requiredRoles?: readonly RoleCode[];
-  requiredPermissions?: readonly PermissionCode[];
+  requiredPermissions?: readonly IamPermissionCode[];
   requireAllPermissions?: boolean;
 };
 
 export function ProtectedRoute({
   children,
   redirectTo = '/login',
-  requiredRoles,
   requiredPermissions,
   requireAllPermissions = false,
 }: ProtectedRouteProps) {
   const router = useRouter();
-  const hasHydrated = useAuth().hasHydrated;
-  const isAuthenticated = useAuth().isAuthenticated;
-  const user = useAuth().user as UserProfileResponse | null;
+  const pathname = usePathname();
+  const { hasHydrated, isAuthenticated, mustChangePassword, user } = useAuth();
+  const isActiveUser = user?.status === 'ACTIVE';
+  const hasRequiredRoutePermission = canAccessRoutePath(user, pathname);
+  const hasRequiredPermissions =
+    !requiredPermissions?.length ||
+    (requireAllPermissions
+      ? hasAllPermissions(user, requiredPermissions)
+      : hasAnyPermission(user, requiredPermissions));
+  const canAccessRoute =
+    isActiveUser && hasRequiredRoutePermission && hasRequiredPermissions;
 
   useEffect(() => {
     if (!hasHydrated) {
@@ -44,55 +46,29 @@ export function ProtectedRoute({
       return;
     }
 
-    if (
-      requiredRoles &&
-      requiredRoles.length > 0 &&
-      !hasAnyRole(user, requiredRoles)
-    ) {
-      router.replace('/403');
+    if (mustChangePassword) {
+      router.replace('/change-password');
       return;
     }
 
-    if (requiredPermissions && requiredPermissions.length > 0) {
-      const allowed = requireAllPermissions
-        ? hasAllPermissions(user, requiredPermissions)
-        : hasAnyPermission(user, requiredPermissions);
-
-      if (!allowed) {
-        router.replace('/403');
-      }
+    if (!canAccessRoute) {
+      router.replace('/403');
     }
   }, [
+    canAccessRoute,
     hasHydrated,
     isAuthenticated,
-    redirectTo,
-    requiredPermissions,
-    requiredRoles,
-    requireAllPermissions,
+    mustChangePassword,
     router,
-    user,
+    redirectTo,
   ]);
 
-  if (!hasHydrated || !isAuthenticated) {
+  if (!hasHydrated || !isAuthenticated || mustChangePassword) {
     return null;
   }
 
-  if (
-    requiredRoles &&
-    requiredRoles.length > 0 &&
-    !hasAnyRole(user, requiredRoles)
-  ) {
+  if (!canAccessRoute) {
     return null;
-  }
-
-  if (requiredPermissions && requiredPermissions.length > 0) {
-    const allowed = requireAllPermissions
-      ? hasAllPermissions(user, requiredPermissions)
-      : hasAnyPermission(user, requiredPermissions);
-
-    if (!allowed) {
-      return null;
-    }
   }
 
   return children;

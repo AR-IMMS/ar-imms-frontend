@@ -1,47 +1,133 @@
-import { USER_PERMISSION } from '@/types/auth';
 import type {
-  PermissionCode,
-  RoleCode,
-  UserProfileResponse,
-} from '@/types/auth';
+  IamCurrentPrincipal,
+  IamPermissionCode,
+  IamRoleCode,
+} from '@/types/iam';
+
+const ROUTE_PERMISSION_REQUIREMENTS: readonly {
+  path: string;
+  permissions: readonly IamPermissionCode[];
+}[] = [
+  { path: '/monitoring', permissions: ['monitoring:read'] },
+  { path: '/tickets', permissions: ['ticket:read'] },
+  { path: '/users', permissions: ['user:read'] },
+  { path: '/assets', permissions: ['asset:read'] },
+  { path: '/fleet', permissions: ['fleet:read', 'agent:manage'] },
+];
+
+export function isActivePrincipal(
+  user: IamCurrentPrincipal | null | undefined
+): boolean {
+  return Boolean(
+    user && user.status === 'ACTIVE' && !user.must_change_password
+  );
+}
 
 export function hasPermission(
-  user: UserProfileResponse | null,
-  permission: PermissionCode
+  user: IamCurrentPrincipal | null | undefined,
+  permission: IamPermissionCode
 ): boolean {
-  return user?.permissions?.includes(permission) ?? false;
+  return user?.effective_permissions.includes(permission) ?? false;
 }
 
 export function hasAnyPermission(
-  user: UserProfileResponse | null,
-  permissions: readonly PermissionCode[]
+  user: IamCurrentPrincipal | null | undefined,
+  permissions: readonly IamPermissionCode[]
 ): boolean {
   return permissions.some((permission) => hasPermission(user, permission));
 }
 
 export function hasAllPermissions(
-  user: UserProfileResponse | null,
-  permissions: readonly PermissionCode[]
+  user: IamCurrentPrincipal | null | undefined,
+  permissions: readonly IamPermissionCode[]
 ): boolean {
   return permissions.every((permission) => hasPermission(user, permission));
 }
 
 export function hasRole(
-  user: UserProfileResponse | null,
-  role: RoleCode
+  user: IamCurrentPrincipal | null | undefined,
+  role: IamRoleCode
 ): boolean {
-  return user?.roleCodes.includes(role) ?? false;
+  return user?.role === role;
 }
 
 export function hasAnyRole(
-  user: UserProfileResponse | null,
-  roles: readonly RoleCode[]
+  user: IamCurrentPrincipal | null | undefined,
+  roles: readonly IamRoleCode[]
 ): boolean {
   return roles.some((role) => hasRole(user, role));
 }
 
-export function isAdminUser(user: UserProfileResponse | null): boolean {
-  return hasRole(user, 'IT_ADMINISTRATOR');
+export function getRequiredRoutePermission(
+  pathname: string
+): IamPermissionCode | null {
+  const requirement = ROUTE_PERMISSION_REQUIREMENTS.find(
+    ({ path }) => pathname === path || pathname.startsWith(`${path}/`)
+  );
+
+  return requirement?.permissions[0] ?? null;
 }
 
-export { USER_PERMISSION };
+export function getRequiredRoutePermissions(
+  pathname: string
+): readonly IamPermissionCode[] | null {
+  const requirement = ROUTE_PERMISSION_REQUIREMENTS.find(
+    ({ path }) => pathname === path || pathname.startsWith(`${path}/`)
+  );
+
+  return requirement?.permissions ?? null;
+}
+
+function isTicketPath(pathname: string): boolean {
+  return pathname === '/tickets' || pathname.startsWith('/tickets/');
+}
+
+export function canAccessRoutePath(
+  user: IamCurrentPrincipal | null | undefined,
+  pathname: string
+): boolean {
+  if (!user || user.status !== 'ACTIVE') {
+    return false;
+  }
+  // Temporary rule: IT_ADMIN has no Ticket workspace access and redirects to /403
+  if (isTicketPath(pathname) && isAdminUser(user)) {
+    return false;
+  }
+  const permissions = getRequiredRoutePermissions(pathname);
+  return !permissions || hasAnyPermission(user, permissions);
+}
+
+export function canAccessTicketNotifications(
+  user: IamCurrentPrincipal | null | undefined
+): boolean {
+  return (
+    isActivePrincipal(user) &&
+    !isAdminUser(user) &&
+    hasPermission(user, 'ticket:read')
+  );
+}
+
+export function getDefaultHomePath(
+  user: IamCurrentPrincipal | null | undefined
+): string {
+  if (!user) return '/login';
+  if (user.must_change_password) return '/change-password';
+  if (user.status !== 'ACTIVE') return '/403';
+
+  if (hasPermission(user, 'user:read')) return '/users';
+  if (hasPermission(user, 'asset:read')) return '/assets';
+  if (hasPermission(user, 'monitoring:read')) return '/monitoring';
+  if (!isAdminUser(user) && hasPermission(user, 'ticket:read')) {
+    return hasAnyPermission(user, ['ticket:manage', 'ticket:create'])
+      ? '/tickets'
+      : '/tickets/me';
+  }
+  if (hasAnyPermission(user, ['fleet:read', 'agent:manage'])) return '/fleet';
+  return '/';
+}
+
+export function isAdminUser(
+  user: IamCurrentPrincipal | null | undefined
+): boolean {
+  return hasRole(user, 'IT_ADMIN');
+}
