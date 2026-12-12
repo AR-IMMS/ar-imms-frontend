@@ -235,8 +235,10 @@ test('IAM native-token flow: refresh and create account setup email', async ({
     hasLegacyCsrfToken: false,
     hasPersistedAuthStore: false,
   });
-  await expect(page).toHaveURL(/\/tickets$/);
-  await expect(page.getByText('Ticket Management')).toBeVisible();
+  await expect(page).toHaveURL(/\/users$/);
+  await expect(
+    page.getByRole('heading', { name: 'User Management' })
+  ).toBeVisible();
   await saveScreenshot(page, testInfo, '01-admin-authenticated-me.png');
 
   const injectedUnauthorizedPaths = new Set<string>();

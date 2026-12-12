@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 interface DetailSectionProps {
   title: string;
   icon?: ReactNode;
+  count?: number;
   rightSlot?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -18,6 +19,7 @@ interface DetailSectionProps {
 export function DetailSection({
   title,
   icon,
+  count,
   rightSlot,
   children,
   className = '',
@@ -35,7 +37,14 @@ export function DetailSection({
           ) : null}
           <span className="truncate">{title}</span>
         </h3>
-        <div className="flex shrink-0 items-center gap-2">{rightSlot}</div>
+        <div className="flex shrink-0 items-center gap-2">
+          {rightSlot}
+          {count !== undefined && (
+            <span className="rounded-full border border-border bg-surface-1 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums leading-none text-muted-foreground">
+              {count}
+            </span>
+          )}
+        </div>
       </header>
       <div>{children}</div>
     </section>

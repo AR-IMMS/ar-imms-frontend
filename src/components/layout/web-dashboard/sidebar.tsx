@@ -20,11 +20,8 @@ import isActivePath from '@/lib/utils/isActivePath';
 import { useSidebar } from '@/hooks/common/use-ui-config';
 import { Tooltip } from '@/components/common/tooltip';
 import { useAuth } from '@/hooks/auth/use-auth';
-import {
-  canAccessRoutePath,
-  hasAnyRole,
-  hasRole,
-} from '@/lib/auth/auth-permissions';
+import { canAccessRoutePath } from '@/lib/auth/auth-permissions';
+import { ticketHome } from '@/lib/auth/ticket-access';
 import type { IamCurrentPrincipal } from '@/types/iam';
 import {
   NavLink,
@@ -104,28 +101,17 @@ const footerItems: NavItem[] = [
   { icon: LifeBuoy, label: 'Support', to: '/support' },
 ];
 
-function getTicketNavTarget(user: IamCurrentPrincipal | null) {
-  if (
-    hasRole(user, 'TECHNICIAN') &&
-    !hasAnyRole(user, ['IT_ADMIN', 'OPERATOR'])
-  ) {
-    return '/tickets/me';
-  }
-
-  return '/tickets';
-}
-
 function buildSections(user: IamCurrentPrincipal | null): NavSection[] {
-  const ticketTarget = getTicketNavTarget(user);
+  const ticketTarget = ticketHome(user);
 
   return sections
     .map((section) => ({
       ...section,
-      items: section.items
-        .filter((item) => canAccessRoutePath(user, item.to))
-        .map((item) =>
-          item.to === '/tickets' ? { ...item, to: ticketTarget } : item
-        ),
+      items: section.items.flatMap((item) => {
+        if (item.to === '/tickets')
+          return ticketTarget ? [{ ...item, to: ticketTarget }] : [];
+        return canAccessRoutePath(user, item.to) ? [item] : [];
+      }),
     }))
     .filter((section) => section.items.length > 0);
 }

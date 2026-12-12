@@ -20,11 +20,11 @@ export const kyClient = ky.create({
   },
   hooks: {
     beforeRequest: [
-      ({ request }) => {
-        if (!request.headers.has('X-Request-Id')) {
+      ({ request, options }) => {
+        if (!options.context.core && !request.headers.has('X-Request-Id')) {
           request.headers.set('X-Request-Id', createRequestId());
         }
-        if (!request.headers.has('Traceparent')) {
+        if (!options.context.core && !request.headers.has('Traceparent')) {
           request.headers.set('Traceparent', createTraceparent());
         }
 
@@ -44,7 +44,7 @@ export const kyClient = ky.create({
       },
     ],
     afterResponse: [
-      async ({ request, response }) => {
+      async ({ request, response, options, retryCount }) => {
         const shouldSkipAuthRefresh =
           request.headers.has(AUTH_HEADERS.SKIP_AUTH_REFRESH) ||
           isNativeTokenEndpoint(request.url);
@@ -70,9 +70,18 @@ export const kyClient = ky.create({
           const apiError = toApiError(problemResponse, response);
 
           if (response.status === 401 && !shouldSkipAuthRefresh) {
+            if (options.context.core && retryCount > 0) {
+              clearAuthState();
+              throw apiError;
+            }
+
             const newToken = await handleAuthError(apiError);
             const newRequest = request.clone();
             newRequest.headers.set('Authorization', `Bearer ${newToken}`);
+
+            if (options.context.core) {
+              return ky.retry({ request: newRequest });
+            }
 
             try {
               return await ky(newRequest);

@@ -30,6 +30,7 @@ export type IamPermissionCode =
   | 'ticket:read'
   | 'ticket:create'
   | 'ticket:manage'
+  | 'ticket:work'
   | 'ticket:close'
   | 'maintenance:read'
   | 'maintenance:manage'
