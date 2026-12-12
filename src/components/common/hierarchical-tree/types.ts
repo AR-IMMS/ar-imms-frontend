@@ -8,8 +8,16 @@ export interface RackGroup {
   displayName: string;
 }
 
+export type TreeSelectionMode = 'topology' | 'monitoring';
+export type TreeNodeSearchScope = 'all' | 'placed';
+
 export interface HierarchicalTreeProps {
   maxLevel?: 'rack' | 'node';
+  selectionMode?: TreeSelectionMode;
+  nodeSearchScope?: TreeNodeSearchScope;
+  enableNodeSearch?: boolean;
+  /** Includes unplaced racks plus retired racks/rooms in API search results. */
+  includeArchivedInSearch?: boolean;
   searchPlaceholder?: string;
   autoExpandToNodeCode?: string | null;
   containerClassName?: string;

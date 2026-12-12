@@ -7,14 +7,12 @@ import {
   canAccessRoutePath,
   hasAllPermissions,
   hasAnyPermission,
-  hasAnyRole,
 } from '@/lib/auth/auth-permissions';
-import type { IamPermissionCode, IamRoleCode } from '@/types/iam';
+import type { IamPermissionCode } from '@/types/iam';
 
 type ProtectedRouteProps = {
   children: ReactNode;
   redirectTo?: string;
-  requiredRoles?: readonly IamRoleCode[];
   requiredPermissions?: readonly IamPermissionCode[];
   requireAllPermissions?: boolean;
 };
@@ -22,23 +20,21 @@ type ProtectedRouteProps = {
 export function ProtectedRoute({
   children,
   redirectTo = '/login',
-  requiredRoles,
   requiredPermissions,
   requireAllPermissions = false,
 }: ProtectedRouteProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { hasHydrated, isAuthenticated, mustChangePassword, user } = useAuth();
+  const isActiveUser = user?.status === 'ACTIVE';
   const hasRequiredRoutePermission = canAccessRoutePath(user, pathname);
-  const hasRequiredRole =
-    !requiredRoles?.length || hasAnyRole(user, requiredRoles);
   const hasRequiredPermissions =
     !requiredPermissions?.length ||
     (requireAllPermissions
       ? hasAllPermissions(user, requiredPermissions)
       : hasAnyPermission(user, requiredPermissions));
   const canAccessRoute =
-    hasRequiredRoutePermission && hasRequiredRole && hasRequiredPermissions;
+    isActiveUser && hasRequiredRoutePermission && hasRequiredPermissions;
 
   useEffect(() => {
     if (!hasHydrated) {

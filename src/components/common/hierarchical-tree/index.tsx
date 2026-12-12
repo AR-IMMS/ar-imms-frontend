@@ -1,13 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Building2,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  Search,
-} from 'lucide-react';
+import { Building2, Plus, Search, X } from 'lucide-react';
 import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
 import { useUiConfigStore } from '@/stores/ui-config-store';
 import {
@@ -18,9 +12,18 @@ import { useRackListQuery } from '@/hooks/asset/use-asset-queries';
 import type { AssetApiRack } from '@/types/assets';
 import { HierarchicalTreeProps } from './types';
 import { SiteItem } from './SiteItem';
+import { NodeSearchResults } from './NodeSearchResults';
+import { ArchivedSearchResults } from './ArchivedSearchResults';
+import { TreeCollapseToggle } from './TreeCollapseToggle';
+import { useTopologyNodeSearch } from './useTopologyNodeSearch';
+import { useArchivedTopologySearch } from './useArchivedTopologySearch';
 
 export default function HierarchicalTree({
   maxLevel = 'node',
+  selectionMode = 'topology',
+  nodeSearchScope = 'all',
+  enableNodeSearch = true,
+  includeArchivedInSearch = false,
   searchPlaceholder = 'Search…',
   containerClassName = 'relative h-full flex flex-col select-none',
   panelClassName = '',
@@ -37,6 +40,10 @@ export default function HierarchicalTree({
 
   const resetSelection = useAssetStore((s) => s.resetSelection);
   const setSiteModalState = useAssetStore((s) => s.setSiteModalState);
+  const selectedRoomId = useAssetStore((s) => s.selectedRoomId);
+  const selectedRackId = useAssetStore((s) => s.selectedRackId);
+  const selectedAssetId = useAssetStore((s) => s.selectedAssetId);
+  const selectedNodeCode = useAssetStore((s) => s.selectedNodeCode);
 
   const dataCenterQuery = useDefaultDataCenterQuery();
   const dataCenter = dataCenterQuery.data?.data;
@@ -64,20 +71,44 @@ export default function HierarchicalTree({
   }, []);
 
   const sites = useMemo(() => sitesQuery.data?.data ?? [], [sitesQuery.data]);
+  const activeRacks = useMemo(
+    () => racksQuery.data?.data ?? [],
+    [racksQuery.data]
+  );
 
-  const racksByRoom = useMemo(() => {
-    const map = new Map<string, AssetApiRack[]>();
-    for (const rack of racksQuery.data?.data ?? []) {
+  const { racksByRoom, racksById } = useMemo(() => {
+    const byRoom = new Map<string, AssetApiRack[]>();
+    const byId = new Map<string, AssetApiRack>();
+    for (const rack of activeRacks) {
+      byId.set(rack.id, rack);
       const roomId = rack.current_location?.room_id;
       if (!roomId) continue;
-      const list = map.get(roomId);
+      const list = byRoom.get(roomId);
       if (list) list.push(rack);
-      else map.set(roomId, [rack]);
+      else byRoom.set(roomId, [rack]);
     }
-    return map;
-  }, [racksQuery.data]);
+    return { racksByRoom: byRoom, racksById: byId };
+  }, [activeRacks]);
+
+  const nodeSearch = useTopologyNodeSearch({
+    search,
+    enableNodeSearch,
+    nodeSearchScope,
+    selectionMode,
+    racksById,
+  });
+
+  const archivedSearch = useArchivedTopologySearch({
+    debouncedQuery: nodeSearch.debouncedQuery,
+    enabled: Boolean(
+      includeArchivedInSearch && nodeSearch.debouncedQuery.length > 0
+    ),
+    sites,
+    activeRacks,
+  });
 
   const isLoading = dataCenterQuery.isLoading || sitesQuery.isLoading;
+  const selectedNodeId = selectedAssetId ?? selectedNodeCode;
 
   if (isLoading) {
     return (
@@ -99,7 +130,6 @@ export default function HierarchicalTree({
 
   return (
     <div className={containerClassName}>
-      {/* Sidebar Panel */}
       <div
         className={`flex h-full flex-col gap-3 overflow-hidden rounded-lg border border-border bg-surface-1 p-3 transition-[opacity,transform] duration-200 ${panelClassName} ${
           !hideCollapseButton && isTopologyTreeCollapsed
@@ -107,7 +137,6 @@ export default function HierarchicalTree({
             : 'translate-x-0 scale-100 opacity-100'
         }`}
       >
-        {/* Data Center header */}
         <div className="flex shrink-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <Building2
@@ -136,7 +165,6 @@ export default function HierarchicalTree({
           )}
         </div>
 
-        {/* Search */}
         <div className="flex h-9 shrink-0 items-center gap-2 rounded-md border border-border bg-surface-2 px-2.5 focus-within:ring-2 focus-within:ring-ring">
           <Search
             className="size-3.5 shrink-0 text-muted-foreground"
@@ -152,10 +180,49 @@ export default function HierarchicalTree({
             spellCheck={false}
             className="w-full min-w-0 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
+          {search.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear search"
+              className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
 
-        {/* Tree List */}
         <div className="flex-1 space-y-1 overflow-x-hidden overflow-y-auto pb-4 pr-1 text-xs custom-scrollbar">
+          {nodeSearch.isSearching && (
+            <NodeSearchResults
+              nodes={nodeSearch.nodes}
+              hasMore={nodeSearch.hasMore}
+              isLoading={nodeSearch.isLoading}
+              isError={nodeSearch.isError}
+              selectedNodeId={selectedNodeId}
+              racksById={racksById}
+              onSelectNode={(asset) =>
+                void nodeSearch.selectSearchedNode(asset)
+              }
+              onRetry={() => void nodeSearch.refetch()}
+            />
+          )}
+
+          {includeArchivedInSearch && nodeSearch.debouncedQuery.length > 0 && (
+            <ArchivedSearchResults
+              racks={archivedSearch.racks}
+              retiredRooms={archivedSearch.retiredRooms}
+              isLoading={archivedSearch.isLoading}
+              isError={archivedSearch.isError}
+              selectedRoomId={selectedRoomId}
+              selectedRackId={selectedRackId}
+              selectedNodeId={selectedNodeId}
+              onSelectRack={archivedSearch.selectArchivedRack}
+              onSelectRoom={archivedSearch.selectRetiredRoom}
+              onRetry={archivedSearch.refetch}
+            />
+          )}
+
           {sitesQuery.isError ? (
             <div className="space-y-2 py-6 text-center text-xs text-muted-foreground">
               <p>Could not load sites.</p>
@@ -188,8 +255,11 @@ export default function HierarchicalTree({
                 key={site.id}
                 site={site}
                 maxLevel={maxLevel}
+                selectionMode={selectionMode}
                 query={query}
                 racksByRoom={racksByRoom}
+                matchedNodeRackIds={nodeSearch.matchedNodeRackIds}
+                matchedNodesByRack={nodeSearch.matchedNodesByRack}
                 openNodes={openNodes}
                 onToggle={handleToggle}
                 enableTopologyActions={enableTopologyActions}
@@ -200,40 +270,11 @@ export default function HierarchicalTree({
       </div>
 
       {!hideCollapseButton && (
-        <>
-          <button
-            type="button"
-            onClick={toggleTopologyTree}
-            className={`absolute top-1/2 z-30 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border bg-surface-1 text-foreground shadow-sm transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              isTopologyTreeCollapsed ? '' : '-right-3.5'
-            }`}
-            title={
-              isTopologyTreeCollapsed
-                ? 'Expand Tree Sidebar'
-                : 'Collapse Tree Sidebar'
-            }
-            aria-label={
-              isTopologyTreeCollapsed
-                ? 'Expand tree sidebar'
-                : 'Collapse tree sidebar'
-            }
-          >
-            {isTopologyTreeCollapsed ? (
-              <ChevronRight className="size-3.5" aria-hidden="true" />
-            ) : (
-              <ChevronLeft className="size-3.5" aria-hidden="true" />
-            )}
-          </button>
-
-          {isTopologyTreeCollapsed && (
-            <button
-              type="button"
-              aria-label="Expand tree sidebar"
-              onClick={() => setTopologyTreeCollapsed(false)}
-              className="absolute inset-y-0 right-0 w-4 cursor-pointer"
-            />
-          )}
-        </>
+        <TreeCollapseToggle
+          isCollapsed={isTopologyTreeCollapsed}
+          onToggle={toggleTopologyTree}
+          onExpand={() => setTopologyTreeCollapsed(false)}
+        />
       )}
     </div>
   );

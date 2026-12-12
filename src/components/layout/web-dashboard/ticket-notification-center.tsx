@@ -4,21 +4,32 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/auth/use-auth';
-import { ticketHome } from '@/lib/auth/ticket-access';
+import { canAccessTicketNotifications } from '@/lib/auth/auth-permissions';
 import { ticketService } from '@/services/tickets/ticket-service';
+
+function isForbiddenError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    error.status === 403
+  );
+}
 
 export function TicketNotificationCenter() {
   const { user } = useAuth();
-  const home = ticketHome(user);
+  const canReadNotifications = canAccessTicketNotifications(user);
   const cache = useQueryClient();
   const scope = ['tickets', 'notifications', user?.user_id] as const;
   const inbox = useQuery({
     queryKey: scope,
     queryFn: ticketService.notifications,
-    enabled: Boolean(home && user?.user_id),
-    refetchInterval: 60_000,
+    enabled: Boolean(canReadNotifications && user?.user_id),
+    refetchInterval: (query) =>
+      isForbiddenError(query.state.error) ? false : 60_000,
     refetchOnWindowFocus: 'always',
     retry: false,
+    meta: { suppressErrorToast: true },
   });
   const mark = useMutation({
     mutationFn: ticketService.markNotificationsRead,
@@ -27,7 +38,7 @@ export function TicketNotificationCenter() {
   const data = inbox.isError ? undefined : inbox.data;
   const unread = data?.unreadCount ?? 0;
 
-  if (!home) return null;
+  if (!canReadNotifications) return null;
 
   return (
     <details
@@ -104,16 +115,22 @@ export function TicketNotificationCenter() {
           </p>
         ) : null}
         {inbox.isError ? (
-          <p role="alert" className="p-4 text-muted-foreground">
-            Could not load notifications.{' '}
-            <button
-              type="button"
-              onClick={() => void inbox.refetch()}
-              className="text-primary underline"
-            >
-              Retry
-            </button>
-          </p>
+          isForbiddenError(inbox.error) ? (
+            <p role="status" className="p-4 text-muted-foreground">
+              Ticket notifications are not enabled for this account.
+            </p>
+          ) : (
+            <p role="alert" className="p-4 text-muted-foreground">
+              Could not load notifications.{' '}
+              <button
+                type="button"
+                onClick={() => void inbox.refetch()}
+                className="text-primary underline"
+              >
+                Retry
+              </button>
+            </p>
+          )
         ) : null}
         {mark.isError ? (
           <p role="alert" className="px-4 py-2 text-muted-foreground">

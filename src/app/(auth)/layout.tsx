@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/auth/use-auth';
+import { getDefaultHomePath } from '@/lib/auth/auth-permissions';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -13,11 +14,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     if (hasHydrated && isAuthenticated) {
       const target = mustChangePassword
         ? '/change-password'
-        : user?.role === 'TECHNICIAN'
-          ? '/tickets/me'
-          : user?.role === 'IT_ADMIN'
-            ? '/users'
-            : '/assets';
+        : getDefaultHomePath(user);
       if (pathname !== target) {
         router.replace(target);
       }
@@ -28,7 +25,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     mustChangePassword,
     pathname,
     router,
-    user?.role,
+    user,
   ]);
 
   if (!hasHydrated) {

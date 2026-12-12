@@ -224,7 +224,7 @@ test('Article body remains plain text and links validate canonical Asset IDs', (
   );
 });
 
-test('map Core IAM authority and keep IT Admin excluded even with Ticket permissions', () => {
+test('map Core IAM authority from effective permissions while excluding IT_ADMIN from Tickets', () => {
   const me = (role, permissions) => ({
     user_id: owner,
     username: 'person',
@@ -243,10 +243,19 @@ test('map Core IAM authority and keep IT Admin excluded even with Ticket permiss
     'ticket:close',
   ];
   const operator = me('OPERATOR', full);
+  const operatorReadOnly = me('OPERATOR', ['ticket:read']);
   const tech = me('TECHNICIAN', ['ticket:read', 'ticket:work']);
+  const techManager = me('TECHNICIAN', ['ticket:read', 'ticket:manage']);
+  const adminWithFull = me('IT_ADMIN', full);
   assert.equal(ticketHome(operator), '/tickets');
+  assert.equal(ticketHome(operatorReadOnly), '/tickets/me');
   assert.equal(ticketHome(tech), '/tickets/me');
-  assert.equal(ticketHome(me('IT_ADMIN', full)), null);
+  assert.equal(ticketHome(techManager), '/tickets');
+  assert.equal(ticketHome(adminWithFull), null);
+  assert.equal(ticketAccess(adminWithFull).read, false);
+  assert.equal(ticketAccess(adminWithFull).notifications, false);
+  assert.equal(ticketAccess(operatorReadOnly).notifications, true);
+  assert.equal(ticketAccess(operatorReadOnly).manage, false);
   assert.equal(ticketAccess(tech).manage, false);
   assert.equal(ticketAccess(tech).close, false);
   assert.equal(ticketAccess(tech).reopen, false);

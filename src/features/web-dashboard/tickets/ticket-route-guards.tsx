@@ -8,10 +8,10 @@ import { ticketError } from '@/services/tickets/ticket-operation';
 
 function TicketGuard({
   children,
-  operatorOnly = false,
+  requireManageQueue = false,
 }: {
   children: ReactNode;
-  operatorOnly?: boolean;
+  requireManageQueue?: boolean;
 }) {
   const { hasHydrated, isAuthenticated, user } = useAuth();
   const profile = useCurrentUser(hasHydrated && isAuthenticated);
@@ -36,11 +36,11 @@ function TicketGuard({
       <div role="alert" className="p-8">
         <h1 className="text-xl font-semibold">Ticket access denied</h1>
         <p className="mt-2 text-muted-foreground">
-          Ticket access requires an authorized Operator or Technician.
+          You do not have permission to access Tickets.
         </p>
       </div>
     );
-  if (operatorOnly && !access.operator)
+  if (requireManageQueue && !access.canViewAllQueue)
     return (
       <p className="p-8">
         <Link className="text-cyan underline" href="/tickets/me">
@@ -55,7 +55,7 @@ export function OperatorTicketRouteGuard({
 }: {
   children: ReactNode;
 }) {
-  return <TicketGuard operatorOnly>{children}</TicketGuard>;
+  return <TicketGuard requireManageQueue>{children}</TicketGuard>;
 }
 export function AssignedTicketRouteGuard({
   children,

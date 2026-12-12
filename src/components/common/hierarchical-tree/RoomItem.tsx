@@ -3,18 +3,22 @@
 import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
 import { ChevronDown, ChevronRight, Layers, Pencil } from 'lucide-react';
 import type { Room } from '@/types/asset-topology';
-import type { AssetApiRack } from '@/types/assets';
+import type { AssetApiAsset, AssetApiRack } from '@/types/assets';
 import { RackItem } from './RackItem';
+import type { TreeSelectionMode } from './types';
 
 interface RoomItemProps {
   room: Room;
   siteId: string;
   maxLevel: 'rack' | 'node';
+  selectionMode: TreeSelectionMode;
   racks: AssetApiRack[];
   /** Lower-cased search text; empty when not searching. */
   query: string;
   /** True when the parent Site name already matches the search. */
   parentMatches: boolean;
+  matchedNodeRackIds: Set<string>;
+  matchedNodesByRack: Map<string, AssetApiAsset[]>;
   openNodes: Record<string, boolean>;
   onToggle: (_key: string, _currentlyOpen: boolean) => void;
   enableTopologyActions: boolean;
@@ -24,9 +28,12 @@ export function RoomItem({
   room,
   siteId,
   maxLevel,
+  selectionMode,
   racks,
   query,
   parentMatches,
+  matchedNodeRackIds,
+  matchedNodesByRack,
   openNodes,
   onToggle,
   enableTopologyActions,
@@ -47,7 +54,11 @@ export function RoomItem({
   const showAllRacks = !query || parentMatches || roomMatches;
   const visibleRacks = showAllRacks
     ? racks
-    : racks.filter((rack) => rack.name.toLowerCase().includes(query));
+    : racks.filter(
+        (rack) =>
+          rack.name.toLowerCase().includes(query) ||
+          matchedNodeRackIds.has(rack.id)
+      );
 
   const containsSelectedRack =
     !!selectedRackId && racks.some((rack) => rack.id === selectedRackId);
@@ -58,12 +69,17 @@ export function RoomItem({
       (!!query && !showAllRacks && visibleRacks.length > 0));
 
   const isActive =
+    selectionMode === 'topology' &&
     selectedRoomId === room.id &&
     !selectedRackId &&
     !selectedAssetId &&
     !selectedNodeCode;
 
   const handleRoomClick = () => {
+    if (selectionMode === 'monitoring') {
+      onToggle(room.id, roomOpen);
+      return;
+    }
     if (isActive) {
       setSelectedSiteId(siteId);
       return;
@@ -143,6 +159,9 @@ export function RoomItem({
               siteId={siteId}
               roomId={room.id}
               maxLevel={maxLevel}
+              query={query}
+              parentMatches={showAllRacks}
+              matchedNodes={matchedNodesByRack.get(rack.id)}
               openNodes={openNodes}
               onToggle={onToggle}
             />

@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/hooks/auth/use-auth';
-import type { IamRoleCode } from '@/types/iam';
+import { getDefaultHomePath } from '@/lib/auth/auth-permissions';
 
 export default function ForbiddenPage() {
   const { user } = useAuth();
-  const returnHref = user ? getRoleHomePath(user.role) : '/login';
+  const returnHref = user ? getDefaultHomePath(user) : '/login';
 
   return (
     <main className="blueprint-grid flex min-h-dvh items-center justify-center bg-background px-6 py-12 text-foreground">
@@ -35,15 +35,4 @@ export default function ForbiddenPage() {
       </section>
     </main>
   );
-}
-
-function getRoleHomePath(role: IamRoleCode): string {
-  switch (role) {
-    case 'TECHNICIAN':
-      return '/tickets/me';
-    case 'IT_ADMIN':
-      return '/users';
-    case 'OPERATOR':
-      return '/assets';
-  }
 }

@@ -15,36 +15,44 @@ const ROUTE_PERMISSION_REQUIREMENTS: readonly {
   { path: '/fleet', permissions: ['fleet:read', 'agent:manage'] },
 ];
 
+export function isActivePrincipal(
+  user: IamCurrentPrincipal | null | undefined
+): boolean {
+  return Boolean(
+    user && user.status === 'ACTIVE' && !user.must_change_password
+  );
+}
+
 export function hasPermission(
-  user: IamCurrentPrincipal | null,
+  user: IamCurrentPrincipal | null | undefined,
   permission: IamPermissionCode
 ): boolean {
   return user?.effective_permissions.includes(permission) ?? false;
 }
 
 export function hasAnyPermission(
-  user: IamCurrentPrincipal | null,
+  user: IamCurrentPrincipal | null | undefined,
   permissions: readonly IamPermissionCode[]
 ): boolean {
   return permissions.some((permission) => hasPermission(user, permission));
 }
 
 export function hasAllPermissions(
-  user: IamCurrentPrincipal | null,
+  user: IamCurrentPrincipal | null | undefined,
   permissions: readonly IamPermissionCode[]
 ): boolean {
   return permissions.every((permission) => hasPermission(user, permission));
 }
 
 export function hasRole(
-  user: IamCurrentPrincipal | null,
+  user: IamCurrentPrincipal | null | undefined,
   role: IamRoleCode
 ): boolean {
   return user?.role === role;
 }
 
 export function hasAnyRole(
-  user: IamCurrentPrincipal | null,
+  user: IamCurrentPrincipal | null | undefined,
   roles: readonly IamRoleCode[]
 ): boolean {
   return roles.some((role) => hasRole(user, role));
@@ -70,14 +78,56 @@ export function getRequiredRoutePermissions(
   return requirement?.permissions ?? null;
 }
 
+function isTicketPath(pathname: string): boolean {
+  return pathname === '/tickets' || pathname.startsWith('/tickets/');
+}
+
 export function canAccessRoutePath(
-  user: IamCurrentPrincipal | null,
+  user: IamCurrentPrincipal | null | undefined,
   pathname: string
 ): boolean {
+  if (!user || user.status !== 'ACTIVE') {
+    return false;
+  }
+  // Temporary rule: IT_ADMIN has no Ticket workspace access and redirects to /403
+  if (isTicketPath(pathname) && isAdminUser(user)) {
+    return false;
+  }
   const permissions = getRequiredRoutePermissions(pathname);
   return !permissions || hasAnyPermission(user, permissions);
 }
 
-export function isAdminUser(user: IamCurrentPrincipal | null): boolean {
+export function canAccessTicketNotifications(
+  user: IamCurrentPrincipal | null | undefined
+): boolean {
+  return (
+    isActivePrincipal(user) &&
+    !isAdminUser(user) &&
+    hasPermission(user, 'ticket:read')
+  );
+}
+
+export function getDefaultHomePath(
+  user: IamCurrentPrincipal | null | undefined
+): string {
+  if (!user) return '/login';
+  if (user.must_change_password) return '/change-password';
+  if (user.status !== 'ACTIVE') return '/403';
+
+  if (hasPermission(user, 'user:read')) return '/users';
+  if (hasPermission(user, 'asset:read')) return '/assets';
+  if (hasPermission(user, 'monitoring:read')) return '/monitoring';
+  if (!isAdminUser(user) && hasPermission(user, 'ticket:read')) {
+    return hasAnyPermission(user, ['ticket:manage', 'ticket:create'])
+      ? '/tickets'
+      : '/tickets/me';
+  }
+  if (hasAnyPermission(user, ['fleet:read', 'agent:manage'])) return '/fleet';
+  return '/';
+}
+
+export function isAdminUser(
+  user: IamCurrentPrincipal | null | undefined
+): boolean {
   return hasRole(user, 'IT_ADMIN');
 }

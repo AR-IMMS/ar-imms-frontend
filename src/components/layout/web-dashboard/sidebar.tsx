@@ -108,9 +108,17 @@ function buildSections(user: IamCurrentPrincipal | null): NavSection[] {
     .map((section) => ({
       ...section,
       items: section.items.flatMap((item) => {
-        if (item.to === '/tickets')
+        if (!canAccessRoutePath(user, item.to)) return [];
+        if (item.to === '/tickets') {
           return ticketTarget ? [{ ...item, to: ticketTarget }] : [];
-        return canAccessRoutePath(user, item.to) ? [item] : [];
+        }
+        if (item.children?.length) {
+          const children = item.children.filter((child) =>
+            canAccessRoutePath(user, child.to)
+          );
+          return children.length ? [{ ...item, children }] : [];
+        }
+        return [item];
       }),
     }))
     .filter((section) => section.items.length > 0);

@@ -5,6 +5,7 @@ import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/u
 import { useAssetListQuery } from '@/hooks/asset/use-asset-queries';
 import { ChevronDown, ChevronRight, Server } from 'lucide-react';
 import { useRouter, usePathname } from 'next/navigation';
+import type { AssetApiAsset } from '@/types/assets';
 import { NodeItem } from './NodeItem';
 import { NodeLeaf, RackGroup } from './types';
 
@@ -13,6 +14,9 @@ interface RackItemProps {
   siteId: string;
   roomId: string;
   maxLevel: 'rack' | 'node';
+  query: string;
+  parentMatches: boolean;
+  matchedNodes?: AssetApiAsset[];
   openNodes: Record<string, boolean>;
   onToggle: (_key: string, _currentlyOpen: boolean) => void;
 }
@@ -27,6 +31,9 @@ export function RackItem({
   siteId,
   roomId,
   maxLevel,
+  query,
+  parentMatches,
+  matchedNodes,
   openNodes,
   onToggle,
 }: RackItemProps) {
@@ -50,21 +57,30 @@ export function RackItem({
   const isActive =
     selectedRackId === rack.id && !selectedAssetId && !selectedNodeCode;
   const isExpandable = maxLevel === 'node';
+  const hasMatchedNodes = Boolean(matchedNodes && matchedNodes.length > 0);
+  const rackMatches =
+    Boolean(query) && rack.displayName.toLowerCase().includes(query);
+  const useMatchedNodesOnly =
+    Boolean(query) && hasMatchedNodes && !parentMatches && !rackMatches;
   const rackOpen =
-    isExpandable && (openNodes[rack.id] ?? selectedRackId === rack.id);
+    isExpandable &&
+    (openNodes[rack.id] ??
+      (selectedRackId === rack.id || (Boolean(query) && hasMatchedNodes)));
 
   const nodesQuery = useAssetListQuery(
     { rack_id: rack.id, page_size: 100 },
-    isExpandable && rackOpen
+    isExpandable && rackOpen && !useMatchedNodesOnly
   );
-  const nodes = useMemo<NodeLeaf[]>(
-    () =>
-      (nodesQuery.data?.data ?? []).map((asset) => ({
-        id: asset.id,
-        displayName: asset.name,
-      })),
-    [nodesQuery.data]
-  );
+  const nodes = useMemo<NodeLeaf[]>(() => {
+    const source = useMatchedNodesOnly
+      ? (matchedNodes ?? [])
+      : (nodesQuery.data?.data ?? []);
+    return source.map((asset) => ({
+      id: asset.id,
+      displayName: asset.name,
+    }));
+  }, [useMatchedNodesOnly, matchedNodes, nodesQuery.data]);
+  const isLoadingNodes = !useMatchedNodesOnly && nodesQuery.isLoading;
 
   const handleRackClick = () => {
     if (isActive) {
@@ -139,10 +155,10 @@ export function RackItem({
 
       {rackOpen && (
         <div className="ml-3 mt-0.5 space-y-0.5 border-l border-border pl-2.5">
-          {nodesQuery.isLoading && (
+          {isLoadingNodes && (
             <div className="h-7 rounded-md bg-surface-2 animate-pulse" />
           )}
-          {!nodesQuery.isLoading && nodes.length === 0 && (
+          {!isLoadingNodes && nodes.length === 0 && (
             <p className="px-2 py-1 text-xs text-muted-foreground">
               No nodes placed
             </p>

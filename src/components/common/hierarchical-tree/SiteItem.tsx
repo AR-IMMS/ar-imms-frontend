@@ -5,14 +5,18 @@ import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/u
 import { useRoomsQuery } from '@/hooks/asset/use-asset-topology-queries';
 import { ChevronDown, ChevronRight, MapPin, Pencil, Plus } from 'lucide-react';
 import type { Site } from '@/types/asset-topology';
-import type { AssetApiRack } from '@/types/assets';
+import type { AssetApiAsset, AssetApiRack } from '@/types/assets';
 import { RoomItem } from './RoomItem';
+import type { TreeSelectionMode } from './types';
 
 interface SiteItemProps {
   site: Site;
   maxLevel: 'rack' | 'node';
+  selectionMode: TreeSelectionMode;
   query: string;
   racksByRoom: Map<string, AssetApiRack[]>;
+  matchedNodeRackIds: Set<string>;
+  matchedNodesByRack: Map<string, AssetApiAsset[]>;
   openNodes: Record<string, boolean>;
   onToggle: (_key: string, _currentlyOpen: boolean) => void;
   enableTopologyActions: boolean;
@@ -24,8 +28,11 @@ const ACTION_BTN =
 export function SiteItem({
   site,
   maxLevel,
+  selectionMode,
   query,
   racksByRoom,
+  matchedNodeRackIds,
+  matchedNodesByRack,
   openNodes,
   onToggle,
   enableTopologyActions,
@@ -60,11 +67,13 @@ export function SiteItem({
       rooms.filter((room) => {
         if (siteMatches) return true;
         if (room.name.toLowerCase().includes(query)) return true;
-        return (racksByRoom.get(room.id) ?? []).some((rack) =>
-          rack.name.toLowerCase().includes(query)
+        return (racksByRoom.get(room.id) ?? []).some(
+          (rack) =>
+            rack.name.toLowerCase().includes(query) ||
+            matchedNodeRackIds.has(rack.id)
         );
       }),
-    [rooms, siteMatches, query, racksByRoom]
+    [rooms, siteMatches, query, racksByRoom, matchedNodeRackIds]
   );
 
   const containsSelectedRack =
@@ -81,6 +90,7 @@ export function SiteItem({
       (!!query && !siteMatches && visibleRooms.length > 0));
 
   const isActive =
+    selectionMode === 'topology' &&
     selectedSiteId === site.id &&
     !selectedRoomId &&
     !selectedRackId &&
@@ -97,6 +107,10 @@ export function SiteItem({
   }
 
   const handleSiteClick = () => {
+    if (selectionMode === 'monitoring') {
+      onToggle(site.id, siteOpen);
+      return;
+    }
     if (isActive) {
       resetSelection();
       return;
@@ -191,9 +205,12 @@ export function SiteItem({
               room={room}
               siteId={site.id}
               maxLevel={maxLevel}
+              selectionMode={selectionMode}
               racks={racksByRoom.get(room.id) ?? []}
               query={query}
               parentMatches={siteMatches}
+              matchedNodeRackIds={matchedNodeRackIds}
+              matchedNodesByRack={matchedNodesByRack}
               openNodes={openNodes}
               onToggle={onToggle}
               enableTopologyActions={enableTopologyActions}

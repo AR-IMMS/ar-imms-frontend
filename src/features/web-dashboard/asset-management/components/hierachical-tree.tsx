@@ -9,7 +9,10 @@ export default function HierarchicalTreeSidebar() {
   return (
     <CommonHierarchicalTree
       maxLevel="rack"
-      searchPlaceholder="Search sites, rooms, racks…"
+      selectionMode="topology"
+      nodeSearchScope="all"
+      includeArchivedInSearch
+      searchPlaceholder="Search sites, rooms, racks, nodes…"
       enableTopologyActions={canManageAssets}
       hideCollapseButton
       resetOnUnmount={false}

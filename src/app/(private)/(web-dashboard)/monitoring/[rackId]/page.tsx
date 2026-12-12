@@ -25,6 +25,7 @@ export default function RackMonitoringPage({ params }: Props) {
         selectedSiteCode: siteCode || '',
         selectedRoomCode: roomCode || '',
         selectedRackId: rackId,
+        selectedAssetId: null,
         selectedNodeCode: null,
       });
     }

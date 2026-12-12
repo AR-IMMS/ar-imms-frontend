@@ -36,7 +36,8 @@ export function useAssetModelListQuery(
 
 export function useAssetListQuery(
   params: AssetApiListParams = {},
-  enabled = true
+  enabled = true,
+  options?: { suppressErrorToast?: boolean }
 ) {
   return useQuery({
     queryKey: queryKeys.asset.assets.list(params),
@@ -44,6 +45,9 @@ export function useAssetListQuery(
     enabled,
     staleTime: DEFAULT_STALE_TIME,
     placeholderData: keepPreviousData,
+    ...(options?.suppressErrorToast
+      ? { meta: { suppressErrorToast: true } }
+      : {}),
   });
 }
 
@@ -129,7 +133,8 @@ export function useNodeLifecycleOperationsQuery(
 
 export function useRackListQuery(
   params: AssetApiRackListParams = {},
-  enabled = true
+  enabled = true,
+  options?: { suppressErrorToast?: boolean }
 ) {
   return useQuery({
     queryKey: queryKeys.asset.racks.list(params),
@@ -137,6 +142,9 @@ export function useRackListQuery(
     enabled,
     staleTime: DEFAULT_STALE_TIME,
     placeholderData: keepPreviousData,
+    ...(options?.suppressErrorToast
+      ? { meta: { suppressErrorToast: true } }
+      : {}),
   });
 }
 

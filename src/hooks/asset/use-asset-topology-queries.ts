@@ -62,14 +62,27 @@ export interface RetiredRoomWithSite extends Room {
   siteName: string;
 }
 
-export function useAllRetiredRoomsQuery(sites: Site[], enabled = true) {
+export function useAllRetiredRoomsQuery(
+  sites: Site[],
+  enabled = true,
+  search?: string,
+  options?: { suppressErrorToast?: boolean }
+) {
+  const normalizedSearch = search?.trim() || undefined;
   const queries = useQueries({
     queries: sites.map((site) => ({
-      queryKey: queryKeys.assetTopology.rooms(site.id, undefined, 'RETIRED'),
+      queryKey: queryKeys.assetTopology.rooms(
+        site.id,
+        normalizedSearch,
+        'RETIRED'
+      ),
       queryFn: () =>
-        assetTopologyService.listRooms(site.id, undefined, 'RETIRED'),
+        assetTopologyService.listRooms(site.id, normalizedSearch, 'RETIRED'),
       enabled: Boolean(enabled && site.id),
       staleTime: DEFAULT_STALE_TIME,
+      ...(options?.suppressErrorToast
+        ? { meta: { suppressErrorToast: true } }
+        : {}),
     })),
   });
 
@@ -84,6 +97,12 @@ export function useAllRetiredRoomsQuery(sites: Site[], enabled = true) {
   return {
     rooms,
     isLoading: queries.some((query) => query.isLoading),
+    isError: queries.some((query) => query.isError),
+    refetch: () => {
+      for (const query of queries) {
+        void query.refetch();
+      }
+    },
   };
 }
 

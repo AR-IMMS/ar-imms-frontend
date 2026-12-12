@@ -99,7 +99,7 @@ export default function TicketDetailPanel({ ticket }: { ticket: Ticket }) {
   const [editor, setEditor] = useState<TicketAction | null>(null);
   const owner = useTicketOwnerQuery(
     ticket,
-    access.close || (access.reopen && !access.operator)
+    access.close || (access.reopen && !access.manage)
   );
   const links = useTicketLinksQuery(ticket.id, access.read);
   const articles = useTicketArticlesQuery(ticket.id, access.read);
@@ -112,7 +112,7 @@ export default function TicketDetailPanel({ ticket }: { ticket: Ticket }) {
     !owner.isFetching;
   const canReopen =
     access.reopen &&
-    (access.operator ||
+    (access.manage ||
       (owner.data === true && !owner.isError && !owner.isFetching));
   const actionButton = (action: TicketAction, primary = false) => {
     const Icon = actionIcons[action];
