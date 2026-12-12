@@ -1,19 +1,22 @@
 import type { Metadata } from 'next';
-import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import Providers from './providers';
 
-const ibmPlexSans = IBM_Plex_Sans({
+const ibmPlexSans = localFont({
+  src: './fonts/ibm-plex-sans.woff2',
   variable: '--font-ibm-plex-sans',
-  subsets: ['latin', 'vietnamese'],
-  weight: ['400', '500', '600', '700'],
+  weight: '400 700',
+  style: 'normal',
   display: 'swap',
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
+const ibmPlexMono = localFont({
+  src: './fonts/ibm-plex-mono.woff2',
+  adjustFontFallback: false,
   variable: '--font-ibm-plex-mono',
-  subsets: ['latin', 'vietnamese'],
-  weight: ['400', '500', '600', '700'],
+  weight: '400 700',
+  style: 'normal',
   display: 'swap',
 });
 
