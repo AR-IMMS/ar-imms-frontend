@@ -26,6 +26,7 @@ import {
   useTicketArticlesQuery,
   useTicketLinksQuery,
   useTicketOwnerQuery,
+  useTicketResponsibilityNames,
 } from '@/hooks/tickets/use-ticket-queries';
 import { useTicketOperation } from '@/hooks/tickets/use-ticket-mutations';
 import { useAuth } from '@/hooks/auth/use-auth';
@@ -97,6 +98,7 @@ export default function TicketDetailPanel({ ticket }: { ticket: Ticket }) {
     useTicketPriorities().data ?? []
   );
   const access = ticketAccess(user);
+  const responsibilities = useTicketResponsibilityNames(ticket.id, access.read);
   const [editor, setEditor] = useState<TicketAction | null>(null);
   const owner = useTicketOwnerQuery(
     ticket,
@@ -375,11 +377,22 @@ export default function TicketDetailPanel({ ticket }: { ticket: Ticket }) {
                 {[
                   [
                     'Business Owner',
-                    owner.data === true && !owner.isError && !owner.isFetching
-                      ? 'You are the Business Owner'
-                      : 'Identity unavailable',
+                    responsibilities.data?.business_owner_name ??
+                      (owner.data === true &&
+                      !owner.isError &&
+                      !owner.isFetching
+                        ? 'You are the Business Owner'
+                        : responsibilities.isLoading
+                          ? 'Loading...'
+                          : 'Identity unavailable'),
                   ],
-                  ['Assignee', 'Identity unavailable'],
+                  [
+                    'Assignee',
+                    responsibilities.data?.assignee_name ??
+                      (responsibilities.isLoading
+                        ? 'Loading...'
+                        : 'Identity unavailable'),
+                  ],
                 ].map(([label, value]) => (
                   <div
                     key={label}

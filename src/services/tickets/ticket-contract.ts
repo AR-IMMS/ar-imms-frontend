@@ -28,6 +28,14 @@ export function parseStateIds(value?: string): StateIds | null {
 export const configuredStates = parseStateIds(
   process.env.NEXT_PUBLIC_TICKET_STATE_IDS
 );
+function stateFor(id: number, states: StateIds | null): TicketState | null {
+  return ticketStates.find((state) => states?.[state] === id) ?? null;
+}
+export function withStateCatalog(ticket: Ticket, states?: StateIds): Ticket {
+  return states
+    ? { ...ticket, state: stateFor(ticket.stateId, states) }
+    : ticket;
+}
 export function mapTicket(value: unknown, states = configuredStates): Ticket {
   const dto = ticketDto.parse(value);
   return {
@@ -35,8 +43,7 @@ export function mapTicket(value: unknown, states = configuredStates): Ticket {
     number: dto.number,
     title: dto.title,
     stateId: dto.state_id,
-    state:
-      ticketStates.find((state) => states?.[state] === dto.state_id) ?? null,
+    state: stateFor(dto.state_id, states),
     priorityId: dto.priority_id,
     createdAt: dto.created_at,
     updatedAt: dto.updated_at,
