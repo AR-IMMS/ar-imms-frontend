@@ -34,7 +34,7 @@ import {
 } from './lib/ticket-ui';
 
 const iconButton =
-  'inline-grid size-8 place-items-center rounded-lg border border-border text-cyan-ice transition hover:border-cyan/60 hover:bg-cyan/10 focus-visible:outline-2 focus-visible:outline-cyan';
+  'inline-grid size-8 place-items-center rounded-lg border border-border text-primary transition hover:border-cyan/60 hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring';
 
 function TicketBadges({ ticket }: { ticket: Ticket }) {
   const priority = ticketPriority(
@@ -74,7 +74,7 @@ function TicketQuickView({ id, onClose }: { id: number; onClose: () => void }) {
         ) : (
           <>
             <div>
-              <p className="label-mono text-cyan">#{detail.data.number}</p>
+              <p className="label-mono text-primary">#{detail.data.number}</p>
               <h3 className="mb-3 mt-1 break-words text-xl font-semibold">
                 {detail.data.title}
               </h3>
@@ -124,7 +124,6 @@ export default function TicketListView({
       ? { ...filters, business_owner_user_id: user?.id }
       : { ...filters, assignee_user_id: user?.id }
     : filters;
-  const catalog = useTicketPriorities();
   const query = useTicketsQuery(criteria);
   const tickets = query.data?.pages.flatMap((page) => page.items) ?? [];
   const responsibility = mine
@@ -142,7 +141,7 @@ export default function TicketListView({
     {
       label: 'Loaded',
       count: tickets.length,
-      color: 'text-cyan',
+      color: 'text-primary',
       icon: Layers,
     },
     {
@@ -168,7 +167,7 @@ export default function TicketListView({
     <section aria-label="Ticket queue" className="flex min-w-0 flex-col gap-5">
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <p className="label-mono text-[10px] text-muted-foreground">
+          <p className="label-mono text-xs text-muted-foreground">
             Loaded results only
           </p>
           {mine && (
@@ -193,24 +192,18 @@ export default function TicketListView({
             </label>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border md:grid-cols-4">
           {stats.map(({ label, count, color, icon: Icon }) => (
-            <div
-              key={label}
-              className={
-                panelClass +
-                ' relative overflow-hidden bg-gradient-to-br from-surface-2/70 to-surface-1/55 p-3 sm:p-4'
-              }
-            >
+            <div key={label} className={'min-w-0 bg-surface-1 p-3 sm:px-4'}>
               <div className="flex items-center justify-between gap-2">
-                <span className="label-mono text-[10px] text-muted-foreground">
+                <span className="label-mono text-xs text-muted-foreground">
                   {label}
                 </span>
                 <Icon className={'size-4 ' + color} aria-hidden />
               </div>
               <div
                 className={
-                  'mt-2 font-mono text-2xl font-bold tabular-nums ' + color
+                  'mt-1 font-mono text-xl font-semibold tabular-nums ' + color
                 }
               >
                 {query.isSuccess &&
@@ -229,14 +222,14 @@ export default function TicketListView({
         showAssignee={!mine}
         showOwner={!mine}
       />
-      <div className={panelClass + ' min-h-[16rem] overflow-hidden'}>
+      <div className={panelClass + ' overflow-hidden'}>
         {query.isPending ? (
           <div role="status" className="space-y-3 p-4">
             <span className="sr-only">Loading Tickets</span>
             {[0, 1, 2].map((row) => (
               <div
                 key={row}
-                className="h-16 animate-pulse rounded-lg border border-border/60 bg-background/60"
+                className="h-12 animate-pulse rounded-lg border border-border/60 bg-surface-2"
               />
             ))}
           </div>
@@ -251,57 +244,58 @@ export default function TicketListView({
             </button>
           </div>
         ) : !tickets.length ? (
-          <div className="grid justify-items-center p-8 text-center">
-            <Inbox className="mb-2 size-6 text-cyan-ice" aria-hidden />
+          <div className="grid min-h-40 content-center justify-items-center p-8 text-center">
+            <Inbox className="mb-2 size-6 text-primary" aria-hidden />
             <h2 className="font-semibold">No Tickets found</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               Try changing the filters or refreshing the list.
             </p>
           </div>
         ) : (
-          <>
+          <div role="table" aria-label="Tickets">
             <div
-              aria-hidden
-              className="label-mono hidden grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_5.5rem] gap-4 border-b border-border bg-surface-2/45 px-5 py-3 text-[10px] text-muted-foreground lg:grid"
+              role="row"
+              className="label-mono sr-only grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_5.5rem] gap-4 border-b border-border bg-surface-2 text-xs text-muted-foreground lg:not-sr-only lg:grid lg:px-5 lg:py-2.5"
             >
-              <span>Ticket</span>
-              <span>Priority / State</span>
-              <span>Context / Updated</span>
-              <span className="text-right">Actions</span>
+              <span role="columnheader">Ticket</span>
+              <span role="columnheader">Priority / State</span>
+              <span role="columnheader">Context / Updated</span>
+              <span role="columnheader" className="text-right">
+                Actions
+              </span>
             </div>
-            <ul aria-label="Tickets" className="divide-y divide-border/70">
+            <div role="rowgroup" className="divide-y divide-border/70">
               {tickets.map((ticket) => (
-                <li
+                <div
+                  role="row"
                   key={ticket.id}
-                  className="group grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 px-3 py-4 transition hover:bg-cyan/5 sm:px-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_5.5rem] lg:gap-4"
+                  className="group grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 px-3 py-3 transition-colors hover:bg-surface-2 sm:px-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_5.5rem] lg:gap-4"
                 >
-                  <div className="flex min-w-0 items-stretch gap-3">
-                    <span
-                      aria-hidden
-                      className={
-                        'my-1 w-1 shrink-0 rounded-full ' +
-                        ticketPriority(ticket.priorityId, catalog.data ?? [])
-                          .rail
-                      }
-                    />
+                  <div role="cell" className="flex min-w-0 items-stretch gap-3">
                     <Link
                       href={'/tickets/' + ticket.id}
-                      className="block min-w-0 rounded focus-visible:outline-2 focus-visible:outline-cyan"
+                      className="block min-w-0 rounded focus-visible:outline-2 focus-visible:outline-ring"
                     >
-                      <span className="block font-mono text-xs text-cyan">
+                      <span className="block font-mono text-xs text-primary">
                         #{ticket.number}
                       </span>
-                      <span className="block break-words text-sm font-semibold group-hover:text-cyan-ice">
+                      <span className="block break-words text-sm font-semibold group-hover:text-primary">
                         {ticket.title}
                       </span>
                     </Link>
                   </div>
-                  <div className="col-start-1 row-start-2 lg:col-start-auto lg:row-start-auto">
+                  <div
+                    role="cell"
+                    className="col-start-1 row-start-2 lg:col-start-auto lg:row-start-auto"
+                  >
                     <TicketBadges ticket={ticket} />
                   </div>
-                  <div className="col-start-1 row-start-3 min-w-0 text-xs lg:col-start-auto lg:row-start-auto">
+                  <div
+                    role="cell"
+                    className="col-start-1 row-start-3 min-w-0 text-xs lg:col-start-auto lg:row-start-auto"
+                  >
                     {responsibility && (
-                      <p className="mb-1 font-medium text-cyan-ice">
+                      <p className="mb-1 font-medium text-primary">
                         {responsibility}
                       </p>
                     )}
@@ -312,7 +306,10 @@ export default function TicketListView({
                       {formatDateTime(ticket.updatedAt)}
                     </time>
                   </div>
-                  <div className="col-start-2 row-start-1 flex flex-wrap justify-end gap-1.5 lg:col-start-auto lg:row-start-auto">
+                  <div
+                    role="cell"
+                    className="col-start-2 row-start-1 flex flex-wrap justify-end gap-1.5 lg:col-start-auto lg:row-start-auto"
+                  >
                     <button
                       type="button"
                       aria-label={'Quick view Ticket ' + ticket.number}
@@ -331,14 +328,14 @@ export default function TicketListView({
                       <ArrowUpRight className="size-4" aria-hidden />
                     </Link>
                   </div>
-                </li>
+                </div>
               ))}
-            </ul>
-          </>
+            </div>
+          </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+        <p className="font-mono text-xs tabular-nums text-muted-foreground">
           {query.isSuccess ? String(tickets.length) + ' loaded' : ''}
         </p>
         <div className="flex flex-wrap gap-2">

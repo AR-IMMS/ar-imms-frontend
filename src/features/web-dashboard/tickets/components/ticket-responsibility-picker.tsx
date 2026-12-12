@@ -53,11 +53,11 @@ export default function TicketResponsibilityPicker({
       ? [value, ...people]
       : people;
   return (
-    <div className="min-w-0 space-y-3 rounded-xl border border-cyan/15 bg-background/25 p-3">
+    <div className="min-w-0 space-y-3 rounded-lg border border-border bg-surface-2 p-3">
       <p className="flex items-center gap-2 text-sm font-semibold">
-        <UserRound className="size-4 text-cyan" aria-hidden />
+        <UserRound className="size-4 text-primary" aria-hidden />
         {label}
-        {required && <span className="text-cyan">*</span>}
+        {required && <span className="text-primary">*</span>}
       </p>
       <label className="relative block">
         <span className="sr-only">Search {label} directory</span>
@@ -99,7 +99,7 @@ export default function TicketResponsibilityPicker({
       {waiting && (
         <div
           role="status"
-          className="h-4 animate-pulse rounded bg-cyan/10 text-xs text-muted-foreground"
+          className="h-4 animate-pulse rounded bg-primary/10 text-xs text-muted-foreground"
         >
           Searching eligible users...
         </div>
@@ -134,10 +134,10 @@ export default function TicketResponsibilityPicker({
         </button>
       )}
       {value && (
-        <div className="flex items-center gap-2 rounded-md border border-cyan/20 bg-cyan/10 p-2">
+        <div className="flex items-center gap-2 rounded-md border border-border bg-primary/10 p-2">
           <span
             aria-hidden
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-cyan/15 text-xs text-cyan"
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/15 text-xs text-primary"
           >
             {personLabel(value)
               .split(/\s+/)
@@ -157,7 +157,7 @@ export default function TicketResponsibilityPicker({
           <button
             type="button"
             aria-label={'Clear ' + label}
-            className="rounded p-1 hover:bg-cyan/15"
+            className="rounded p-1 hover:bg-primary/15"
             onClick={() => onChange(null)}
           >
             <X className="size-4" aria-hidden />

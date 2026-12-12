@@ -25,14 +25,9 @@ export default function TicketManagementPage({
   const archived = manager && search.get('view') === 'archived';
   const canCreate = mode === 'all' && ticketAccess(user).create;
   return (
-    <div className="ticket-readable h-full min-h-0 overflow-y-auto overscroll-contain">
-      <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8 xl:px-10">
+    <div className="ticket-readable h-full min-h-0 overflow-y-auto overscroll-contain bg-background">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 py-5 sm:px-6">
         <Header
-          eyebrow={
-            mode === 'all'
-              ? 'Operator // Ticket Control'
-              : 'Technician // Assigned Work'
-          }
           title={mode === 'all' ? 'Ticket Management' : 'My Tickets'}
           subtitle={
             mode === 'all'
@@ -61,13 +56,18 @@ export default function TicketManagementPage({
           </p>
         )}
         {manager && (
-          <nav aria-label="Ticket views" className="flex flex-wrap gap-2">
+          <nav
+            aria-label="Ticket views"
+            className="flex w-fit max-w-full flex-wrap gap-1 rounded-lg border border-border bg-surface-2 p-1"
+          >
             <Link
               aria-current={!archived ? 'page' : undefined}
               href="/tickets"
               className={
                 secondaryButton +
-                (!archived ? ' border-cyan/50 bg-cyan/10' : '')
+                (!archived
+                  ? ' border-primary/40 bg-surface-3 text-primary'
+                  : '')
               }
             >
               Active workspace
@@ -76,7 +76,8 @@ export default function TicketManagementPage({
               aria-current={archived ? 'page' : undefined}
               href="/tickets?view=archived"
               className={
-                secondaryButton + (archived ? ' border-cyan/50 bg-cyan/10' : '')
+                secondaryButton +
+                (archived ? ' border-primary/40 bg-surface-3 text-primary' : '')
               }
             >
               Archived Tickets

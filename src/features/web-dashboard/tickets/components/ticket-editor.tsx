@@ -184,7 +184,7 @@ export default function TicketEditor({
     <label className="grid gap-1.5 text-sm font-medium">
       <span>
         {label}
-        {options.required && <span className="text-cyan"> *</span>}
+        {options.required && <span className="text-primary"> *</span>}
       </span>
       {options.long ? (
         <textarea
@@ -340,7 +340,7 @@ export default function TicketEditor({
                     {priorityOptions.length ? (
                       <fieldset className="grid grid-cols-2 gap-2">
                         <legend className="mb-2 text-sm font-medium">
-                          Priority <span className="text-cyan">*</span>
+                          Priority <span className="text-primary">*</span>
                         </legend>
                         {priorityOptions.map((item) => (
                           <label
@@ -401,7 +401,7 @@ export default function TicketEditor({
                 })}
               {needsDirectory && (
                 <section className="min-w-0 space-y-3">
-                  <p className="label-mono text-[10px] text-cyan-ice">
+                  <p className="label-mono text-xs text-primary">
                     Responsibilities
                   </p>
                   {action === 'responsibilities' && (
@@ -491,7 +491,7 @@ export default function TicketEditor({
             />
           )}
         </div>
-        <footer className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-cyan/15 bg-surface-1 px-5 py-4">
+        <footer className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-border bg-surface-1 px-5 py-4">
           <button
             className={secondaryButton}
             type="button"

@@ -76,7 +76,7 @@ function EvidenceImage({
     <div
       ref={ref}
       className={
-        'relative min-w-0 overflow-hidden rounded-xl bg-background/50 ' +
+        'relative min-w-0 overflow-hidden rounded-lg bg-surface-2 ' +
         (expanded ? 'h-[65vh]' : 'h-28')
       }
     >
@@ -125,11 +125,11 @@ function EvidenceCard({
   });
   const image = item.mime_type.startsWith('image/');
   return (
-    <li className="min-w-0 space-y-2 rounded-xl border border-border bg-background/35 p-3">
+    <li className="min-w-0 space-y-2 rounded-lg border border-border bg-surface-2 p-3">
       {image ? (
         <EvidenceImage ticketId={ticketId} item={item} />
       ) : (
-        <div className="grid h-28 place-items-center rounded-xl border border-amber/20 bg-amber/5 text-amber">
+        <div className="grid h-28 place-items-center rounded-lg border border-amber/20 bg-amber/5 text-amber">
           <FileText className="size-8" aria-hidden />
           <span className="sr-only">PDF document</span>
         </div>
@@ -241,7 +241,7 @@ export default function TicketEvidenceGallery({
       aria-label="Evidence"
     >
       <div className="flex items-center gap-2">
-        <Paperclip className="size-4 text-cyan" aria-hidden />
+        <Paperclip className="size-4 text-primary" aria-hidden />
         <h2 className="title-display text-sm">Evidence</h2>
       </div>
       {query.isPending ? (
@@ -285,7 +285,7 @@ export default function TicketEvidenceGallery({
       )}
       {enabled && (
         <div
-          className="space-y-3 rounded-xl border border-dashed border-cyan/35 bg-cyan/5 p-4"
+          className="space-y-3 rounded-lg border border-dashed border-cyan/35 bg-primary/5 p-4"
           onDragOver={(event) => {
             event.preventDefault();
           }}
@@ -296,7 +296,7 @@ export default function TicketEvidenceGallery({
           }}
         >
           <div className="flex items-center gap-2 text-sm font-semibold">
-            <UploadCloud className="size-4 text-cyan" aria-hidden />
+            <UploadCloud className="size-4 text-primary" aria-hidden />
             Drop Evidence here or choose a file
           </div>
           <label className="block">
