@@ -11,13 +11,17 @@ Only public URLs and state IDs belong in these settings.
 ```dotenv
 NEXT_PUBLIC_TICKET_API_URL=https://core.example.test
 NEXT_PUBLIC_IDENTITY_API_URL=https://core.example.test
-# Example for the verified PoC. Confirm the state catalog for your environment.
+# Optional fallback for older Core. Confirm the IDs for that environment.
 NEXT_PUBLIC_TICKET_STATE_IDS={"NEW":1,"OPEN":2,"PENDING":3,"CLOSED":4}
 ```
 
 The URL can be an origin or that origin's `/api/v1` base. When omitted, the Ticket URL uses `NEXT_PUBLIC_API_URL` or same-origin requests
 with an approved route to Core. Configure other
-Dashboard services independently. Unknown state IDs appear as IDs and suppress
+Dashboard services independently. Web reads current lifecycle state IDs from
+`GET /api/v1/tickets/metadata/states`. The build-time mapping is a fallback
+for an older Core. Ticket Detail reads current responsibility names at
+`GET /api/v1/tickets/:id/responsibilities` under the same Ticket access policy.
+Unknown state IDs appear as IDs and suppress
 lifecycle actions. Priority IDs are internal request values. The UI reads active labels and colors from Core at `/api/v1/tickets/metadata/priorities`. Unknown priorities show a neutral badge. Create waits for the catalog, and title-only edits are available during a catalog outage.
 
 The dashboard uses the shared IAM session through `/api/v1/auth/{login,refresh,logout,me}`.

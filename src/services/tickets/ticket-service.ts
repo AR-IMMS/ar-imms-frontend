@@ -27,6 +27,7 @@ import {
   mapArticle,
   mapLinks,
   mapTicket,
+  stateIdsSchema,
   ticketQuery,
 } from './ticket-contract';
 import { TICKET_ENDPOINTS as endpoints } from '@/lib/react-query/api-endpoint';
@@ -299,6 +300,17 @@ async function uploadEvidenceBytes(
 
 export const ticketService = {
   list,
+  states: async () =>
+    stateIdsSchema.parse(
+      await httpGet<unknown>(endpoints.TICKETS + '/metadata/states', options())
+    ),
+  responsibilityNames: async (id: number) =>
+    z
+      .object({
+        business_owner_name: z.string().trim().min(1).nullable(),
+        assignee_name: z.string().trim().min(1).nullable(),
+      })
+      .parse(await httpGet<unknown>(endpoints.RESPONSIBILITIES(id), options())),
   notifications: async () =>
     ticketNotificationInbox.parse(
       await httpGet<unknown>('/api/v1/ticket-notifications', options())
