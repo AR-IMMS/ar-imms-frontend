@@ -92,12 +92,12 @@ export default function TicketListFilters({
     >
       <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_1fr_1fr] xl:grid-cols-[minmax(0,2fr)_1fr_1fr_auto]">
         <label className="relative grid gap-1.5">
-          <span className="label-mono text-[10px] text-muted-foreground">
+          <span className="label-mono text-xs text-muted-foreground">
             Search titles
           </span>
           <Search
             aria-hidden
-            className="pointer-events-none absolute bottom-3 left-3 size-4 text-cyan-ice"
+            className="pointer-events-none absolute bottom-3 left-3 size-4 text-primary"
           />
           <input
             name="search"
@@ -108,7 +108,7 @@ export default function TicketListFilters({
           />
         </label>
         <label className="grid gap-1.5">
-          <span className="label-mono text-[10px] text-muted-foreground">
+          <span className="label-mono text-xs text-muted-foreground">
             State
           </span>
           <select
@@ -125,7 +125,7 @@ export default function TicketListFilters({
         <div className="grid gap-1.5">
           <label
             htmlFor={priorityId}
-            className="label-mono text-[10px] text-muted-foreground"
+            className="label-mono text-xs text-muted-foreground"
           >
             Priority
           </label>
@@ -152,7 +152,7 @@ export default function TicketListFilters({
           {!priorities.length && !priorityQuery.isPending && (
             <button
               type="button"
-              className="justify-self-start text-xs text-cyan underline"
+              className="justify-self-start text-xs text-primary underline"
               onClick={() => void priorityQuery.refetch()}
             >
               Retry priorities
@@ -169,7 +169,7 @@ export default function TicketListFilters({
       </div>
       {(showOwner || showAssignee) && (
         <details className="text-sm text-muted-foreground">
-          <summary className="w-fit cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-cyan">
+          <summary className="w-fit cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-ring">
             <SlidersHorizontal className="mr-2 inline size-3.5" aria-hidden />
             Responsibility filters
           </summary>
@@ -196,7 +196,7 @@ export default function TicketListFilters({
           {chips.map((chip) => (
             <span
               key={chip}
-              className="rounded-md border border-cyan/30 bg-cyan/10 px-2 py-1 text-xs text-cyan-ice"
+              className="rounded-md border border-cyan/30 bg-primary/10 px-2 py-1 text-xs text-primary"
             >
               {chip}
             </span>

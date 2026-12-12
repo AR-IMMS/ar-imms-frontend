@@ -23,10 +23,9 @@ export default function TicketInvestigationPage({
   const detail = useTicketDetailQuery(id, valid);
   const status = errorInfo(detail.error).status;
   return (
-    <div className="ticket-readable h-full min-h-0 overflow-y-auto overscroll-contain">
-      <div className="mx-auto flex w-full max-w-[1680px] flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8 xl:px-10">
+    <div className="ticket-readable h-full min-h-0 overflow-y-auto overscroll-contain bg-background">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 py-5 sm:px-6">
         <Header
-          eyebrow="Ticket Management"
           title="Ticket Detail"
           actions={
             <>
@@ -54,12 +53,15 @@ export default function TicketInvestigationPage({
         ) : detail.isPending ? (
           <div
             role="status"
-            className="panel h-40 animate-pulse rounded-2xl p-5"
+            className="h-40 animate-pulse rounded-lg border border-border bg-surface-1 p-5"
           >
-            Loading Ticket?
+            Loading Ticket…
           </div>
         ) : detail.isError ? (
-          <div role="alert" className="panel rounded-2xl p-5">
+          <div
+            role="alert"
+            className="rounded-lg border border-border bg-surface-1 p-5"
+          >
             <p>{ticketError(detail.error)}</p>
             {status !== 404 && status !== 403 && (
               <button

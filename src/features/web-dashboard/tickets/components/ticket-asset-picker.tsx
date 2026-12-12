@@ -54,10 +54,10 @@ export default function TicketAssetPicker({
   return (
     <section
       aria-labelledby={labelId}
-      className="min-w-0 space-y-3 rounded-xl border border-cyan/15 bg-background/30 p-3"
+      className="min-w-0 space-y-3 rounded-lg border border-border bg-surface-2 p-3"
     >
       <div className="flex flex-wrap items-center gap-3">
-        <div className="grid size-10 shrink-0 place-items-center rounded-lg border border-cyan/20 bg-cyan/10 text-cyan">
+        <div className="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-primary/10 text-primary">
           <Box className="size-5" aria-hidden />
         </div>
         <div className="min-w-0 grow">
@@ -84,20 +84,23 @@ export default function TicketAssetPicker({
             return (
               <li
                 key={id}
-                className="flex min-w-0 items-start gap-2 rounded-lg border border-cyan/20 bg-cyan/8 p-2.5"
+                className="flex min-w-0 items-start gap-2 rounded-lg border border-border bg-primary/8 p-2.5"
               >
-                <Box className="mt-0.5 size-4 shrink-0 text-cyan" aria-hidden />
+                <Box
+                  className="mt-0.5 size-4 shrink-0 text-primary"
+                  aria-hidden
+                />
                 <div className="min-w-0 flex-1">
                   <p className="break-words text-xs font-semibold">
                     {asset?.name ?? 'Asset reference'}
                   </p>
-                  <p className="mt-0.5 break-all font-mono text-[10px] text-muted-foreground">
+                  <p className="mt-0.5 break-all font-mono text-xs text-muted-foreground">
                     {asset?.asset_type ?? id}
                   </p>
                 </div>
                 <button
                   type="button"
-                  className="rounded p-1 text-muted-foreground hover:text-critical focus-visible:outline-2 focus-visible:outline-cyan"
+                  className="rounded p-1 text-muted-foreground hover:text-critical focus-visible:outline-2 focus-visible:outline-ring"
                   aria-label={'Remove Asset ' + (asset?.name ?? id)}
                   onClick={() => update(value.filter((item) => item !== id))}
                 >

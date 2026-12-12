@@ -32,12 +32,12 @@ export default function TicketCreatePreview({
   return (
     <aside
       aria-label="Ticket preview"
-      className="min-w-0 border-t border-cyan/15 bg-gradient-to-b from-cyan/5 to-background/45 p-4 sm:p-6 md:border-l md:border-t-0"
+      className="min-w-0 border-t border-border bg-surface-2 p-4 sm:p-6 md:border-l md:border-t-0"
     >
-      <p className="label-mono text-[10px] text-cyan">Creation preview</p>
+      <p className="label-mono text-xs text-primary">Creation preview</p>
       <h3 className="title-display mt-1 text-base">Ticket Preview</h3>
-      <div className="my-4 rounded-2xl border border-cyan/20 bg-background/40 p-4">
-        <span className="mb-3 grid size-11 place-items-center rounded-xl border border-cyan/25 bg-cyan/10 text-cyan">
+      <div className="my-4 rounded-lg border border-border bg-surface-2 p-4">
+        <span className="mb-3 grid size-11 place-items-center rounded-lg border border-border bg-primary/10 text-primary">
           <ClipboardList aria-hidden className="size-5" />
         </span>
         <p className="break-words text-lg font-semibold">
@@ -77,13 +77,13 @@ export default function TicketCreatePreview({
           </div>
           <div>
             <dt className="text-muted-foreground">Business Owner</dt>
-            <dd className="break-all text-cyan-ice">
+            <dd className="break-all text-primary">
               {owner || 'Not selected'}
             </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">Assignee</dt>
-            <dd className="break-all text-cyan-ice">
+            <dd className="break-all text-primary">
               {assignee || 'Not selected'}
             </dd>
           </div>
@@ -105,7 +105,7 @@ export default function TicketCreatePreview({
           </div>
         </dl>
       </div>
-      <p className="label-mono mb-2 text-[10px] text-muted-foreground">
+      <p className="label-mono mb-2 text-xs text-muted-foreground">
         Dispatch readiness
       </p>
       <ul className="grid gap-2">
@@ -114,7 +114,7 @@ export default function TicketCreatePreview({
           return (
             <li
               key={step}
-              className="flex items-center gap-2 rounded-lg border border-border bg-background/25 p-2 text-xs"
+              className="flex items-center gap-2 rounded-lg border border-border bg-surface-2 p-2 text-xs"
             >
               <Icon
                 className={

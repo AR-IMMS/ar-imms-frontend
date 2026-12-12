@@ -31,7 +31,16 @@ export function TicketNotificationCenter() {
 
   return (
     <details
+      data-ticket-blueprint
       className="relative"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !event.currentTarget.open) return;
+
+        event.preventDefault();
+        const panel = event.currentTarget;
+        panel.open = false;
+        panel.querySelector('summary')?.focus();
+      }}
       onToggle={(event) => {
         if (event.currentTarget.open) {
           mark.reset();
@@ -46,24 +55,32 @@ export function TicketNotificationCenter() {
             : 'Ticket notifications'
         }
         title="Ticket notifications"
-        className="relative flex h-9 min-w-9 cursor-pointer list-none items-center justify-center gap-2 rounded-lg border border-border px-2 text-foreground hover:text-cyan focus-visible:outline-2 focus-visible:outline-cyan sm:px-3"
+        className="relative flex h-9 min-w-9 cursor-pointer list-none items-center justify-center gap-2 rounded-lg border border-border px-2 text-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring sm:px-3"
       >
         <Bell aria-hidden="true" className="size-4 shrink-0" />
         <span className="hidden text-xs font-semibold sm:inline">
           Notifications
         </span>
         {unread > 0 && (
-          <span className="absolute -right-1 -top-1 rounded-full bg-cyan px-1 text-[10px] font-bold text-slate-950">
+          <span
+            aria-hidden="true"
+            className="absolute -right-1 -top-1 rounded-full bg-primary px-1.5 font-mono text-xs font-semibold tabular-nums text-primary-foreground"
+          >
             {unread > 9 ? '9+' : unread}
           </span>
         )}
       </summary>
-      <div className="absolute right-0 top-full z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-border bg-surface-1 text-sm shadow-xl">
-        <div className="flex items-center justify-between gap-3 border-b border-border p-3">
+      <div className="ticket-inbox-panel absolute right-0 top-full z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-lg border border-border bg-popover text-sm text-popover-foreground shadow-md">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-2 px-4 py-3">
           <div>
             <h2 className="font-semibold">Ticket notifications</h2>
             {data && (
-              <p className="text-xs text-muted-foreground">{unread} unread</p>
+              <p
+                aria-live="polite"
+                className="font-mono text-xs tabular-nums text-muted-foreground"
+              >
+                {unread} unread
+              </p>
             )}
           </div>
           <button
@@ -76,7 +93,7 @@ export function TicketNotificationCenter() {
                   .map((item) => item.id) ?? []
               )
             }
-            className="text-xs font-semibold text-cyan disabled:opacity-50"
+            className="rounded text-xs font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
           >
             Mark shown read
           </button>
@@ -92,7 +109,7 @@ export function TicketNotificationCenter() {
             <button
               type="button"
               onClick={() => void inbox.refetch()}
-              className="text-cyan underline"
+              className="text-primary underline"
             >
               Retry
             </button>
@@ -114,7 +131,7 @@ export function TicketNotificationCenter() {
             </p>
           </div>
         )}
-        <ul className="max-h-96 divide-y divide-border overflow-y-auto">
+        <ul className="max-h-[min(24rem,calc(100dvh-11rem))] divide-y divide-border overflow-y-auto">
           {data?.items.map((item) => (
             <li key={item.id}>
               <Link
@@ -124,10 +141,10 @@ export function TicketNotificationCenter() {
                   const panel = event.currentTarget.closest('details');
                   if (panel) panel.open = false;
                 }}
-                className="flex items-start gap-3 p-3 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-cyan"
+                className="flex items-start gap-3 p-3 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <span
-                  className={`mt-1.5 size-2 shrink-0 rounded-full ${item.read ? 'bg-transparent' : 'bg-cyan'}`}
+                  className={`mt-1.5 size-2 shrink-0 rounded-full ${item.read ? 'bg-transparent' : 'bg-primary'}`}
                   aria-label={item.read ? 'Read' : 'Unread'}
                 />
                 <div className="min-w-0">

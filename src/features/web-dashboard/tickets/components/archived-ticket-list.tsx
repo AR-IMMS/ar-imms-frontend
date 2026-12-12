@@ -45,7 +45,7 @@ export default function ArchivedTicketList() {
       </header>
       {!catalog.data?.length && !catalog.isPending && (
         <button
-          className="m-4 text-xs text-cyan underline"
+          className="m-4 text-xs text-primary underline"
           type="button"
           onClick={() => void catalog.refetch()}
         >
@@ -78,7 +78,7 @@ export default function ArchivedTicketList() {
               <li key={ticket.id} className="space-y-3 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="font-mono text-xs text-cyan">
+                    <p className="font-mono text-xs text-primary">
                       #{ticket.number}
                     </p>
                     <p className="break-words font-semibold">{ticket.title}</p>

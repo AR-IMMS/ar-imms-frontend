@@ -15,8 +15,8 @@ function AssetCard({ id }: { id: string }) {
     staleTime: 60_000,
   });
   return (
-    <li className="flex min-w-0 items-start gap-3 rounded-xl border border-cyan/20 bg-cyan/5 p-3">
-      <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-cyan/20 bg-background/40 text-cyan">
+    <li className="flex min-w-0 items-start gap-3 rounded-lg border border-border bg-primary/5 p-3">
+      <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-surface-2 text-primary">
         <Box aria-hidden className="size-4" />
       </div>
       <div className="min-w-0 flex-1">
@@ -25,9 +25,7 @@ function AssetCard({ id }: { id: string }) {
             (asset.isFetching ? 'Loading Asset...' : 'Asset reference')}
         </p>
         {asset.data?.asset_type && (
-          <p className="mt-0.5 text-xs text-cyan-ice">
-            {asset.data.asset_type}
-          </p>
+          <p className="mt-0.5 text-xs text-primary">{asset.data.asset_type}</p>
         )}
         <details className="mt-1 text-xs text-muted-foreground">
           <summary className="cursor-pointer">Asset ID</summary>
@@ -36,7 +34,7 @@ function AssetCard({ id }: { id: string }) {
       </div>
       <button
         type="button"
-        className="rounded-md p-2 text-muted-foreground hover:text-cyan focus-visible:outline-2 focus-visible:outline-cyan"
+        className="rounded-md p-2 text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
         aria-label={'Copy Asset ID ' + id}
         onClick={() =>
           void navigator.clipboard

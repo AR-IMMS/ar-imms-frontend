@@ -1,0 +1,30 @@
+/* Ticket workspace adjustments on the shared Blueprint theme. */
+[data-ticket-workspace] .label-mono {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+[data-ticket-workspace] header:has(h1) p.font-mono {
+  font-family: inherit;
+}
+
+[data-ticket-workspace] ::selection {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+[data-ticket-workspace] .custom-scrollbar {
+  scrollbar-color: var(--surface-3) transparent;
+}
+
+@media (max-width: 639px) {
+  [data-ticket-blueprint] .ticket-inbox-panel {
+    position: fixed;
+    top: 3.75rem;
+    right: 1rem;
+    left: 1rem;
+    width: auto;
+  }
+}
