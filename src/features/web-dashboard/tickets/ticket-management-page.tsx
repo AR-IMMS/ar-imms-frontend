@@ -1,15 +1,49 @@
 'use client';
 import Link from 'next/link';
 import ArchivedTicketList from './components/archived-ticket-list';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import Header from '@/components/layout/web-dashboard/header';
 import CreateTicketModal from './components/create-ticket-modal';
+import type { TicketCreateDraftSeed } from './components/ticket-editor';
 import TicketListView from './ticket-list-view';
 import { useAuth } from '@/hooks/auth/use-auth';
 import { ticketAccess } from '@/lib/auth/ticket-access';
+import { INCIDENT_DRAFT_STORAGE_KEY } from '../incidents/lib/incident-constants';
 import { primaryButton, secondaryButton } from './lib/ticket-ui';
+
+interface StoredIncidentDraft {
+  draft_id?: string;
+  revision?: string;
+  incident_id?: string;
+  title?: string;
+  description?: string;
+  asset_ids?: string[];
+}
+
+function readIncidentDraftSeed(
+  incidentId: string | null
+): { draftId?: string; revision?: string; seed: TicketCreateDraftSeed } | null {
+  if (!incidentId || typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(INCIDENT_DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredIncidentDraft;
+    if (parsed.incident_id && parsed.incident_id !== incidentId) return null;
+    return {
+      draftId: parsed.draft_id,
+      revision: parsed.revision,
+      seed: {
+        title: parsed.title,
+        description: parsed.description,
+        assetIds: Array.isArray(parsed.asset_ids) ? parsed.asset_ids : [],
+      },
+    };
+  } catch {
+    return null;
+  }
+}
 
 export default function TicketManagementPage({
   mode = 'all',
@@ -19,11 +53,17 @@ export default function TicketManagementPage({
   const [create, setCreate] = useState(false);
   const router = useRouter();
   const search = useSearchParams();
-  const fromIncident = search.has('incidentId');
+  const incidentId = search.get('incidentId');
+  const draftIdParam = search.get('draftId');
+  const fromIncident = Boolean(incidentId);
   const { user } = useAuth();
   const manager = mode === 'all' && ticketAccess(user).manage;
   const archived = manager && search.get('view') === 'archived';
   const canCreate = mode === 'all' && ticketAccess(user).create;
+  const incidentDraft = useMemo(
+    () => readIncidentDraftSeed(incidentId),
+    [incidentId]
+  );
   return (
     <div className="ticket-readable h-full min-h-0 overflow-y-auto overscroll-contain bg-background">
       <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-4 py-5 sm:px-6">
@@ -46,14 +86,41 @@ export default function TicketManagementPage({
             ) : null
           }
         />
-        {fromIncident && (
-          <p
+        {fromIncident && incidentId && (
+          <div
             role="status"
-            className="rounded-lg border border-amber/35 bg-amber/10 p-3 text-sm"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/35 bg-primary/8 px-4 py-3 text-sm"
           >
-            Incident-based creation is unavailable. A manual Ticket can still be
-            created separately.
-          </p>
+            <div className="space-y-0.5">
+              <div className="font-medium text-foreground">
+                Incident Context:{' '}
+                <Link
+                  href={`/incidents/${encodeURIComponent(incidentId)}`}
+                  className="font-mono text-primary hover:underline"
+                >
+                  {incidentId}
+                </Link>
+              </div>
+              {draftIdParam || incidentDraft?.draftId ? (
+                <div className="font-mono text-xs text-muted-foreground">
+                  Reviewed Draft: {draftIdParam ?? incidentDraft?.draftId}
+                  {incidentDraft?.revision
+                    ? ` (rev:${incidentDraft.revision})`
+                    : ''}
+                </div>
+              ) : null}
+            </div>
+            {canCreate ? (
+              <button
+                type="button"
+                onClick={() => setCreate(true)}
+                className={primaryButton}
+              >
+                <Plus className="size-4" />
+                Create Ticket from Draft
+              </button>
+            ) : null}
+          </div>
         )}
         {manager && (
           <nav
@@ -87,6 +154,7 @@ export default function TicketManagementPage({
         {archived ? <ArchivedTicketList /> : <TicketListView mode={mode} />}
         {canCreate && create && (
           <CreateTicketModal
+            initialDraft={incidentDraft?.seed}
             onClose={() => setCreate(false)}
             onCreated={(id) => router.push('/tickets/' + id)}
           />

@@ -3,18 +3,22 @@
 import { usePathname } from 'next/navigation';
 import {
   Activity,
-  AlertTriangle,
+  BellRing,
   ChevronLeft,
   Cpu,
   FileCode2,
   LifeBuoy,
+  Network,
   Radio,
   Rocket,
   ScrollText,
   Server,
   Settings,
+  ShieldAlert,
   ShieldCheck,
+  Ticket,
   Users,
+  Wrench,
 } from 'lucide-react';
 import isActivePath from '@/lib/utils/isActivePath';
 import { useSidebar } from '@/hooks/common/use-ui-config';
@@ -40,8 +44,36 @@ const sections: NavSection[] = [
         to: '/monitoring',
       },
       {
-        icon: AlertTriangle,
-        label: 'Alerts & Tickets',
+        icon: ShieldAlert,
+        label: 'Incidents',
+        to: '/incidents',
+        children: [
+          {
+            icon: ShieldAlert,
+            label: 'Queue',
+            to: '/incidents',
+            exact: true,
+          },
+          {
+            icon: BellRing,
+            label: 'Live Alerts',
+            to: '/incidents/alerts',
+          },
+          {
+            icon: Network,
+            label: 'Asset Graph',
+            to: '/incidents/graph',
+          },
+        ],
+      },
+      {
+        icon: Wrench,
+        label: 'Maintenance',
+        to: '/maintenance',
+      },
+      {
+        icon: Ticket,
+        label: 'Tickets',
         to: '/tickets',
       },
     ],
@@ -108,15 +140,19 @@ function buildSections(user: IamCurrentPrincipal | null): NavSection[] {
     .map((section) => ({
       ...section,
       items: section.items.flatMap((item) => {
-        if (!canAccessRoutePath(user, item.to)) return [];
-        if (item.to === '/tickets') {
-          return ticketTarget ? [{ ...item, to: ticketTarget }] : [];
-        }
         if (item.children?.length) {
           const children = item.children.filter((child) =>
             canAccessRoutePath(user, child.to)
           );
-          return children.length ? [{ ...item, children }] : [];
+          if (!children.length) return [];
+          const parentTarget = canAccessRoutePath(user, item.to)
+            ? item.to
+            : children[0].to;
+          return [{ ...item, to: parentTarget, children }];
+        }
+        if (!canAccessRoutePath(user, item.to)) return [];
+        if (item.to === '/tickets') {
+          return ticketTarget ? [{ ...item, to: ticketTarget }] : [];
         }
         return [item];
       }),

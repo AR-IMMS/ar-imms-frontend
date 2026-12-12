@@ -1,3 +1,9 @@
+import type {
+  ListIncidentsParams,
+  ListNormalizedAlertsParams,
+} from '@/types/incident';
+import type { ListMaintenanceActivitiesParams } from '@/types/maintenance';
+import type { AssetGraphSnapshotParams } from '@/types/asset-graph';
 import type { RoomStatus } from '@/types/asset-topology';
 import type { IamListUsersParams } from '@/types/iam';
 import type { ListTicketsParams } from '@/types/ticket';
@@ -104,21 +110,6 @@ export const queryKeys = {
     roomMap: (roomId: string) =>
       ['asset-topology', 'room', roomId, 'map'] as const,
   },
-  monitoring: {
-    all: ['monitoring'] as const,
-    racks: {
-      all: ['monitoring', 'racks'] as const,
-      overview: (rackId: string) =>
-        ['monitoring', 'racks', 'overview', rackId] as const,
-    },
-    nodes: {
-      all: ['monitoring', 'nodes'] as const,
-      overview: (nodeCode: string) =>
-        ['monitoring', 'nodes', 'overview', nodeCode] as const,
-      metrics: (nodeCode: string, params?: Record<string, unknown>) =>
-        ['monitoring', 'nodes', 'metrics', nodeCode, params ?? {}] as const,
-    },
-  },
   tickets: {
     all: ['tickets'] as const,
     list: (actor?: string, params?: ListTicketsParams) =>
@@ -135,8 +126,29 @@ export const queryKeys = {
   },
   incidents: {
     all: ['incidents'] as const,
+    list: (params: ListIncidentsParams = {}) =>
+      ['incidents', 'list', params] as const,
     detail: (incidentId: string) =>
       ['incidents', 'detail', incidentId] as const,
+  },
+  monitoringAlerts: {
+    all: ['monitoring-alerts'] as const,
+    list: (params: ListNormalizedAlertsParams = {}) =>
+      ['monitoring-alerts', 'list', params] as const,
+  },
+  maintenance: {
+    all: ['maintenance'] as const,
+    list: (params: ListMaintenanceActivitiesParams = {}) =>
+      ['maintenance', 'list', params] as const,
+    detail: (activityId: string) =>
+      ['maintenance', 'detail', activityId] as const,
+  },
+  assetGraph: {
+    all: ['asset-graph'] as const,
+    snapshot: (params: AssetGraphSnapshotParams = {}) =>
+      ['asset-graph', 'snapshot', params] as const,
+    blastRadius: (assetRef: string, depth = 2) =>
+      ['asset-graph', 'blast-radius', assetRef, depth] as const,
   },
   fleetInventory: {
     all: ['fleet-inventory'] as const,

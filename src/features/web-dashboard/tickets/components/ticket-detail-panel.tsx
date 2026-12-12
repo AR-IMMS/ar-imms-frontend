@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useTicketPriorities } from '@/hooks/tickets/use-ticket-priorities';
 import { useRouter } from 'next/navigation';
@@ -422,24 +423,32 @@ export default function TicketDetailPanel({ ticket }: { ticket: Ticket }) {
                 <div className="space-y-3 text-sm">
                   <TicketAssetCards ids={links.data.assetIds} />
                   {links.data.incidentId && (
-                    <p className="break-all">
-                      Incident: {links.data.incidentId}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 break-all">
+                      <span className="text-muted-foreground">Incident:</span>
+                      <Link
+                        href={`/incidents/${encodeURIComponent(links.data.incidentId)}`}
+                        className="font-mono text-xs text-primary hover:underline"
+                      >
+                        {links.data.incidentId}
+                      </Link>
+                    </div>
                   )}
                   {links.data.maintenanceIds.length > 0 && (
-                    <p className="break-all">
-                      Maintenance: {links.data.maintenanceIds.join(', ')}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 break-all">
+                      <span className="text-muted-foreground">
+                        Maintenance:
+                      </span>
+                      {links.data.maintenanceIds.map((activityId) => (
+                        <Link
+                          key={activityId}
+                          href={`/maintenance?activityId=${encodeURIComponent(activityId)}`}
+                          className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-primary hover:bg-surface-3"
+                        >
+                          {activityId}
+                        </Link>
+                      ))}
+                    </div>
                   )}
-                  <details className="text-xs text-muted-foreground">
-                    <summary className="cursor-pointer">
-                      Other link types
-                    </summary>
-                    <p className="mt-2">
-                      Incident and Maintenance linking are currently
-                      unavailable.
-                    </p>
-                  </details>
                 </div>
               )}
             </div>

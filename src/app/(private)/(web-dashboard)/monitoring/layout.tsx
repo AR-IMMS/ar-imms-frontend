@@ -1,26 +1,20 @@
-'use client';
+import type { ReactNode } from 'react';
+import { connection } from 'next/server';
+import { getGrafanaBaseUrl } from '@/lib/grafana';
+import { MonitoringShell } from '@/features/web-dashboard/monitoring/components/monitoring-shell';
 
-import { useEffect, type ReactNode } from 'react';
-import MonitoringHierarchicalTree from '@/features/web-dashboard/monitoring/components/monitoring-hierarchical-tree';
-import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
-
-export default function MonitoringDashboardLayout({
+/** Server layout resolving runtime Grafana configuration before rendering the monitoring workspace shell. */
+export default async function MonitoringDashboardLayout({
   children,
 }: {
   children: ReactNode;
 }) {
-  useEffect(() => {
-    return () => {
-      useAssetStore.getState().resetSelection();
-    };
-  }, []);
+  await connection();
+  const grafanaBaseUrl = getGrafanaBaseUrl();
 
   return (
-    <div className="relative flex flex-1 min-h-0 w-full overflow-hidden bg-background">
-      <MonitoringHierarchicalTree />
-      <main className="relative flex flex-1 min-w-0 flex-col overflow-hidden">
-        {children}
-      </main>
-    </div>
+    <MonitoringShell grafanaBaseUrl={grafanaBaseUrl}>
+      {children}
+    </MonitoringShell>
   );
 }

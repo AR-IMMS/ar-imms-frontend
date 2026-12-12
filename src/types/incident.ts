@@ -1,170 +1,218 @@
-export type IncidentSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
+export const INCIDENT_STATUSES = [
+  'CANDIDATE',
+  'DISMISSED',
+  'OPEN',
+  'INVESTIGATING',
+  'REMEDIATING',
+  'VERIFYING',
+  'RESOLVED',
+  'CLOSED',
+] as const;
 
-export type IncidentStatus = 'OPEN' | 'RESOLVED' | 'CLOSED';
+export type IncidentStatus = (typeof INCIDENT_STATUSES)[number];
 
-export interface IncidentTicketLinkageItem {
-  id: string;
-  ticketCode: string;
-  status: string;
+export const INCIDENT_SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
+
+export type IncidentSeverity = (typeof INCIDENT_SEVERITIES)[number];
+
+export const SIGNAL_CLASSES = [
+  'metric',
+  'log',
+  'trace',
+  'availability',
+  'anomaly',
+] as const;
+
+export type SignalClass = (typeof SIGNAL_CLASSES)[number];
+
+export const LINK_STATUSES = ['LINKED', 'UNRESOLVED'] as const;
+
+export type LinkStatus = (typeof LINK_STATUSES)[number];
+
+export const ALERT_STATUSES = ['firing', 'resolved'] as const;
+
+export type AlertStatus = (typeof ALERT_STATUSES)[number];
+
+export const COVERAGE_STATUSES = [
+  'ok',
+  'partial',
+  'stale',
+  'missing_data',
+] as const;
+
+export type CoverageStatus = (typeof COVERAGE_STATUSES)[number];
+
+export const CHECKLIST_RISK_LEVELS = ['LOW', 'MEDIUM', 'HIGH'] as const;
+
+export type ChecklistRisk = (typeof CHECKLIST_RISK_LEVELS)[number];
+
+export const AI_SRE_GUARDRAILS = {
+  READ_ONLY: true,
+  MAX_TOOL_CALLS: 12,
+  MAX_WALL_CLOCK_S: 60,
+  MAX_WALL_CLOCK_MS: 60_000,
+  STALE_THRESHOLD_S: 90,
+} as const;
+
+export interface NormalizedAlert {
+  alert_id: string;
+  fingerprint: string;
+  rule_uid: string;
+  signal_class: SignalClass;
+  asset_ref: string | null;
+  link_status: LinkStatus;
+  incident_id: string | null;
+  severity: IncidentSeverity;
+  status: AlertStatus;
+  starts_at: string;
+  ends_at: string | null;
+  last_seen_at: string;
+  occurrence_count: number;
+  labels: Record<string, string>;
 }
 
-export interface IncidentTicketLinkage {
-  linkingStatus: 'linked' | 'not_linked' | string;
-  isLinked: boolean;
-  linkedTicketCount: number;
-  tickets: IncidentTicketLinkageItem[];
-}
-
-export interface IncidentListItem {
-  id: string;
-  incidentCode: string;
+export interface IncidentSummary {
+  incident_id: string;
   title: string;
-  severity: IncidentSeverity | string;
-  status: IncidentStatus | string;
-  summary?: {
-    whatHappened?: string;
-    where?: string;
-    whatIsAffected?: string | null;
-    urgency?: string;
-  };
-  scope?: {
-    type: string;
-    id: string;
-    rackId?: string;
-    nodeId?: string;
-  };
-  impact?: {
-    affectedNodeCount?: number;
-    totalNodeCount?: number;
-    affectedRatio?: number;
-    criticalNodeCount?: number;
-    silentDeadNodeCount?: number;
-  };
-  primaryAlert?: {
-    fingerprint?: string;
-    name?: string;
-    severity?: string;
-    category?: string;
-    startedAt?: string;
-    lastReceivedAt?: string;
-  };
-  ticketCount: number;
-  ticketLinkage?: IncidentTicketLinkage;
-  links?: {
-    dashboardUrl?: string;
-    runbookUrl?: string;
-  };
-  createdAt: string;
-  updatedAt: string;
+  status: IncidentStatus;
+  severity: IncidentSeverity;
+  derived_severity: IncidentSeverity;
+  site_id: string | null;
+  room_id: string | null;
+  root_asset_ref: string | null;
+  asset_refs: string[];
+  alert_count: number;
+  recovery_observed: boolean;
+  ticket_id: number | null;
+  opened_at: string;
+  updated_at: string;
 }
 
-export interface IncidentScopeSummary {
-  type: string;
-  id: string;
-  rackId?: string;
-  nodeId?: string;
+export interface InvestigationHypothesis {
+  root_asset_ref: string;
+  confidence: number;
+  summary: string;
+  evidence_refs: string[];
 }
 
-export interface IncidentDetail {
-  id: string;
-  incidentCode: string;
+export interface InvestigationMissingData {
+  asset_ref: string;
+  signal: string;
+  status: 'stale' | 'missing_data' | 'partial';
+  staleness_s?: number | null;
+}
+
+export interface InvestigationChecklistDraftItem {
+  step_id: string;
   title: string;
-  state: {
-    status: IncidentStatus | string;
-    severity: IncidentSeverity | string;
-    createdAt: string;
-    updatedAt: string;
-    resolvedAt?: string | null;
-    closedAt?: string | null;
-  };
-  summary: {
-    whatHappened: string;
-    scope: IncidentScopeSummary;
-    urgency?: string;
-  };
-  sourceFacts: {
-    alert?: {
-      fingerprint?: string;
-      name?: string;
-      severity?: string;
-      category?: string;
-      environment?: string;
-      team?: string;
-      startedAt?: string;
-      lastReceivedAt?: string;
-    };
-    trigger?: {
-      metricKey?: string;
-      currentValue?: number | string;
-      threshold?: number | string;
-      unit?: string;
-      observedWindow?: string;
-    };
-    asset?: {
-      displayName?: string;
-      siteCode?: string;
-      roomCode?: string;
-      rackCode?: string;
-    };
-    impact?: {
-      affectedNodeCount?: number;
-      totalNodeCount?: number;
-      affectedRatio?: number;
-      criticalNodeCount?: number;
-      silentDeadNodeCount?: number;
-    };
-  };
-  evidence: {
-    type: string;
-    capturedAt?: string;
-    window?: {
-      from?: string;
-      to?: string;
-      interval?: string;
-    };
-    completeness?: string;
-    metrics?: Array<{
-      metricKey: string;
-      label?: string;
-      value?: number | string;
-      unit?: string;
-      observedAt?: string;
-    }>;
-    unavailableSources?: Array<{
-      source?: string;
-      reasonCode?: string;
-    }>;
-  };
-  alerts?: Array<{
-    fingerprint?: string;
-    name?: string;
-    severity?: string;
-    category?: string;
-    environment?: string;
-    team?: string;
-    role?: string;
-    startedAt?: string;
-    lastReceivedAt?: string;
-  }>;
-  tickets?: Array<{
-    id: string;
-  }>;
-  links?: {
-    dashboardUrl?: string;
-    runbookUrl?: string;
-  };
-  sourceRefs?: Array<{
-    system?: string;
-    dataset?: string;
-    observedAt?: string;
-  }>;
-  relatedIncidents?: Array<{
-    id: string;
-    incidentCode: string;
-    title: string;
-    severity: IncidentSeverity | string;
-    status: IncidentStatus | string;
-    createdAt: string;
-    updatedAt: string;
-  }>;
+  runbook_ref?: string | null;
+  risk: ChecklistRisk;
 }
+
+export interface InvestigationCost {
+  tool_calls: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  wall_clock_ms: number;
+}
+
+export interface InvestigationReport {
+  investigation_id: string;
+  model: string;
+  graph_version?: string | null;
+  hypotheses: InvestigationHypothesis[];
+  missing_data: InvestigationMissingData[];
+  checklist_draft: InvestigationChecklistDraftItem[];
+  cost: InvestigationCost;
+  generated_at: string;
+}
+
+export interface IncidentDetail extends IncidentSummary {
+  alerts: NormalizedAlert[];
+  blast_radius_asset_refs: string[];
+  investigations: InvestigationReport[];
+  maintenance_activity_ids: string[];
+}
+
+export interface IncidentTicketDraft {
+  draft_id: string;
+  revision: string;
+  incident_id: string;
+  title: string;
+  description: string;
+  asset_ids: string[];
+  created_at: string;
+}
+
+export interface ListIncidentsParams {
+  cursor?: string | null;
+  page_size?: number | null;
+  status?: IncidentStatus | null;
+  severity?: IncidentSeverity | null;
+  site_id?: string | null;
+  asset_ref?: string | null;
+}
+
+export interface ListNormalizedAlertsParams {
+  cursor?: string | null;
+  page_size?: number | null;
+  incident_id?: string | null;
+  status?: AlertStatus | null;
+  link_status?: LinkStatus | null;
+  signal_class?: SignalClass | null;
+  asset_ref?: string | null;
+}
+
+export interface ConfirmIncidentRequest {
+  reason?: string;
+}
+
+export interface DismissIncidentRequest {
+  reason: string;
+}
+
+export interface OverrideIncidentSeverityRequest {
+  severity: IncidentSeverity;
+  reason: string;
+}
+
+export interface PrepareTicketDraftRequest {
+  title: string;
+  description: string;
+  asset_ids?: string[];
+}
+
+export interface ResolveIncidentRequest {
+  resolution_summary: string;
+}
+
+export interface CloseIncidentRequest {
+  closure_note?: string;
+}
+
+export const INCIDENT_SSE_EVENT_TYPES = [
+  'incident.candidate_created',
+  'incident.status_changed',
+  'incident.investigation_ready',
+  'incident.recovery_observed',
+] as const;
+
+export type IncidentSseEventType = (typeof INCIDENT_SSE_EVENT_TYPES)[number];
+
+export interface IncidentSseEvent {
+  id: string | null;
+  event: IncidentSseEventType | string;
+  incident_id: string | null;
+  status?: IncidentStatus | string;
+  severity?: IncidentSeverity | string;
+  occurred_at?: string;
+  rawData: string;
+  receivedAt: string;
+}
+
+export type IncidentStreamConnectionState =
+  | 'connecting'
+  | 'live'
+  | 'reconnecting'
+  | 'fallback'
+  | 'closed';

@@ -1,0 +1,150 @@
+'use client';
+
+import { AlertTriangle, Bell, Cpu, Layers } from 'lucide-react';
+import { DetailSection } from '@/components/common/detail-section';
+import type { IncidentDetail } from '@/types/incident';
+import {
+  formatConfidencePercent,
+  formatUtcTimestamp,
+} from '../../lib/incident-formatters';
+import { AlertStatusBadge, LinkStatusBadge } from '../shared/incident-badges';
+
+export function IncidentQuickDrawerBody({ detail }: { detail: IncidentDetail }) {
+  const latestReport = detail.investigations.at(-1) ?? null;
+  const topHypothesis = latestReport?.hypotheses[0] ?? null;
+  const unresolvedCount = detail.alerts.filter(
+    (a) => a.link_status === 'UNRESOLVED'
+  ).length;
+
+  return (
+    <>
+      <DetailSection
+        title="Scope & Blast Radius"
+        icon={<Layers className="size-3.5 text-primary" />}
+        count={detail.blast_radius_asset_refs.length}
+      >
+        <dl className="grid grid-cols-2 gap-3 p-3.5 text-xs">
+          <div>
+            <dt className="text-muted-foreground">Root Asset Ref</dt>
+            <dd className="mt-0.5 font-mono text-foreground">
+              {detail.root_asset_ref ?? 'Unassigned'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Site / Room</dt>
+            <dd className="mt-0.5 font-mono text-foreground">
+              {[detail.site_id, detail.room_id].filter(Boolean).join(' / ') ||
+                '—'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Opened At</dt>
+            <dd className="mt-0.5 font-mono tabular-nums text-foreground">
+              {formatUtcTimestamp(detail.opened_at)}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Linked Ticket</dt>
+            <dd className="mt-0.5 font-mono text-foreground">
+              {detail.ticket_id ? `#${detail.ticket_id}` : 'None yet'}
+            </dd>
+          </div>
+        </dl>
+      </DetailSection>
+
+      <DetailSection
+        title="Latest Read-Only AI SRE Summary"
+        icon={<Cpu className="size-3.5 text-primary" />}
+        count={detail.investigations.length}
+      >
+        {!latestReport ? (
+          <p className="p-3.5 text-xs text-muted-foreground">
+            No investigation report recorded yet. Confirm candidate to dispatch
+            read-only AI SRE triage.
+          </p>
+        ) : (
+          <div className="space-y-3 p-3.5 text-xs">
+            {latestReport.missing_data.length > 0 ? (
+              <div className="flex items-start gap-2 rounded border border-amber/40 bg-amber/10 p-2.5 text-amber">
+                <AlertTriangle
+                  className="mt-0.5 size-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong className="font-mono tabular-nums">
+                    {latestReport.missing_data.length}
+                  </strong>{' '}
+                  telemetry signal(s) marked stale or missing_data (&gt;90s).
+                  Inspect full coverage inside War Room.
+                </span>
+              </div>
+            ) : null}
+
+            {topHypothesis ? (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono font-semibold text-foreground">
+                    {topHypothesis.root_asset_ref}
+                  </span>
+                  <span className="font-mono tabular-nums text-primary">
+                    {formatConfidencePercent(topHypothesis.confidence)}{' '}
+                    confidence
+                  </span>
+                </div>
+                <p className="leading-relaxed text-muted-foreground">
+                  {topHypothesis.summary}
+                </p>
+              </div>
+            ) : (
+              <p className="text-muted-foreground">
+                Report generated without ranked root-cause hypotheses.
+              </p>
+            )}
+          </div>
+        )}
+      </DetailSection>
+
+      <DetailSection
+        title="Contributing Alerts"
+        icon={<Bell className="size-3.5 text-primary" />}
+        count={detail.alerts.length}
+        rightSlot={
+          unresolvedCount > 0 ? (
+            <span className="font-mono text-xs text-amber">
+              {unresolvedCount} unresolved
+            </span>
+          ) : null
+        }
+      >
+        {detail.alerts.length === 0 ? (
+          <p className="p-3.5 text-xs text-muted-foreground">
+            No alerts linked to this incident yet.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border text-xs">
+            {detail.alerts.slice(0, 6).map((alert) => (
+              <li
+                key={alert.alert_id}
+                className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="truncate font-mono text-foreground">
+                    {alert.rule_uid}
+                  </div>
+                  <div className="truncate font-mono text-muted-foreground">
+                    {alert.asset_ref ?? 'Unresolved asset'} · ×
+                    {alert.occurrence_count}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <LinkStatusBadge linkStatus={alert.link_status} />
+                  <AlertStatusBadge status={alert.status} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DetailSection>
+    </>
+  );
+}

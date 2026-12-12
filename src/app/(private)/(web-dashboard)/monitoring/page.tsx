@@ -1,20 +1,21 @@
-import { Cpu } from 'lucide-react';
+import { Suspense } from 'react';
+import { MonitoringLoadingState } from '@/features/web-dashboard/monitoring/components/monitoring-loading-state';
+import { OverviewMonitoringView } from '@/features/web-dashboard/monitoring/components/overview-monitoring-view';
 
 export const metadata = {
-  title: 'Telemetry Monitoring - AR-IMMS Command Center',
+  title: 'Infrastructure Monitoring - AR-IMMS',
   description:
-    'Real-time infrastructure health, telemetry thresholds, and container workloads monitoring control center',
+    'Host infrastructure, container workloads, distributed traces, and telemetry pipeline health.',
 };
 
-export default function FleetMonitoringPage() {
+export default function InfrastructureMonitoringPage() {
   return (
-    <div className="flex-1 flex flex-col items-center justify-center font-mono text-xs text-muted-foreground/60 gap-3">
-      <div className="size-12 rounded-full border border-dashed border-border/40 flex items-center justify-center bg-cyan/5">
-        <Cpu className="size-6 text-slate-500 animate-pulse" />
-      </div>
-      <span>
-        SELECT A PHYSICAL NODE FROM THE HIERARCHY TO DEPLOY TELEMETRY VIEWPORT
-      </span>
-    </div>
+    <Suspense
+      fallback={
+        <MonitoringLoadingState message="Initializing infrastructure monitoring..." />
+      }
+    >
+      <OverviewMonitoringView />
+    </Suspense>
   );
 }

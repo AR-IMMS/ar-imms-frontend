@@ -87,17 +87,6 @@ export const ASSET_TOPOLOGY_ENDPOINTS = {
     `/api/v1/asset-topology/rooms/${encodeURIComponent(roomId)}/racks`,
 } as const;
 
-export const MONITORING_ENDPOINTS = {
-  RACKS_OVERVIEW: (rackId: string) =>
-    `/monitoring/racks/${encodeURIComponent(rackId)}/overview`,
-  NODE_OVERVIEW: (nodeCode: string) =>
-    `/monitoring/nodes/${encodeURIComponent(nodeCode)}/overview`,
-  NODE_METRICS: (nodeCode: string) =>
-    `/monitoring/nodes/${encodeURIComponent(nodeCode)}/metrics`,
-  NODE_METRICS_LIVE: (nodeCode: string) =>
-    `/monitoring/nodes/${encodeURIComponent(nodeCode)}/metrics/live`,
-} as const;
-
 const ticketBase = '/api/v1/tickets';
 const ticketPath = (id: number) => `${ticketBase}/${id}`;
 export const TICKET_ENDPOINTS = {
@@ -112,9 +101,51 @@ export const TICKET_ENDPOINTS = {
 } as const;
 
 export const INCIDENT_ENDPOINTS = {
-  INCIDENTS: '/incidents',
+  INCIDENTS: '/api/v1/incidents',
+  STREAM: '/api/v1/incidents/stream',
   INCIDENT_BY_ID: (incidentId: string) =>
-    `/incidents/${encodeURIComponent(incidentId)}`,
+    `/api/v1/incidents/${encodeURIComponent(incidentId)}`,
+  CONFIRM: (incidentId: string) =>
+    `/api/v1/incidents/${encodeURIComponent(incidentId)}/confirm`,
+  DISMISS: (incidentId: string) =>
+    `/api/v1/incidents/${encodeURIComponent(incidentId)}/dismiss`,
+  SEVERITY: (incidentId: string) =>
+    `/api/v1/incidents/${encodeURIComponent(incidentId)}/severity`,
+  TICKET_DRAFT: (incidentId: string) =>
+    `/api/v1/incidents/${encodeURIComponent(incidentId)}/ticket-draft`,
+  RESOLVE: (incidentId: string) =>
+    `/api/v1/incidents/${encodeURIComponent(incidentId)}/resolve`,
+  CLOSE: (incidentId: string) =>
+    `/api/v1/incidents/${encodeURIComponent(incidentId)}/close`,
+} as const;
+
+export const MONITORING_ALERT_ENDPOINTS = {
+  ALERTS: '/api/v1/monitoring/alerts',
+} as const;
+
+export const MAINTENANCE_ENDPOINTS = {
+  ACTIVITIES: '/api/v1/maintenance-activities',
+  ACTIVITY_BY_ID: (activityId: string) =>
+    `/api/v1/maintenance-activities/${encodeURIComponent(activityId)}`,
+  START: (activityId: string) =>
+    `/api/v1/maintenance-activities/${encodeURIComponent(activityId)}/start`,
+  STEP: (activityId: string, stepId: string) =>
+    `/api/v1/maintenance-activities/${encodeURIComponent(activityId)}/steps/${encodeURIComponent(stepId)}`,
+  COMPLETE: (activityId: string) =>
+    `/api/v1/maintenance-activities/${encodeURIComponent(activityId)}/complete`,
+  ABORT: (activityId: string) =>
+    `/api/v1/maintenance-activities/${encodeURIComponent(activityId)}/abort`,
+  CANCEL: (activityId: string) =>
+    `/api/v1/maintenance-activities/${encodeURIComponent(activityId)}/cancel`,
+} as const;
+
+export const ASSET_GRAPH_ENDPOINTS = {
+  SNAPSHOT: '/api/v1/asset-graph',
+  BLAST_RADIUS: (assetRef: string) =>
+    `/api/v1/asset-graph/assets/${encodeURIComponent(assetRef)}/blast-radius`,
+  RELATIONS: '/api/v1/asset-graph/relations',
+  RELATION_BY_ID: (relationId: string) =>
+    `/api/v1/asset-graph/relations/${encodeURIComponent(relationId)}`,
 } as const;
 
 export const FLEET_INVENTORY_ENDPOINTS = {

@@ -42,14 +42,23 @@ export const actionLabels: Record<TicketAction, string> = {
   restore: 'Restore Ticket',
   evidence: 'Finalize Evidence',
 };
+export interface TicketCreateDraftSeed {
+  title?: string;
+  description?: string;
+  assetIds?: string[];
+}
+
 type TicketEditorProps = {
   action: TicketAction;
   ticket?: Ticket;
   links?: TicketLinks;
+  initialDraft?: TicketCreateDraftSeed;
   onClose: () => void;
   onCreated?: (_id: number) => void;
   onCompleted?: () => void;
 };
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Errors = Record<string, string>;
 const text = (data: FormData, key: string) => {
   const value = data.get(key);
@@ -61,6 +70,7 @@ export default function TicketEditor({
   action,
   ticket,
   links,
+  initialDraft,
   onClose,
   onCreated,
   onCompleted,
@@ -68,13 +78,17 @@ export default function TicketEditor({
   const priorityQuery = useTicketPriorities();
   const priorities = priorityQuery.data ?? [];
   const operation = useTicketOperation(action, ticket?.id);
-  const [assets, setAssets] = useState(links?.assetIds ?? []);
+  const [assets, setAssets] = useState<string[]>(() =>
+    (links?.assetIds ?? initialDraft?.assetIds ?? []).filter((id) =>
+      UUID_REGEX.test(id)
+    )
+  );
   const [assetNames, setAssetNames] = useState<Record<string, string>>({});
   const [owner, setOwner] = useState<TicketPerson | null>(null);
   const [assignee, setAssignee] = useState<TicketPerson | null>(null);
   const [draft, setDraft] = useState({
-    title: '',
-    description: '',
+    title: initialDraft?.title ?? '',
+    description: initialDraft?.description ?? '',
     priority: 0,
   });
   const [errors, setErrors] = useState<Errors>({});
@@ -190,6 +204,7 @@ export default function TicketEditor({
         <textarea
           className={fieldClass}
           name={name}
+          defaultValue={options.value}
           required={options.required}
           maxLength={options.max}
           rows={4}
@@ -333,7 +348,7 @@ export default function TicketEditor({
                 <>
                   {field('title', 'Title', {
                     required: true,
-                    value: ticket?.title,
+                    value: ticket?.title ?? initialDraft?.title,
                     max: 200,
                   })}
                   <div className="space-y-2">
@@ -397,6 +412,7 @@ export default function TicketEditor({
                 field('description', 'Description', {
                   required: true,
                   long: true,
+                  value: initialDraft?.description,
                   max: 4000,
                 })}
               {needsDirectory && (
