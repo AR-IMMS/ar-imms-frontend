@@ -125,6 +125,16 @@ export function DeploymentTable({
                             Force Override
                           </span>
                         ) : null}
+                        {deployment.strategy &&
+                        deployment.strategy !== 'immediate' ? (
+                          <span className="inline-flex items-center rounded border border-primary/35 bg-primary/10 px-1.5 py-0.5 font-mono text-xs font-medium uppercase text-primary">
+                            {deployment.strategy}
+                            {deployment.total_waves &&
+                            deployment.total_waves > 1
+                              ? ` ${(deployment.current_wave ?? 0) + 1}/${deployment.total_waves}`
+                              : ''}
+                          </span>
+                        ) : null}
                       </div>
                     </td>
 

@@ -133,6 +133,18 @@ export function NewDeploymentWizardModal({
             forceOverride={wizard.forceOverride}
             confirmPhrase={wizard.confirmPhrase}
             onChangeConfirmPhrase={wizard.setConfirmPhrase}
+            strategy={wizard.strategy}
+            onChangeStrategy={wizard.setStrategy}
+            canaryPercent={wizard.canaryPercent}
+            onChangeCanaryPercent={wizard.setCanaryPercent}
+            waveSize={wizard.waveSize}
+            onChangeWaveSize={wizard.setWaveSize}
+            failureThresholdPercent={wizard.failureThresholdPercent}
+            onChangeFailureThresholdPercent={wizard.setFailureThresholdPercent}
+            autoRollback={wizard.autoRollback}
+            onChangeAutoRollback={wizard.setAutoRollback}
+            scheduledAt={wizard.scheduledAt}
+            onChangeScheduledAt={wizard.setScheduledAt}
             errorMessage={wizard.errorMessage}
           />
         )}

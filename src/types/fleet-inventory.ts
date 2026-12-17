@@ -162,6 +162,7 @@ export interface FleetAgentRuntime {
   service_name?: string;
   service_version?: string;
   host_tags?: Record<string, string>;
+  configured_env_keys?: string[];
   advertised_capabilities: FleetAdvertisedCapability[];
   available_components: FleetAvailableComponents;
 }
@@ -175,6 +176,7 @@ export interface FleetCompatibilityCheckResult {
   compatible: boolean;
   reason: string;
   missing: FleetComponentRef[];
+  missing_env_vars?: string[];
 }
 
 export interface FleetAssetAssociation {

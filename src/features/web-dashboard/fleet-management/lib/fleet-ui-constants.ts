@@ -157,6 +157,9 @@ export const FLEET_DEPLOYMENT_STATUS_STYLES: Record<
   IN_PROGRESS: 'border-amber/35 bg-amber/10 text-amber',
   COMPLETED: 'border-neon-green/35 bg-neon-green/10 text-neon-green',
   COMPLETED_WITH_FAILURES: 'border-critical/35 bg-critical/10 text-critical',
+  SCHEDULED: 'border-primary/35 bg-primary/10 text-primary',
+  PAUSED: 'border-amber/40 bg-amber/10 text-amber',
+  ROLLED_BACK: 'border-critical/40 bg-critical/10 text-critical',
 };
 
 export const FLEET_DEPLOYMENT_TARGET_STATE_STYLES: Record<
@@ -176,6 +179,9 @@ export const FLEET_DEPLOYMENT_STATUS_FILTER_OPTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { value: 'IN_PROGRESS', label: 'In Progress' },
+  { value: 'SCHEDULED', label: 'Scheduled' },
+  { value: 'PAUSED', label: 'Paused' },
+  { value: 'ROLLED_BACK', label: 'Rolled Back' },
   { value: 'COMPLETED', label: 'Completed' },
   { value: 'COMPLETED_WITH_FAILURES', label: 'Completed with Failures' },
 ];

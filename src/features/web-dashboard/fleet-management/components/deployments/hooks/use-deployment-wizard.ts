@@ -4,7 +4,11 @@ import { useMemo, useRef, useState } from 'react';
 import { useFleetRevisionQuery } from '@/hooks/fleet/use-fleet-config-queries';
 import { useCreateFleetDeploymentMutation } from '@/hooks/fleet/use-fleet-rollout-mutations';
 import { isApiError } from '@/lib/utils/parseProblemResponse';
-import type { FleetDeploymentSummary } from '@/types/fleet-rollout';
+import type {
+  FleetCreateDeploymentRequest,
+  FleetDeploymentSummary,
+  FleetRolloutStrategy,
+} from '@/types/fleet-rollout';
 import { useFleetAgentLookup } from '../../../hooks/useFleetAgentLookup';
 import { FLEET_DEPLOYMENT_MAX_TARGETS } from '../../../lib/fleet-constants';
 import { createFleetIdempotencyKey } from '../../../lib/fleet-utils';
@@ -37,6 +41,12 @@ export function useDeploymentWizard({
   );
   const [forceOverride, setForceOverride] = useState(false);
   const [confirmPhrase, setConfirmPhrase] = useState('');
+  const [strategy, setStrategy] = useState<FleetRolloutStrategy>('immediate');
+  const [canaryPercent, setCanaryPercent] = useState(20);
+  const [waveSize, setWaveSize] = useState(5);
+  const [failureThresholdPercent, setFailureThresholdPercent] = useState(20);
+  const [autoRollback, setAutoRollback] = useState(true);
+  const [scheduledAt, setScheduledAt] = useState('');
   const idempotencyRef = useRef<{ signature: string; key: string } | null>(
     null
   );
@@ -132,10 +142,22 @@ export function useDeploymentWizard({
       return;
     }
 
-    const payload = {
+    const payload: FleetCreateDeploymentRequest = {
       revision_id: revisionId,
       target_agent_ids: includedAgentIds,
       ...(forceOverride ? { force_override: true } : {}),
+      ...(strategy !== 'immediate' ? { strategy } : {}),
+      ...(strategy === 'canary' ? { canary_percent: canaryPercent } : {}),
+      ...(strategy === 'rolling' ? { wave_size: waveSize } : {}),
+      ...(strategy !== 'immediate'
+        ? {
+            failure_threshold_percent: failureThresholdPercent,
+            auto_rollback: autoRollback,
+          }
+        : {}),
+      ...(scheduledAt
+        ? { scheduled_at: new Date(scheduledAt).toISOString() }
+        : {}),
     };
     const signature = JSON.stringify(payload);
     if (
@@ -179,6 +201,18 @@ export function useDeploymentWizard({
     },
     confirmPhrase,
     setConfirmPhrase,
+    strategy,
+    setStrategy,
+    canaryPercent,
+    setCanaryPercent,
+    waveSize,
+    setWaveSize,
+    failureThresholdPercent,
+    setFailureThresholdPercent,
+    autoRollback,
+    setAutoRollback,
+    scheduledAt,
+    setScheduledAt,
     canProceed,
     isPending: createDeployment.isPending,
     errorMessage,

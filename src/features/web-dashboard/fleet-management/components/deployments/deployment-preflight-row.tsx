@@ -60,7 +60,19 @@ export function DeploymentPreflightRow({
             Retry check
           </button>
         ) : (
-          <AgentCompatibilityHeaderBadge result={entry.compatibility ?? null} />
+          <div className="space-y-1">
+            <AgentCompatibilityHeaderBadge
+              result={entry.compatibility ?? null}
+            />
+            {entry.compatibility?.missing_env_vars &&
+            entry.compatibility.missing_env_vars.length > 0 ? (
+              <div className="font-mono text-[11px] text-critical">
+                {entry.compatibility.missing_env_vars.map((key) => (
+                  <div key={key}>agentctl env set {key}</div>
+                ))}
+              </div>
+            ) : null}
+          </div>
         )}
       </td>
 

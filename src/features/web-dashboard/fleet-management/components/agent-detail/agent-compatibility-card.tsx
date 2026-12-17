@@ -29,10 +29,14 @@ export function AgentCompatibilityHeaderBadge({
     return null;
   }
 
+  const missingEnvCount = result.missing_env_vars?.length ?? 0;
   const tooltip = [
     result.reason,
     result.missing.length > 0
-      ? `Missing: ${result.missing.map(formatComponentRef).join(', ')}`
+      ? `Missing components: ${result.missing.map(formatComponentRef).join(', ')}`
+      : null,
+    missingEnvCount > 0
+      ? `Missing env vars: ${result.missing_env_vars!.join(', ')}`
       : null,
   ]
     .filter(Boolean)
@@ -61,7 +65,9 @@ export function AgentCompatibilityHeaderBadge({
       <span>
         {result.missing.length > 0
           ? `Incompatible · ${result.missing.length} missing`
-          : 'Incompatible'}
+          : missingEnvCount > 0
+            ? `Missing ${missingEnvCount} env`
+            : 'Incompatible'}
       </span>
     </span>
   );
@@ -221,6 +227,23 @@ export function AgentCompatibilityCard({
                     </span>
                   );
                 })}
+              </div>
+            </div>
+          ) : null}
+          {result.missing_env_vars && result.missing_env_vars.length > 0 ? (
+            <div className="space-y-1.5">
+              <div className="font-mono text-xs font-semibold text-critical">
+                Missing Environment Variables ({result.missing_env_vars.length})
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {result.missing_env_vars.map((envKey) => (
+                  <span
+                    key={envKey}
+                    className="rounded border border-critical/40 bg-background px-2 py-0.5 font-mono text-xs text-critical"
+                  >
+                    agentctl env set {envKey}
+                  </span>
+                ))}
               </div>
             </div>
           ) : null}
