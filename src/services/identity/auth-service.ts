@@ -26,4 +26,13 @@ export const authService = {
 
   completeAccountSetup: (payload: IamCompleteAccountSetupRequest) =>
     iamApi.completeAccountSetup(payload),
+
+  listSsoProviders: () => iamApi.listSsoProviders(),
+
+  startOidcLogin: (providerId: string) => iamApi.startOidcLogin(providerId),
+
+  completeOidcCallback: (
+    providerId: string,
+    payload: { code: string; state: string }
+  ) => iamApi.completeOidcCallback(providerId, payload),
 };

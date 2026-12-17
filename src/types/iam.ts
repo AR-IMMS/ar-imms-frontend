@@ -69,6 +69,16 @@ export interface IamNativeTokenSet {
   must_change_password: boolean;
 }
 
+export interface IamSsoProvider {
+  id: string;
+  display_name: string;
+}
+
+export interface IamSsoStartResponse {
+  authorization_url: string;
+  state: string;
+}
+
 export interface IamChangePasswordRequest {
   current_password?: string;
   new_password: string;

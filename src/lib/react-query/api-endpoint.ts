@@ -2,6 +2,11 @@ export const IAM_API_ENDPOINTS = {
   NATIVE_LOGIN: '/api/v1/auth/login',
   NATIVE_REFRESH: '/api/v1/auth/refresh',
   NATIVE_LOGOUT: '/api/v1/auth/logout',
+  SSO_PROVIDERS: '/api/v1/auth/sso/providers',
+  SSO_OIDC_START: (providerId: string) =>
+    `/api/v1/auth/sso/oidc/${encodeURIComponent(providerId)}/start`,
+  SSO_OIDC_CALLBACK: (providerId: string) =>
+    `/api/v1/auth/sso/oidc/${encodeURIComponent(providerId)}/callback`,
   CURRENT_PRINCIPAL: '/api/v1/auth/me',
   PRESENCE_HEARTBEAT: '/api/v1/auth/me/presence/heartbeat',
   PRESENCE_PREFERENCE: '/api/v1/auth/me/presence-preference',
