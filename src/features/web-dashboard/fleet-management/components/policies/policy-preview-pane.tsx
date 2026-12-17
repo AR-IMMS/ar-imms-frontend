@@ -23,6 +23,7 @@ const SAMPLE_PREVIEW_LIMIT = 10;
 
 interface PolicyPreviewPaneProps {
   selector: FleetPolicySelector;
+  selectorCel?: string;
   desiredRevisionId: string;
   editingPolicyId?: string;
   enabled: boolean;
@@ -35,6 +36,7 @@ interface PolicyPreviewPaneProps {
 
 export function PolicyPreviewPane({
   selector,
+  selectorCel,
   desiredRevisionId,
   editingPolicyId,
   enabled,
@@ -208,7 +210,14 @@ export function PolicyPreviewPane({
             </div>
           ) : null}
 
-          {Object.keys(selector).length === 0 ? (
+          {selectorCel ? (
+            <div className="rounded-md border border-border bg-background p-4 text-center text-muted-foreground">
+              CEL expression{' '}
+              <span className="font-mono text-foreground">{selectorCel}</span>{' '}
+              is validated and evaluated server-side against live agents when
+              saved.
+            </div>
+          ) : Object.keys(selector).length === 0 ? (
             <div className="rounded-md border border-dashed border-border bg-background p-5 text-center text-muted-foreground">
               Add at least one selector key=value pair to preview matching
               agents.

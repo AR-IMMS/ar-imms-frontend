@@ -135,14 +135,24 @@ export function PolicyRulesTable({
                     </td>
 
                     <td className="px-3 py-2.5 align-top">
-                      <div className="max-w-64 truncate font-semibold text-foreground">
-                        {policy.name}
+                      <div className="flex items-center gap-1.5">
+                        <span className="max-w-56 truncate font-semibold text-foreground">
+                          {policy.name}
+                        </span>
+                        <span className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+                          P{policy.priority ?? 0}
+                        </span>
                       </div>
                       <CopyableUserId value={policy.policy_id} size="xs" />
                     </td>
 
                     <td className="px-3 py-2.5 align-middle">
                       <div className="flex flex-wrap gap-1">
+                        {policy.selector_cel ? (
+                          <span className="max-w-64 truncate rounded border border-primary/40 bg-primary/10 px-1.5 py-0.5 font-mono text-xs text-primary">
+                            CEL: {policy.selector_cel}
+                          </span>
+                        ) : null}
                         {entries.map((pair) => (
                           <span
                             key={pair.key}

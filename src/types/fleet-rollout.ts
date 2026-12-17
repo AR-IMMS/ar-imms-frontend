@@ -42,14 +42,27 @@ export interface FleetRollbackAssignmentRequest {
   target_revision_id?: string;
 }
 
+export type FleetRolloutStrategy = 'immediate' | 'canary' | 'rolling';
+
 export interface FleetCreateDeploymentRequest {
   revision_id: string;
   target_agent_ids: string[];
   force_override?: boolean;
+  strategy?: FleetRolloutStrategy;
+  canary_percent?: number;
+  wave_size?: number;
+  failure_threshold_percent?: number;
+  auto_rollback?: boolean;
+  scheduled_at?: string;
 }
 
 export type FleetDeploymentStatus =
-  'IN_PROGRESS' | 'COMPLETED' | 'COMPLETED_WITH_FAILURES';
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'COMPLETED_WITH_FAILURES'
+  | 'SCHEDULED'
+  | 'PAUSED'
+  | 'ROLLED_BACK';
 
 export type FleetDeploymentTargetState =
   | 'PENDING_OFFLINE'
@@ -70,6 +83,13 @@ export interface FleetDeploymentSummary {
   force_override?: boolean;
   total_targets: number;
   status: FleetDeploymentStatus | (string & {});
+  strategy?: string;
+  canary_percent?: number;
+  scheduled_at?: string;
+  current_wave?: number;
+  total_waves?: number;
+  paused_reason?: string;
+  auto_rollback?: boolean;
   summary?: Record<string, number>;
   created_by?: string;
   created_at?: string;
@@ -84,6 +104,7 @@ export interface FleetDeploymentTarget {
   skip_reason?: string;
   previous_revision_id?: string;
   last_error?: string;
+  wave_index?: number;
   updated_at?: string;
 }
 
@@ -93,6 +114,13 @@ export interface FleetDeploymentDetail {
   revision_hash?: string;
   force_override?: boolean;
   status: FleetDeploymentStatus | (string & {});
+  strategy?: string;
+  canary_percent?: number;
+  scheduled_at?: string;
+  current_wave?: number;
+  total_waves?: number;
+  paused_reason?: string;
+  auto_rollback?: boolean;
   summary?: Record<string, number>;
   targets: FleetDeploymentTarget[];
   created_by?: string;
@@ -113,6 +141,8 @@ export type FleetPolicySelector = Record<string, string>;
 export interface FleetCreatePolicyRequest {
   name: string;
   selector: FleetPolicySelector;
+  selector_cel?: string;
+  priority?: number;
   desired_revision_id: string;
   enabled?: boolean;
 }
@@ -121,6 +151,9 @@ export interface FleetUpdatePolicyRequest {
   name?: string;
   selector?: FleetPolicySelector;
   clear_selector?: boolean;
+  selector_cel?: string;
+  clear_selector_cel?: boolean;
+  priority?: number;
   desired_revision_id?: string;
   enabled?: boolean;
 }
@@ -133,6 +166,8 @@ export interface FleetPolicyView {
   policy_id: string;
   name: string;
   selector: FleetPolicySelector;
+  selector_cel?: string;
+  priority?: number;
   desired_revision_id: string;
   enabled: boolean;
   created_by?: string;
@@ -240,6 +275,15 @@ export interface FleetAuditEvent {
   resource?: Record<string, unknown>;
   changes?: FleetAuditChangeEntry[] | Record<string, unknown>;
   context?: Record<string, unknown>;
+}
+
+export interface FleetAuditHashChainVerification {
+  valid: boolean;
+  checked_count: number;
+  broken_at_seq?: number;
+  broken_event_id?: string;
+  latest_seq?: number;
+  latest_hash?: string;
 }
 
 export interface FleetAuditListParams extends FleetCursorParams {
