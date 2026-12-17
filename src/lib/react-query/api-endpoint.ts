@@ -45,9 +45,6 @@ export const ASSET_ENDPOINTS = {
     `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/placement`,
   ASSET_PLACEMENT_HISTORY: (assetId: string) =>
     `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/placement-history`,
-  NODE_LIFECYCLE_OPERATIONS: '/api/v1/asset-topology/node-lifecycle-operations',
-  RETRY_NODE_LIFECYCLE_OPERATION: (operationId: string) =>
-    `/api/v1/asset-topology/node-lifecycle-operations/${encodeURIComponent(operationId)}/retry`,
   RACKS: '/api/v1/asset-topology/racks',
   RACK_BY_ID: (rackId: string) =>
     `/api/v1/asset-topology/racks/${encodeURIComponent(rackId)}`,
@@ -153,12 +150,17 @@ export const ASSET_GRAPH_ENDPOINTS = {
     `/api/v1/asset-graph/relations/${encodeURIComponent(relationId)}`,
 } as const;
 
+export const FLEET_BOOTSTRAP_ENDPOINTS = {
+  CA_FLEET: '/api/v1/fleet/bootstrap/ca/fleet.crt',
+  CA_INGRESS: '/api/v1/fleet/bootstrap/ca/ingress.crt',
+  INSTALL_PS1: '/api/v1/fleet/bootstrap/install.ps1',
+  INSTALL_SH: '/api/v1/fleet/bootstrap/install.sh',
+} as const;
+
 export const FLEET_INVENTORY_ENDPOINTS = {
   INVITATIONS: '/api/v1/fleet/invitations',
   INVITATION_BY_ID: (invitationId: string) =>
     `/api/v1/fleet/invitations/${encodeURIComponent(invitationId)}`,
-  SYNCHRONIZE_INVITATION: (invitationId: string) =>
-    `/api/v1/agent-fleet-invitations/${encodeURIComponent(invitationId)}/synchronize`,
   AGENTS_SUMMARY: '/api/v1/fleet/agents/summary',
   AGENTS: '/api/v1/fleet/agents',
   AGENT_BY_ID: (agentId: string) =>
@@ -179,6 +181,7 @@ export const FLEET_INVENTORY_ENDPOINTS = {
 export const FLEET_CONFIG_ENDPOINTS = {
   CATALOG_COMPONENTS: '/api/v1/fleet/catalog/components',
   TEMPLATES: '/api/v1/fleet/templates',
+  INSTANTIATE_TEMPLATE_BUNDLE: '/api/v1/fleet/templates/instantiate-bundle',
   INSTANTIATE_TEMPLATE: (templateId: string) =>
     `/api/v1/fleet/templates/${encodeURIComponent(templateId)}/instantiate`,
   COMPOSER_COMPILE: '/api/v1/fleet/composer/compile',

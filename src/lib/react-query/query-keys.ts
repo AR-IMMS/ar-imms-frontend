@@ -10,7 +10,6 @@ import type { ListTicketsParams } from '@/types/ticket';
 import type {
   AssetApiListParams,
   AssetApiModelListParams,
-  AssetApiNodeLifecycleOpsParams,
   AssetApiRackListParams,
 } from '@/types/assets';
 import type {
@@ -69,9 +68,6 @@ export const queryKeys = {
       locationHistory: (rackId: string) =>
         ['asset', 'racks', 'location-history', rackId] as const,
     },
-    nodeLifecycleOperationsAll: ['asset', 'node-lifecycle-operations'] as const,
-    nodeLifecycleOperations: (params: AssetApiNodeLifecycleOpsParams = {}) =>
-      ['asset', 'node-lifecycle-operations', params] as const,
     qrResolutions: ['asset', 'qr', 'resolution'] as const,
     qrResolution: (value: string) =>
       ['asset', 'qr', 'resolution', value] as const,
@@ -152,11 +148,6 @@ export const queryKeys = {
   },
   fleetInventory: {
     all: ['fleet-inventory'] as const,
-    invitations: {
-      all: ['fleet-inventory', 'invitations'] as const,
-      detail: (invitationId: string) =>
-        ['fleet-inventory', 'invitations', 'detail', invitationId] as const,
-    },
     agents: {
       all: ['fleet-inventory', 'agents'] as const,
       summary: ['fleet-inventory', 'agents', 'summary'] as const,
