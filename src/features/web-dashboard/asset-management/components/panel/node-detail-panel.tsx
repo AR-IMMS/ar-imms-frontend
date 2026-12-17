@@ -10,7 +10,6 @@ import {
   useRackQuery,
 } from '@/hooks/asset/use-asset-queries';
 import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
-import { useNodeActivePendingOp } from '../../hooks/useActivePendingOps';
 import { useAssetPermissions } from '../../hooks/useAssetPermissions';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { ASSET_LIFECYCLE_COLOR, ASSET_PAGE_SIZE_MAX } from '../../lib/constant';
@@ -18,7 +17,6 @@ import AssetQrModal from '../modal/asset-qr-modal';
 import { NodeDetailActions } from './node-detail-actions';
 import { NodeHardwareSection } from './node-hardware-section';
 import { NodeOverviewSection } from './node-overview-section';
-import { NodePendingOperationBanner } from './node-pending-operation-banner';
 import { NodePlacementHistory } from './node-placement-history';
 
 interface NodeDetailPanelProps {
@@ -37,16 +35,8 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
   );
   const setLifecycleModalState = useAssetStore((s) => s.setLifecycleModalState);
   const setPurgeModalState = useAssetStore((s) => s.setPurgeModalState);
-  const setPendingLifecycleOpsOpen = useAssetStore(
-    (s) => s.setPendingLifecycleOpsOpen
-  );
 
   const assetId = selectedAssetId ?? selectedNodeCode ?? '';
-  const { pendingOp: rawPendingOp } = useNodeActivePendingOp(
-    assetId,
-    canManageAssets && Boolean(assetId)
-  );
-  const pendingOp = canManageAssets ? rawPendingOp : null;
   const assetQuery = useAssetQuery(assetId, !!assetId);
   const listQuery = useAssetListQuery(
     { page_size: ASSET_PAGE_SIZE_MAX },
@@ -91,7 +81,7 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
             <div className="min-w-0">
               <span className="inline-flex items-center gap-1 rounded border border-entity-node/30 bg-entity-node/10 px-1.5 py-0.5 font-mono text-xs font-semibold uppercase text-entity-node">
                 <Cpu className="size-3" aria-hidden="true" />
-                Node
+                {asset?.asset_type ?? 'NODE'}
               </span>
 
               {asset ? (
@@ -137,7 +127,6 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
               asset={asset}
               isPlaced={isPlaced}
               isRetired={isRetired}
-              hasPendingOp={Boolean(pendingOp)}
               onOpenQr={() => setIsQrOpen(true)}
               onEdit={() =>
                 asset &&
@@ -198,7 +187,6 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
                   displayName: asset.name,
                   isPlaced,
                   isMaintenance: asset.lifecycle_state === 'MAINTENANCE',
-                  hasPendingOp: Boolean(pendingOp),
                 })
               }
             />
@@ -220,16 +208,10 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
             </div>
           )}
 
-          {canManageAssets && pendingOp && (
-            <NodePendingOperationBanner
-              operation={pendingOp}
-              onOpenPendingOps={() => setPendingLifecycleOpsOpen(true)}
-            />
-          )}
-
           <NodeOverviewSection
             rackId={rackId}
             assetType={asset?.asset_type ?? 'NODE'}
+            agentId={asset?.agent_id ?? fullAsset?.agent_id ?? null}
             locationSummary={locationSummary}
             lifecycleState={asset?.lifecycle_state ?? null}
             isPlaced={isPlaced}

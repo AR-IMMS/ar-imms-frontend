@@ -63,7 +63,6 @@ export const useAssetStore = create<AssetStoreState>()((set) => ({
   purgeModalState: null,
   assignNodeModalState: null,
   confirmMoveModalState: null,
-  pendingLifecycleOpsOpen: false,
   qrLookupModalOpen: false,
   qrMappings: {},
 
@@ -225,8 +224,6 @@ export const useAssetStore = create<AssetStoreState>()((set) => ({
   setPurgeModalState: (state) => set({ purgeModalState: state }),
   setAssignNodeModalState: (state) => set({ assignNodeModalState: state }),
   setConfirmMoveModalState: (state) => set({ confirmMoveModalState: state }),
-  setPendingLifecycleOpsOpen: (isOpen) =>
-    set({ pendingLifecycleOpsOpen: isOpen }),
   setQrLookupModalOpen: (isOpen) => set({ qrLookupModalOpen: isOpen }),
   setQrMapping: (mapping) =>
     set((state) => ({

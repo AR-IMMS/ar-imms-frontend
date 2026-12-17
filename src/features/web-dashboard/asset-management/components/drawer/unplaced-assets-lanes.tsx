@@ -16,7 +16,6 @@ interface UnplacedAssetsLanesProps {
   isFetchingMoreNodes: boolean;
   selectedRackId: string | null;
   selectedNodeId: string | null;
-  pendingNodeIds: ReadonlySet<string>;
   onDragStart: (
     _e: React.DragEvent,
     _type: 'rack' | 'node',
@@ -41,7 +40,6 @@ export function UnplacedAssetsLanes({
   isFetchingMoreNodes,
   selectedRackId,
   selectedNodeId,
-  pendingNodeIds,
   onDragStart,
   onDragEnd,
   onSelectRack,
@@ -127,7 +125,6 @@ export function UnplacedAssetsLanes({
                     key={asset.id}
                     asset={asset}
                     canManageAssets={canManageAssets}
-                    hasPendingOp={pendingNodeIds.has(asset.id)}
                     isSelected={selectedNodeId === asset.id}
                     onDragStart={(e) => onDragStart(e, 'node', asset.id)}
                     onDragEnd={onDragEnd}

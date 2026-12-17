@@ -4,8 +4,6 @@ import {
   AssetApiType,
   LabelFormat,
   NodeAssignmentState,
-  NodeLifecycleAction,
-  NodeLifecycleOperationStage,
   NodeLifecycleState,
   RackLifecycleState,
   RackRotation,
@@ -144,9 +142,12 @@ export const ROOM_GRID_LAYOUT = {
 } as const;
 
 export const DEFAULT_ASSET_TYPE: AssetApiType = 'NODE';
-export const NODE_LIFECYCLE_OPS_LIMIT = 100;
-export const NODE_LIFECYCLE_OPS_POLL_MS = 15_000;
-export const PENDING_OPS_PAGE_SIZES = [10, 20, 50] as const;
+export const ASSET_TYPES: readonly AssetApiType[] = ['NODE', 'PDU', 'COOLING'];
+export const ASSET_TYPE_LABEL: Record<AssetApiType, string> = {
+  NODE: 'Node',
+  PDU: 'PDU',
+  COOLING: 'Cooling',
+};
 export const UNAVAILABLE_FIELD_TEXT = 'N/A';
 
 export const DRAWER_FILTER_TABS = ['all', 'racks', 'nodes'] as const;
@@ -163,44 +164,6 @@ export const RETIRED_DRAWER_FILTER_TABS = [
 ] as const;
 export type RetiredDrawerFilterTab =
   (typeof RETIRED_DRAWER_FILTER_TABS)[number];
-
-export const NODE_OPERATION_ACTIONS: readonly NodeLifecycleAction[] = [
-  'RETIRE',
-  'UNRETIRE',
-  'UNMAP',
-  'ENTER_MAINTENANCE',
-  'EXIT_MAINTENANCE',
-];
-
-export const ACTIVE_NODE_OPERATION_STAGES: readonly Exclude<
-  NodeLifecycleOperationStage,
-  'COMPLETE'
->[] = [
-  'GATE_CLOSE_PENDING',
-  'CORE_CHANGE_PENDING',
-  'COMMIT_PENDING_GATE_FINALIZE',
-  'ABORT_PENDING_GATE_RESTORE',
-];
-
-export const NODE_OPERATION_ACTION_LABEL: Record<NodeLifecycleAction, string> =
-  {
-    RETIRE: 'Retire Node',
-    UNRETIRE: 'Restore Node',
-    UNMAP: 'Unmap Node',
-    ENTER_MAINTENANCE: 'Enter Maintenance',
-    EXIT_MAINTENANCE: 'Exit Maintenance',
-  };
-
-export const NODE_OPERATION_STAGE_LABEL: Record<
-  NodeLifecycleOperationStage,
-  string
-> = {
-  GATE_CLOSE_PENDING: 'Gate Close Pending',
-  CORE_CHANGE_PENDING: 'Core Change Pending',
-  COMMIT_PENDING_GATE_FINALIZE: 'Commit Pending Finalize',
-  ABORT_PENDING_GATE_RESTORE: 'Abort Pending Restore',
-  COMPLETE: 'Complete',
-};
 
 export const LABEL_EXPORT_MAX_TARGETS = 100;
 export const LABEL_EXPORT_FORMATS: readonly LabelFormat[] = ['pdf', 'svg'];

@@ -492,11 +492,11 @@ test('API node search in Asset Management tree selects Room/Rack and opens NodeD
   await setupApiMocks(
     page,
     {
-      user_id: 'op-1',
-      username: 'op-user',
-      email: 'op@example.test',
-      display_name: 'Operator User',
-      role: 'OPERATOR',
+      user_id: 'admin-1',
+      username: 'it-admin-user',
+      email: 'admin@example.test',
+      display_name: 'IT Admin User',
+      role: 'IT_ADMIN',
       status: 'ACTIVE',
       effective_permissions: ['asset:read', 'asset:manage'],
       must_change_password: false,
@@ -509,9 +509,9 @@ test('API node search in Asset Management tree selects Room/Rack and opens NodeD
   await signInMock(page);
   await expect(page).toHaveURL(/\/assets$/);
 
-  // Non-admin user with asset:manage permission sees Asset Management action buttons
+  // IT_ADMIN with asset:manage permission sees Asset Management action buttons
   await expect(
-    page.getByRole('button', { name: 'Register Node', exact: true })
+    page.getByRole('button', { name: 'Register Asset', exact: true })
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Register Rack', exact: true })

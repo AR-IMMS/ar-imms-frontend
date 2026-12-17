@@ -118,7 +118,6 @@ export function TopologyPage() {
         state.purgeModalState ||
         state.assignNodeModalState ||
         state.confirmMoveModalState ||
-        state.pendingLifecycleOpsOpen ||
         state.qrLookupModalOpen ||
         document.querySelector('[role="dialog"]')
       );

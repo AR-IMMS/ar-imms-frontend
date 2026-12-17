@@ -58,7 +58,6 @@ function ConfirmPurgeModalContent({
     isPlaced,
     placedNodeCount,
     isMaintenance,
-    hasPendingOp,
   } = state;
 
   const purgeSite = usePurgeSiteMutation();
@@ -110,7 +109,6 @@ function ConfirmPurgeModalContent({
         ? Boolean(assetQrQuery.data?.data)
         : false,
     isMaintenance,
-    hasPendingOp,
   });
 
   const isBlocked = blockers.length > 0;
@@ -151,7 +149,6 @@ function ConfirmPurgeModalContent({
   return (
     <ModalLayout
       onClose={handleClose}
-      eyebrow="PERMANENT DELETE"
       title={`${meta.uppercaseLabel}: ${displayName}`}
       isPending={isPending}
       maxWidth="max-w-md"

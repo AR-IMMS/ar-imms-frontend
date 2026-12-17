@@ -3,10 +3,7 @@ import { assetService } from '@/services/asset/asset-service';
 import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';
 import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
-import {
-  isConflictError,
-  isNodeLifecyclePendingError,
-} from '@/features/web-dashboard/asset-management/lib/utils/etag';
+import { isConflictError } from '@/features/web-dashboard/asset-management/lib/utils/etag';
 import type {
   AssetApiPlacementRequest,
   AssetApiRegisterRequest,
@@ -45,29 +42,18 @@ export function useUpdateAssetMutation() {
 
 export function useRetireAssetMutation() {
   return useMutation({
-    mutationFn: ({
-      assetId,
-      idempotencyKey,
-    }: {
-      assetId: string;
-      idempotencyKey?: string;
-    }) => assetService.retireAsset(assetId, idempotencyKey),
+    mutationFn: ({ assetId }: { assetId: string }) =>
+      assetService.retireAsset(assetId),
     onSuccess: (_, { assetId }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.asset.assets.all });
       queryClient.invalidateQueries({
         queryKey: queryKeys.asset.assets.detail(assetId),
       });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
-      });
+      invalidateFleetBindings();
     },
     onError: (error, { assetId }) => {
       if (isConflictError(error)) {
         invalidateAssetPlacement(assetId);
-      } else if (isNodeLifecyclePendingError(error)) {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
-        });
       }
     },
   });
@@ -75,29 +61,17 @@ export function useRetireAssetMutation() {
 
 export function useUnretireAssetMutation() {
   return useMutation({
-    mutationFn: ({
-      assetId,
-      idempotencyKey,
-    }: {
-      assetId: string;
-      idempotencyKey?: string;
-    }) => assetService.unretireAsset(assetId, idempotencyKey),
+    mutationFn: ({ assetId }: { assetId: string }) =>
+      assetService.unretireAsset(assetId),
     onSuccess: (_, { assetId }) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.asset.assets.all });
       queryClient.invalidateQueries({
         queryKey: queryKeys.asset.assets.detail(assetId),
       });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
-      });
     },
     onError: (error, { assetId }) => {
       if (isConflictError(error)) {
         invalidateAssetPlacement(assetId);
-      } else if (isNodeLifecyclePendingError(error)) {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
-        });
       }
     },
   });
@@ -116,10 +90,6 @@ export function usePlaceAssetMutation() {
     onError: (error, { assetId }) => {
       if (isConflictError(error)) {
         invalidateAssetPlacement(assetId);
-      } else if (isNodeLifecyclePendingError(error)) {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
-        });
       }
     },
   });
@@ -138,10 +108,6 @@ export function useMoveAssetPlacementMutation() {
     onError: (error, { assetId }) => {
       if (isConflictError(error)) {
         invalidateAssetPlacement(assetId);
-      } else if (isNodeLifecyclePendingError(error)) {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
-        });
       }
     },
   });
@@ -149,42 +115,15 @@ export function useMoveAssetPlacementMutation() {
 
 export function useUnmapAssetMutation() {
   return useMutation({
-    mutationFn: ({
-      assetId,
-      idempotencyKey,
-    }: {
-      assetId: string;
-      idempotencyKey?: string;
-    }) => assetService.unmapAsset(assetId, idempotencyKey),
+    mutationFn: ({ assetId }: { assetId: string }) =>
+      assetService.unmapAsset(assetId),
     onSuccess: (_, { assetId }) => {
       invalidateAssetPlacement(assetId);
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
-      });
+      invalidateFleetBindings();
     },
     onError: (error, { assetId }) => {
       if (isConflictError(error)) {
         invalidateAssetPlacement(assetId);
-      } else if (isNodeLifecyclePendingError(error)) {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
-        });
-      }
-    },
-  });
-}
-
-export function useRetryNodeLifecycleOperationMutation() {
-  return useMutation({
-    mutationFn: (operationId: string) =>
-      assetService.retryNodeLifecycleOperation(operationId),
-    onSuccess: (result) => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.asset.nodeLifecycleOperationsAll,
-      });
-      if (result.data.stage === 'COMPLETE') {
-        queryClient.invalidateQueries({ queryKey: queryKeys.asset.assets.all });
-        queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
       }
     },
   });
@@ -220,6 +159,7 @@ export function usePurgeAssetMutation() {
           query.queryKey[1] === 'racks' &&
           query.queryKey[2] === 'list',
       });
+      invalidateFleetBindings();
 
       window.setTimeout(() => {
         queryClient.removeQueries({
@@ -238,6 +178,18 @@ export function usePurgeAssetMutation() {
         invalidateAssetPlacement(assetId);
       }
     },
+  });
+}
+
+function invalidateFleetBindings() {
+  queryClient.invalidateQueries({
+    queryKey: queryKeys.fleetInventory.agents.all,
+  });
+  queryClient.invalidateQueries({
+    queryKey: queryKeys.fleetInventory.agents.summary,
+  });
+  queryClient.invalidateQueries({
+    queryKey: queryKeys.fleetInventory.assetAssociations.all,
   });
 }
 

@@ -11,11 +11,13 @@ import {
   useAssetListQuery,
   useAssetQuery,
 } from '@/hooks/asset/use-asset-queries';
-import type { AssetApiUpdateRequest } from '@/types/assets';
+import type { AssetApiType, AssetApiUpdateRequest } from '@/types/assets';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import {
   ASSET_NAME_MAX_LENGTH,
   ASSET_PAGE_SIZE_MAX,
+  ASSET_TYPES,
+  ASSET_TYPE_LABEL,
   DEFAULT_ASSET_TYPE,
 } from '../../lib/constant';
 import { AssetModelSelect } from './asset-model-select';
@@ -37,9 +39,10 @@ export default function AssetFormModal() {
 
   return (
     <AssetForm
-      key="create-node"
+      key="create-asset"
       mode="create"
       assetId={null}
+      initialAssetType={DEFAULT_ASSET_TYPE}
       initialName=""
       initialModel=""
       initialSerial=""
@@ -60,15 +63,14 @@ function EditAssetLoader({ assetId }: { assetId: string }) {
     return (
       <ModalLayout
         onClose={() => setAssetModalState(null)}
-        eyebrow="ADMIN // EDIT NODE"
-        title="Edit node"
+        title="Edit asset"
         maxWidth="max-w-md"
       >
         <div className="space-y-3 p-6" aria-busy="true">
           <div className="h-10 animate-pulse rounded-lg bg-surface-2" />
           <div className="h-10 animate-pulse rounded-lg bg-surface-2" />
           {assetQuery.isError && (
-            <p className="text-xs text-critical">Could not load this node.</p>
+            <p className="text-xs text-critical">Could not load this asset.</p>
           )}
         </div>
       </ModalLayout>
@@ -79,6 +81,7 @@ function EditAssetLoader({ assetId }: { assetId: string }) {
     <AssetForm
       mode="edit"
       assetId={ref.id}
+      initialAssetType={ref.asset_type}
       initialName={ref.name}
       initialModel={full?.model_id ?? ''}
       initialSerial={full?.manufacturer_serial_number ?? ''}
@@ -90,6 +93,7 @@ function EditAssetLoader({ assetId }: { assetId: string }) {
 function AssetForm({
   mode,
   assetId,
+  initialAssetType,
   initialName,
   initialModel,
   initialSerial,
@@ -97,6 +101,7 @@ function AssetForm({
 }: {
   mode: 'create' | 'edit';
   assetId: string | null;
+  initialAssetType: AssetApiType;
   initialName: string;
   initialModel: string;
   initialSerial: string;
@@ -111,11 +116,11 @@ function AssetForm({
     (s) => s.setIsUnmappedDrawerOpen
   );
   const setActiveDrawerSection = useAssetStore((s) => s.setActiveDrawerSection);
-
   const registerAsset = useRegisterAssetMutation();
   const updateAsset = useUpdateAssetMutation();
   const isPending = registerAsset.isPending || updateAsset.isPending;
 
+  const [assetType, setAssetType] = useState<AssetApiType>(initialAssetType);
   const [name, setName] = useState(initialName);
   const [modelId, setModelId] = useState(initialModel);
   const [serialNumber, setSerialNumber] = useState(initialSerial);
@@ -123,19 +128,19 @@ function AssetForm({
   const trimmedName = name.trim();
   const trimmedModel = modelId.trim();
   const trimmedSerial = serialNumber.trim();
-
-  let error: string | null = null;
-  if (!trimmedName) error = 'Node name is required.';
-  else if (trimmedName.length > ASSET_NAME_MAX_LENGTH)
-    error = `Node name must be ${ASSET_NAME_MAX_LENGTH} characters or fewer.`;
-  else if (trimmedModel.length > ASSET_NAME_MAX_LENGTH)
-    error = `Model ID must be ${ASSET_NAME_MAX_LENGTH} characters or fewer.`;
-  else if (trimmedSerial.length > ASSET_NAME_MAX_LENGTH)
-    error = `Serial number must be ${ASSET_NAME_MAX_LENGTH} characters or fewer.`;
+  const typeLabel = ASSET_TYPE_LABEL[assetType];
+  const error = !trimmedName
+    ? 'Asset name is required.'
+    : trimmedName.length > ASSET_NAME_MAX_LENGTH
+      ? `Asset name must be ${ASSET_NAME_MAX_LENGTH} characters or fewer.`
+      : trimmedModel.length > ASSET_NAME_MAX_LENGTH
+        ? `Model ID must be ${ASSET_NAME_MAX_LENGTH} characters or fewer.`
+        : trimmedSerial.length > ASSET_NAME_MAX_LENGTH
+          ? `Serial number must be ${ASSET_NAME_MAX_LENGTH} characters or fewer.`
+          : null;
 
   const handleClose = () => {
-    if (isPending) return;
-    setAssetModalState(null);
+    if (!isPending) setAssetModalState(null);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -146,7 +151,7 @@ function AssetForm({
       registerAsset.mutate(
         {
           name: trimmedName,
-          asset_type: DEFAULT_ASSET_TYPE,
+          asset_type: assetType,
           ...(trimmedModel ? { model_id: trimmedModel } : {}),
           ...(trimmedSerial
             ? { manufacturer_serial_number: trimmedSerial }
@@ -154,7 +159,7 @@ function AssetForm({
         },
         {
           onSuccess: (res) => {
-            toast.success(`Node "${res.data.name}" registered.`);
+            toast.success(`${typeLabel} "${res.data.name}" registered.`);
             setSelectedRackId(null);
             setSelectedAssetId(res.data.id);
             setSelectedNodeCode(res.data.id);
@@ -188,7 +193,7 @@ function AssetForm({
       { assetId, payload },
       {
         onSuccess: (res) => {
-          toast.success(`Node "${res.data.name}" updated.`);
+          toast.success(`${typeLabel} "${res.data.name}" updated.`);
           setAssetModalState(null);
         },
       }
@@ -198,30 +203,56 @@ function AssetForm({
   return (
     <ModalLayout
       onClose={handleClose}
-      eyebrow={
-        mode === 'edit' ? 'ADMIN // EDIT NODE' : 'ADMIN // REGISTER NODE'
+      title={
+        mode === 'edit' ? `Edit ${initialName}` : 'Register physical asset'
       }
-      title={mode === 'edit' ? `Edit ${initialName}` : 'Register physical node'}
       isPending={isPending}
       maxWidth="max-w-md"
     >
       <form onSubmit={handleSubmit} className="space-y-4 p-6">
         {isRetired && (
           <p className="rounded-lg border border-critical/30 bg-critical/10 p-3 text-xs text-critical">
-            Retired nodes cannot be edited.
+            Retired assets cannot be edited.
           </p>
         )}
 
-        <div className="flex items-center justify-between rounded-lg border border-border bg-surface-1 px-3 py-2 font-mono text-xs">
-          <span className="uppercase text-muted-foreground">Asset type</span>
-          <span className="rounded border border-entity-node/30 bg-entity-node/10 px-2 py-0.5 text-xs font-semibold text-entity-node">
-            {DEFAULT_ASSET_TYPE}
-          </span>
-        </div>
+        {mode === 'create' ? (
+          <div className="space-y-1.5">
+            <label htmlFor="asset-type" className={LABEL_CLASS}>
+              Asset type{' '}
+              <span className="text-critical" aria-hidden="true">
+                *
+              </span>
+            </label>
+            <select
+              id="asset-type"
+              disabled={isPending}
+              value={assetType}
+              onChange={(e) => {
+                setAssetType(e.target.value as AssetApiType);
+                setModelId('');
+              }}
+              className={INPUT_CLASS}
+            >
+              {ASSET_TYPES.map((typeOption) => (
+                <option key={typeOption} value={typeOption}>
+                  {ASSET_TYPE_LABEL[typeOption]} ({typeOption})
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between rounded-lg border border-border bg-surface-1 px-3 py-2 font-mono text-xs">
+            <span className="uppercase text-muted-foreground">Asset type</span>
+            <span className="rounded border border-entity-node/30 bg-entity-node/10 px-2 py-0.5 text-xs font-semibold text-entity-node">
+              {assetType}
+            </span>
+          </div>
+        )}
 
         <div className="space-y-1.5">
           <label htmlFor="asset-name" className={LABEL_CLASS}>
-            Node name{' '}
+            Asset name{' '}
             <span className="text-critical" aria-hidden="true">
               *
             </span>
@@ -243,6 +274,7 @@ function AssetForm({
         </div>
 
         <AssetModelSelect
+          assetType={assetType}
           value={modelId}
           onChange={setModelId}
           disabled={isPending || isRetired}
@@ -272,28 +304,26 @@ function AssetForm({
           <p className="text-xs text-critical">{error}</p>
         )}
 
-        <div className="flex items-center justify-center gap-3 border-t border-border pt-4">
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={handleClose}
-              className="min-h-9 rounded-lg border border-border px-4 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isPending || !!error || isRetired}
-              className="min-h-9 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-            >
-              {isPending
-                ? 'Saving…'
-                : mode === 'edit'
-                  ? 'Save Changes'
-                  : 'Register Node'}
-            </button>
-          </div>
+        <div className="flex items-center justify-center gap-2.5 border-t border-border pt-4">
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={handleClose}
+            className="min-h-9 cursor-pointer rounded-lg border border-border px-4 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={isPending || !!error || isRetired}
+            className="min-h-9 cursor-pointer rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+          >
+            {isPending
+              ? 'Saving…'
+              : mode === 'edit'
+                ? 'Save Changes'
+                : `Register ${typeLabel}`}
+          </button>
         </div>
       </form>
     </ModalLayout>

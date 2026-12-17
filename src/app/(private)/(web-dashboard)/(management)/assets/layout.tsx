@@ -2,11 +2,10 @@
 
 import BulkMarkerExport from '@/features/web-dashboard/asset-management/bulk-marker-export';
 import { AssetLeftRail } from '@/features/web-dashboard/asset-management/components/asset-left-rail';
-import { Clock, Cpu, Plus, QrCode, ScanLine } from 'lucide-react';
+import { Cpu, Plus, QrCode, ScanLine } from 'lucide-react';
 import { ReactNode, useEffect, useState } from 'react';
 import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
 import { useAssetPermissions } from '@/features/web-dashboard/asset-management/hooks/useAssetPermissions';
-import { useActivePendingOps } from '@/features/web-dashboard/asset-management/hooks/useActivePendingOps';
 import { WorkspaceBreadcrumbs } from '@/components/common/workspace-breadcrumbs';
 
 export default function AssetManagementLayout({
@@ -16,9 +15,6 @@ export default function AssetManagementLayout({
 }) {
   const setCreateEditRackModal = useAssetStore((s) => s.setCreateEditRackModal);
   const setAssetModalState = useAssetStore((s) => s.setAssetModalState);
-  const setPendingLifecycleOpsOpen = useAssetStore(
-    (s) => s.setPendingLifecycleOpsOpen
-  );
   const setQrLookupModalOpen = useAssetStore((s) => s.setQrLookupModalOpen);
   const selectedRoomId = useAssetStore((s) => s.selectedRoomId);
   const { canManageAssets } = useAssetPermissions();
@@ -30,9 +26,6 @@ export default function AssetManagementLayout({
       useAssetStore.getState().resetSelection();
     };
   }, []);
-
-  const { pendingCount, hasMore } = useActivePendingOps(canManageAssets);
-  const badgeText = `${pendingCount}${hasMore ? '+' : ''}`;
 
   return (
     <div className="flex flex-1 min-h-0 w-full flex-col overflow-hidden bg-background">
@@ -59,28 +52,6 @@ export default function AssetManagementLayout({
             <>
               <button
                 type="button"
-                onClick={() => setPendingLifecycleOpsOpen(true)}
-                className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  pendingCount > 0
-                    ? 'border-amber/40 bg-amber/10 text-amber hover:border-amber'
-                    : 'border-border bg-surface-1 text-muted-foreground hover:border-primary/50 hover:bg-surface-2 hover:text-foreground'
-                }`}
-              >
-                <Clock className="size-3.5" aria-hidden="true" />
-                <span>Pending Ops</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-xs leading-none font-semibold tabular-nums ${
-                    pendingCount > 0
-                      ? 'bg-amber/20 text-amber'
-                      : 'bg-surface-2 text-muted-foreground'
-                  }`}
-                >
-                  {badgeText}
-                </span>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => setExportOpen(true)}
                 disabled={exportOpen}
                 className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
@@ -103,7 +74,7 @@ export default function AssetManagementLayout({
                 className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-2 px-3 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Cpu className="size-3.5 text-entity-node" aria-hidden="true" />
-                <span>Register Node</span>
+                <span>Register Asset</span>
               </button>
 
               <button

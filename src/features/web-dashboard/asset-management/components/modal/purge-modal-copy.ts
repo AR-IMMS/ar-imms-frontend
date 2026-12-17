@@ -47,7 +47,6 @@ export interface PurgeBlockerInput {
   placedNodeCount?: number;
   hasActiveQr?: boolean;
   isMaintenance?: boolean;
-  hasPendingOp?: boolean;
 }
 
 export function buildPurgeBlockers(input: PurgeBlockerInput): string[] {
@@ -97,11 +96,6 @@ export function buildPurgeBlockers(input: PurgeBlockerInput): string[] {
     if (input.isPlaced) {
       blockers.push(
         'Node is currently placed in a rack. Unmap it before deleting.'
-      );
-    }
-    if (input.hasPendingOp) {
-      blockers.push(
-        'Node has a pending lifecycle operation. Resolve it from Pending Ops first.'
       );
     }
     if (input.hasActiveQr) {

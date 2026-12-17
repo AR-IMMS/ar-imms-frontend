@@ -13,7 +13,6 @@ interface RackNodeListProps {
   isWalkwayEditMode: boolean;
   selectedAssetId: string | null;
   selectedNodeCode: string | null;
-  pendingNodeIds?: ReadonlySet<string>;
   onSelectNode: (_nodeId: string, _isSelected: boolean) => void;
   onDragNodeStart: (
     _e: React.DragEvent,
@@ -30,7 +29,6 @@ export function RackNodeList({
   isWalkwayEditMode,
   selectedAssetId,
   selectedNodeCode,
-  pendingNodeIds,
   onSelectNode,
   onDragNodeStart,
   onDragEnd,
@@ -60,19 +58,12 @@ export function RackNodeList({
         const isSelected =
           selectedAssetId === node.id || selectedNodeCode === node.id;
         const uPos = node.current_placement?.u_position ?? null;
-        const hasPendingOp = pendingNodeIds?.has(node.id) ?? false;
-        const canDragNode = isInteractive && !hasPendingOp;
 
         return (
           <button
             key={node.id}
             type="button"
-            draggable={canDragNode}
-            title={
-              hasPendingOp
-                ? 'Resolve pending Fleet gate operation first'
-                : undefined
-            }
+            draggable={isInteractive}
             onDragStart={(e) => onDragNodeStart(e, node.id, uPos)}
             onDragEnd={onDragEnd}
             onClick={(e) => {
@@ -88,7 +79,7 @@ export function RackNodeList({
             }`}
           >
             <span
-              className={`size-2 shrink-0 rounded-full ${hasPendingOp ? 'bg-amber' : dotClass}`}
+              className={`size-2 shrink-0 rounded-full ${dotClass}`}
               aria-hidden="true"
             />
             <span className="grow truncate  max-w-27">{node.name}</span>

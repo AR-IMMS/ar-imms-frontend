@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { AlertTriangle, RotateCcw, Unlink } from 'lucide-react';
 import { toast } from 'sonner';
 import ModalLayout from '@/components/layout/modal-layout';
@@ -13,21 +13,14 @@ import {
   useUnretireRackApiMutation,
 } from '@/hooks/asset/use-asset-mutations';
 import { useUnretireRoomMutation } from '@/hooks/asset/use-asset-topology-mutations';
-import { isApiError } from '@/lib/utils/parseProblemResponse';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { resolveRoomEtag } from '../../hooks/useRoomMapWithEtag';
-import {
-  handleRoomLayoutConflict,
-  isNodeLifecyclePendingError,
-} from '../../lib/utils/etag';
+import { handleRoomLayoutConflict } from '../../lib/utils/etag';
 import { getLifecycleCopy } from './lifecycle-modal-copy';
 
 export default function ConfirmRetireModal() {
   const lifecycleModalState = useAssetStore((s) => s.lifecycleModalState);
   const setLifecycleModalState = useAssetStore((s) => s.setLifecycleModalState);
-  const setPendingLifecycleOpsOpen = useAssetStore(
-    (s) => s.setPendingLifecycleOpsOpen
-  );
   const setSelectedRoomId = useAssetStore((s) => s.setSelectedRoomId);
   const setActivePanelType = useAssetStore((s) => s.setActivePanelType);
   const setIsUnmappedDrawerOpen = useAssetStore(
@@ -42,11 +35,6 @@ export default function ConfirmRetireModal() {
   const unretireAsset = useUnretireAssetMutation();
   const unretireRoom = useUnretireRoomMutation();
   const [isExecuting, setIsExecuting] = useState(false);
-  const keysRef = useRef<{
-    scope: string;
-    primary: string;
-    retire: string;
-  } | null>(null);
 
   if (!lifecycleModalState) return null;
 
@@ -60,26 +48,6 @@ export default function ConfirmRetireModal() {
     roomId,
     siteId,
   } = lifecycleModalState;
-  const scopeKey = `${entityId}:${action}`;
-  const getStableKeys = () => {
-    if (keysRef.current?.scope !== scopeKey) {
-      keysRef.current = {
-        scope: scopeKey,
-        primary: crypto.randomUUID(),
-        retire: crypto.randomUUID(),
-      };
-    }
-    return keysRef.current;
-  };
-  const showPendingToast = (message: string, error: unknown) => {
-    const opId = isApiError(error) ? error.operationId : undefined;
-    toast.warning(opId ? `${message} (Operation ID: ${opId})` : message, {
-      action: {
-        label: 'Open Pending Ops',
-        onClick: () => setPendingLifecycleOpsOpen(true),
-      },
-    });
-  };
   const isPending =
     isExecuting ||
     unplaceRack.isPending ||
@@ -98,7 +66,6 @@ export default function ConfirmRetireModal() {
 
   const handleClose = () => {
     if (isPending) return;
-    keysRef.current = null;
     setLifecycleModalState(null);
   };
 
@@ -122,22 +89,13 @@ export default function ConfirmRetireModal() {
         await unretireRack.mutateAsync(entityId);
         toast.success(`Rack "${displayName}" restored to ACTIVE.`);
       } else if (action === 'unmap-node') {
-        await unmapAsset.mutateAsync({
-          assetId: entityId,
-          idempotencyKey: getStableKeys().primary,
-        });
+        await unmapAsset.mutateAsync({ assetId: entityId });
         toast.success(`Node "${displayName}" unmapped to Unmapped.`);
       } else if (action === 'retire-node') {
-        await retireAsset.mutateAsync({
-          assetId: entityId,
-          idempotencyKey: getStableKeys().retire,
-        });
+        await retireAsset.mutateAsync({ assetId: entityId });
         toast.success(`Node "${displayName}" retired.`);
       } else if (action === 'unretire-node') {
-        await unretireAsset.mutateAsync({
-          assetId: entityId,
-          idempotencyKey: getStableKeys().primary,
-        });
+        await unretireAsset.mutateAsync({ assetId: entityId });
         toast.success(`Node "${displayName}" restored to ACTIVE.`);
       } else if (action === 'unretire-room') {
         await unretireRoom.mutateAsync(entityId);
@@ -146,18 +104,10 @@ export default function ConfirmRetireModal() {
         setSelectedRoomId(entityId, siteId ?? undefined);
         setActivePanelType('room');
       }
-      keysRef.current = null;
       setLifecycleModalState(null);
     } catch (error) {
       if (action === 'unplace-rack') {
         handleRoomLayoutConflict(error, [roomId]);
-      } else if (isNodeLifecyclePendingError(error)) {
-        showPendingToast(
-          'Operation is pending in Fleet gate. Retry it from Pending Ops.',
-          error
-        );
-        keysRef.current = null;
-        setLifecycleModalState(null);
       }
     } finally {
       setIsExecuting(false);
@@ -179,23 +129,14 @@ export default function ConfirmRetireModal() {
         detached = true;
         await retireRack.mutateAsync(entityId);
         toast.success(`Rack "${displayName}" unplaced and retired.`);
-        keysRef.current = null;
         setLifecycleModalState(null);
         return;
       }
 
-      const keys = getStableKeys();
-      await unmapAsset.mutateAsync({
-        assetId: entityId,
-        idempotencyKey: keys.primary,
-      });
+      await unmapAsset.mutateAsync({ assetId: entityId });
       detached = true;
-      await retireAsset.mutateAsync({
-        assetId: entityId,
-        idempotencyKey: keys.retire,
-      });
+      await retireAsset.mutateAsync({ assetId: entityId });
       toast.success(`Node "${displayName}" unmapped and retired.`);
-      keysRef.current = null;
       setLifecycleModalState(null);
     } catch (error) {
       if (isRackUnplaceNeeded) {
@@ -203,15 +144,6 @@ export default function ConfirmRetireModal() {
         if (detached) {
           setLifecycleModalState({ ...lifecycleModalState, isPlaced: false });
         }
-      } else if (isNodeLifecyclePendingError(error)) {
-        showPendingToast(
-          detached
-            ? 'Node was unmapped, but retirement is pending in Pending Ops.'
-            : 'Unmap is pending in Fleet gate. Retry it from Pending Ops before retiring.',
-          error
-        );
-        keysRef.current = null;
-        setLifecycleModalState(null);
       } else if (detached) {
         setLifecycleModalState({ ...lifecycleModalState, isPlaced: false });
       }
@@ -238,7 +170,6 @@ export default function ConfirmRetireModal() {
   return (
     <ModalLayout
       onClose={handleClose}
-      eyebrow="ASSET LIFECYCLE ACTION"
       title={`${titlePrefix}: ${displayName}`}
       isPending={isPending}
       maxWidth="max-w-md"

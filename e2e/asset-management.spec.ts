@@ -220,8 +220,8 @@ test('Phase 4 live node registration, placement, detail panels, unmap & retire, 
   await expect(page.getByText(rackName).first()).toBeVisible();
 
   // 2. Register Node 1 via Header button -> verify required indicator & separated Unmapped lanes
-  await page.getByRole('button', { name: 'Register Node', exact: true }).click();
-  const assetNameInput = page.getByLabel(/Node name/i);
+  await page.getByRole('button', { name: 'Register Asset', exact: true }).click();
+  const assetNameInput = page.getByLabel(/Asset name/i);
   await expect(assetNameInput).toHaveAttribute('required', '');
   await assetNameInput.fill(node1Name);
   await page.getByLabel(/Manufacturer serial number/i).fill(`SN-${suffix}`);
@@ -246,9 +246,9 @@ test('Phase 4 live node registration, placement, detail panels, unmap & retire, 
   await expect(unplacedNodesLane).toBeVisible();
   await expect(unplacedNodesLane.getByText(node1Name)).toBeVisible();
 
-  // 3. Edit Node 1 via NodeDetailPanel + verify updated Serial & N/A hardware fields
+  // 3. Edit Node 1 via NodeDetailPanel + verify updated Serial & Bound Fleet Agent
   await page.getByRole('button', { name: 'Edit node' }).click();
-  await page.getByLabel(/Node name/i).fill(node1EditedName);
+  await page.getByLabel(/Asset name/i).fill(node1EditedName);
   await page
     .getByLabel(/Manufacturer serial number/i)
     .fill(`SN-${suffix}-ED`);
@@ -360,9 +360,9 @@ test('Phase 4 live node registration, placement, detail panels, unmap & retire, 
       .getByRole('button', { name: /Showing retired only/i })
       .click();
     await page
-      .getByRole('button', { name: 'Register Node', exact: true })
+      .getByRole('button', { name: 'Register Asset', exact: true })
       .click();
-    await page.getByLabel(/Node name/i).fill(node2Name);
+    await page.getByLabel(/Asset name/i).fill(node2Name);
     const registerNode2Res = page.waitForResponse(
       (res) =>
         res.request().method() === 'POST' &&
@@ -438,9 +438,9 @@ test('Phase 4 live node registration, placement, detail panels, unmap & retire, 
     await page.getByRole('button', { name: 'Close node panel' }).click();
 
     await page
-      .getByRole('button', { name: 'Register Node', exact: true })
+      .getByRole('button', { name: 'Register Asset', exact: true })
       .click();
-    await page.getByLabel(/Node name/i).fill(node2Name);
+    await page.getByLabel(/Asset name/i).fill(node2Name);
     const registerNode2Res = page.waitForResponse(
       (res) =>
         res.request().method() === 'POST' &&
@@ -488,47 +488,7 @@ test('Phase 4 live node registration, placement, detail panels, unmap & retire, 
     }
   }
 
-  // 7. Pending Ops recovery modal check
-  await page.getByRole('button', { name: /^Pending Ops/i }).click();
-  await expect(
-    page.getByText('Pending node lifecycle operations')
-  ).toBeVisible();
-  await expect(
-    page.getByLabel('Filter pending ops by Node ID')
-  ).toBeVisible();
-  const stageSelect = page.getByLabel('Filter by stage');
-  await expect(stageSelect).toBeVisible();
-  await expect(page.getByLabel('Filter by action')).toBeVisible();
-  const refreshPendingBtn = page.getByRole('button', {
-    name: 'Refresh',
-    exact: true,
-  });
-  await expect(refreshPendingBtn).toBeEnabled();
-  const pendingOpsRes = page.waitForResponse(
-    (res) =>
-      res.request().method() === 'GET' &&
-      res.url().includes('/node-lifecycle-operations')
-  );
-  await refreshPendingBtn.click();
-  expect((await pendingOpsRes).status()).toBe(200);
-  await expect(
-    page
-      .getByText('No pending node lifecycle operations')
-      .or(page.getByRole('button', { name: 'Retry', exact: true }).first())
-  ).toBeVisible();
-
-  const stageFilterRes = page.waitForResponse(
-    (res) =>
-      res.request().method() === 'GET' &&
-      res.url().includes('/node-lifecycle-operations') &&
-      res.url().includes('stage=CORE_CHANGE_PENDING')
-  );
-  await stageSelect.selectOption('CORE_CHANGE_PENDING');
-  expect((await stageFilterRes).status()).toBe(200);
-  await stageSelect.selectOption('ALL');
-  await page.getByRole('button', { name: 'Close modal', exact: true }).click();
-
-  // 8. Cleanup when unmap succeeded cleanly
+  // 7. Cleanup when unmap succeeded cleanly
   if (unmapBeforeRetireStatus === 204) {
     await rackCard.getByText(rackName).first().click();
     await page.getByRole('button', { name: 'Unplace rack' }).click();
@@ -581,8 +541,8 @@ test('Phase 5 live QR mapping, QR lookup resolution, bulk PDF/SVG label export, 
   await page.getByRole('button', { name: 'Create rack', exact: true }).click();
   expect((await createRackRes).status()).toBe(201);
 
-  await page.getByRole('button', { name: 'Register Node', exact: true }).click();
-  await page.getByLabel(/Node name/i).fill(nodeName);
+  await page.getByRole('button', { name: 'Register Asset', exact: true }).click();
+  await page.getByLabel(/Asset name/i).fill(nodeName);
   const registerNodeRes = page.waitForResponse(
     (res) =>
       res.request().method() === 'POST' &&
@@ -850,9 +810,8 @@ test('Phase 6 read-only mode hides all management controls for asset:read-only p
   await expect(page.getByRole('button', { name: 'QR Lookup' })).toBeVisible();
 
   const hiddenHeaderAndToolbarLabels = [
-    'Pending Ops',
     'Bulk Label Export',
-    'Register Node',
+    'Register Asset',
     'Register Rack',
     'New site',
     'Toggle walkway edit mode',
@@ -867,7 +826,7 @@ test('Phase 6 read-only mode hides all management controls for asset:read-only p
   await page.getByRole('tab', { name: /Archived/i }).click();
   await expect(page.getByRole('button', { name: '+ Node' })).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'Register Node', exact: true })
+    page.getByRole('button', { name: 'Register Asset', exact: true })
   ).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Register Rack', exact: true })
@@ -953,10 +912,10 @@ test('Phase 8 live QR reload persistence, lifecycle retire/unretire, and drag-to
       res.request().method() === 'GET' &&
       res.url().includes('/api/v1/asset-topology/asset-models')
   );
-  await page.getByRole('button', { name: 'Register Node', exact: true }).click();
+  await page.getByRole('button', { name: 'Register Asset', exact: true }).click();
   expect((await assetModelsResPromise).status()).toBe(200);
   await expect(page.getByLabel(/Asset model/i)).toBeVisible();
-  await page.getByLabel(/Node name/i).fill(nodeName);
+  await page.getByLabel(/Asset name/i).fill(nodeName);
   const registerNodeRes = page.waitForResponse(
     (res) =>
       res.request().method() === 'POST' &&
@@ -1099,8 +1058,8 @@ test('Phase 8 live QR reload persistence, lifecycle retire/unretire, and drag-to
 
   // 4. Register unplaced Node -> Retire -> Retired sidebar exclusive mode + filters -> drag Retired Node onto Rack (U4)
   const retiredNodeName = `e2e-p8-retire-node-${suffix}`;
-  await page.getByRole('button', { name: 'Register Node', exact: true }).click();
-  await page.getByLabel(/Node name/i).fill(retiredNodeName);
+  await page.getByRole('button', { name: 'Register Asset', exact: true }).click();
+  await page.getByLabel(/Asset name/i).fill(retiredNodeName);
   const registerRetireNodeRes = page.waitForResponse(
     (res) =>
       res.request().method() === 'POST' &&
@@ -1405,8 +1364,8 @@ test('Phase 9 live hard-delete (purge) preconditions and cascade-free purge for 
   await page.getByRole('button', { name: 'Create rack', exact: true }).click();
   expect((await createRackRes).status()).toBe(201);
 
-  await page.getByRole('button', { name: 'Register Node', exact: true }).click();
-  await page.getByLabel(/Node name/i).fill(nodeName);
+  await page.getByRole('button', { name: 'Register Asset', exact: true }).click();
+  await page.getByLabel(/Asset name/i).fill(nodeName);
   const registerNodeRes = page.waitForResponse(
     (res) =>
       res.request().method() === 'POST' &&

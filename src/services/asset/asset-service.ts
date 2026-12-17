@@ -20,8 +20,6 @@ import type {
   AssetApiModel,
   AssetApiModelListParams,
   AssetApiMoveRackRequest,
-  AssetApiNodeLifecycleOperation,
-  AssetApiNodeLifecycleOpsParams,
   AssetApiPlacement,
   AssetApiPlacementHistoryEntry,
   AssetApiPlacementRequest,
@@ -84,38 +82,22 @@ export const assetService = {
       json: payload,
     }),
 
-  retireAsset: (assetId: string, idempotencyKey?: string): Promise<void> =>
-    httpPostNoContent(ASSET_ENDPOINTS.RETIRE_ASSET(assetId), {
-      ...ASSET_REQUEST_OPTIONS,
-      idempotencyKey,
-    }),
+  retireAsset: (assetId: string): Promise<void> =>
+    httpPostNoContent(
+      ASSET_ENDPOINTS.RETIRE_ASSET(assetId),
+      ASSET_REQUEST_OPTIONS
+    ),
 
-  unretireAsset: (assetId: string, idempotencyKey?: string): Promise<void> =>
-    httpPostNoContent(ASSET_ENDPOINTS.UNRETIRE_ASSET(assetId), {
-      ...ASSET_REQUEST_OPTIONS,
-      idempotencyKey,
-    }),
+  unretireAsset: (assetId: string): Promise<void> =>
+    httpPostNoContent(
+      ASSET_ENDPOINTS.UNRETIRE_ASSET(assetId),
+      ASSET_REQUEST_OPTIONS
+    ),
 
   purgeAsset: (assetId: string): Promise<void> =>
     httpDeleteNoContent(
       ASSET_ENDPOINTS.PURGE_ASSET(assetId),
       ASSET_REQUEST_OPTIONS
-    ),
-
-  listNodeLifecycleOperations: (
-    params: AssetApiNodeLifecycleOpsParams = {}
-  ): Promise<AssetApiCursorListResponse<AssetApiNodeLifecycleOperation>> =>
-    httpGetCursorListOptionalMeta<AssetApiNodeLifecycleOperation>(
-      `${ASSET_ENDPOINTS.NODE_LIFECYCLE_OPERATIONS}${buildQueryString(params)}`,
-      ASSET_REQUEST_OPTIONS
-    ),
-
-  retryNodeLifecycleOperation: (
-    operationId: string
-  ): Promise<AssetApiSingleResponse<AssetApiNodeLifecycleOperation>> =>
-    httpRequestSingle<AssetApiNodeLifecycleOperation>(
-      ASSET_ENDPOINTS.RETRY_NODE_LIFECYCLE_OPERATION(operationId),
-      { ...ASSET_REQUEST_OPTIONS, method: 'POST' }
     ),
 
   placeAsset: (
@@ -136,11 +118,11 @@ export const assetService = {
       { ...ASSET_REQUEST_OPTIONS, method: 'PATCH', json: payload }
     ),
 
-  unmapAsset: (assetId: string, idempotencyKey?: string): Promise<void> =>
-    httpDeleteNoContent(ASSET_ENDPOINTS.ASSET_PLACEMENT(assetId), {
-      ...ASSET_REQUEST_OPTIONS,
-      idempotencyKey,
-    }),
+  unmapAsset: (assetId: string): Promise<void> =>
+    httpDeleteNoContent(
+      ASSET_ENDPOINTS.ASSET_PLACEMENT(assetId),
+      ASSET_REQUEST_OPTIONS
+    ),
 
   getAssetPlacementHistory: (
     assetId: string

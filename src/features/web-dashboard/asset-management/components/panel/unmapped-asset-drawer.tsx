@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { toast } from 'sonner';
 import {
   useInfiniteAssetListQuery,
   useRackListQuery,
@@ -12,7 +11,7 @@ import {
   useSitesQuery,
   type RetiredRoomWithSite,
 } from '@/hooks/asset/use-asset-topology-queries';
-import { useActivePendingOps } from '../../hooks/useActivePendingOps';
+import type { AssetApiType } from '@/types/assets';
 import { useAssetPermissions } from '../../hooks/useAssetPermissions';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import {
@@ -20,7 +19,10 @@ import {
   type DrawerFilterTab,
   type RetiredDrawerFilterTab,
 } from '../../lib/constant';
-import { DrawerHeaderControls } from '../drawer/drawer-header-controls';
+import {
+  DrawerHeaderControls,
+  type DrawerAgentFilter,
+} from '../drawer/drawer-header-controls';
 import { RetiredAssetsLanes } from '../drawer/retired-assets-lanes';
 import { UnplacedAssetsLanes } from '../drawer/unplaced-assets-lanes';
 
@@ -28,12 +30,26 @@ export function UnmappedAssetsDrawer() {
   const [activeTab, setActiveTab] = useState<DrawerFilterTab>('all');
   const [retiredFilter, setRetiredFilter] =
     useState<RetiredDrawerFilterTab>('all');
+  const [assetTypeFilter, setAssetTypeFilter] = useState<AssetApiType | 'ALL'>(
+    'ALL'
+  );
+  const [agentFilter, setAgentFilter] = useState<DrawerAgentFilter>('ALL');
 
   const { canManageAssets } = useAssetPermissions();
-  const { pendingNodeIds } = useActivePendingOps(canManageAssets);
   const activeDrawerSection = useAssetStore((s) => s.activeDrawerSection);
   const setActiveDrawerSection = useAssetStore((s) => s.setActiveDrawerSection);
   const showRetired = activeDrawerSection === 'retired';
+
+  const hasAgentParam =
+    agentFilter === 'WITH_AGENT'
+      ? true
+      : agentFilter === 'WITHOUT_AGENT'
+        ? false
+        : undefined;
+  const assetFilterParams = {
+    ...(assetTypeFilter !== 'ALL' ? { asset_type: assetTypeFilter } : {}),
+    ...(hasAgentParam !== undefined ? { has_agent: hasAgentParam } : {}),
+  };
 
   const racksQuery = useRackListQuery();
   const retiredRacksQuery = useRackListQuery(
@@ -43,9 +59,14 @@ export function UnmappedAssetsDrawer() {
   const unplacedAssetsQuery = useInfiniteAssetListQuery({
     is_placed: false,
     page_size: ASSET_PAGE_SIZE_MAX,
+    ...assetFilterParams,
   });
   const retiredAssetsQuery = useInfiniteAssetListQuery(
-    { lifecycle_state: 'RETIRED', page_size: ASSET_PAGE_SIZE_MAX },
+    {
+      lifecycle_state: 'RETIRED',
+      page_size: ASSET_PAGE_SIZE_MAX,
+      ...assetFilterParams,
+    },
     showRetired
   );
   const dcQuery = useDefaultDataCenterQuery(showRetired);
@@ -66,9 +87,6 @@ export function UnmappedAssetsDrawer() {
   const setSelectedRackId = useAssetStore((s) => s.setSelectedRackId);
   const setSelectedAssetId = useAssetStore((s) => s.setSelectedAssetId);
   const setSelectedNodeCode = useAssetStore((s) => s.setSelectedNodeCode);
-  const setIsUnmappedDrawerOpen = useAssetStore(
-    (s) => s.setIsUnmappedDrawerOpen
-  );
   const setActivePanelType = useAssetStore((s) => s.setActivePanelType);
   const setDraggedAsset = useAssetStore((s) => s.setDraggedAsset);
   const setDragOverGridCell = useAssetStore((s) => s.setDragOverGridCell);
@@ -78,9 +96,6 @@ export function UnmappedAssetsDrawer() {
   );
   const setAssignNodeModalState = useAssetStore(
     (s) => s.setAssignNodeModalState
-  );
-  const setPendingLifecycleOpsOpen = useAssetStore(
-    (s) => s.setPendingLifecycleOpsOpen
   );
 
   const unplacedRacks = useMemo(
@@ -127,29 +142,12 @@ export function UnmappedAssetsDrawer() {
     e.dataTransfer.effectAllowed = 'move';
   };
 
-  const showPendingNodeToast = () => {
-    toast.warning(
-      'This node has a pending Fleet gate operation. Resolve it in Pending Ops first.',
-      {
-        action: {
-          label: 'Open Pending Ops',
-          onClick: () => setPendingLifecycleOpsOpen(true),
-        },
-      }
-    );
-  };
-
   const handleDragStart = (
     e: React.DragEvent,
     type: 'rack' | 'node',
     id: string,
     isRetired?: boolean
   ) => {
-    if (type === 'node' && pendingNodeIds.has(id)) {
-      e.preventDefault();
-      showPendingNodeToast();
-      return;
-    }
     setDraggedAsset({ type, id, origin: 'drawer', isRetired });
     e.dataTransfer.setData(
       'application/react-dnd',
@@ -170,6 +168,8 @@ export function UnmappedAssetsDrawer() {
         activeTab={activeTab}
         retiredFilter={retiredFilter}
         showRetired={showRetired}
+        assetTypeFilter={assetTypeFilter}
+        agentFilter={agentFilter}
         unplacedRacksCount={unplacedRacks.length}
         unplacedNodesCount={activeNodes.length}
         retiredRoomsCount={retiredRooms.length}
@@ -177,6 +177,8 @@ export function UnmappedAssetsDrawer() {
         retiredNodesCount={retiredNodes.length}
         onChangeTab={setActiveTab}
         onChangeRetiredFilter={setRetiredFilter}
+        onChangeAssetTypeFilter={setAssetTypeFilter}
+        onChangeAgentFilter={setAgentFilter}
         onToggleShowRetired={() =>
           setActiveDrawerSection(showRetired ? 'unmapped' : 'retired')
         }
@@ -199,7 +201,6 @@ export function UnmappedAssetsDrawer() {
           selectedRoomId={selectedRoomId}
           selectedRackId={selectedRackId}
           selectedNodeId={selectedAssetId ?? selectedNodeCode}
-          pendingNodeIds={pendingNodeIds}
           onDragStartRoom={handleDragStartRoom}
           onDragStartRack={(e, id) => handleDragStart(e, 'rack', id, true)}
           onDragStartNode={(e, id) => handleDragStart(e, 'node', id, true)}
@@ -207,7 +208,6 @@ export function UnmappedAssetsDrawer() {
           onSelectRetiredRoom={(room) => {
             setSelectedRoomId(room.id, room.site_id);
             setActivePanelType('room');
-            // setIsUnmappedDrawerOpen(false);
           }}
           onSelectRack={(rackId) => {
             setSelectedRackId(rackId);
@@ -235,7 +235,6 @@ export function UnmappedAssetsDrawer() {
           isFetchingMoreNodes={unplacedAssetsQuery.isFetchingNextPage}
           selectedRackId={selectedRackId}
           selectedNodeId={selectedAssetId ?? selectedNodeCode}
-          pendingNodeIds={pendingNodeIds}
           onDragStart={(e, type, id) => handleDragStart(e, type, id, false)}
           onDragEnd={handleDragEnd}
           onSelectRack={(rackId) => {
@@ -254,10 +253,6 @@ export function UnmappedAssetsDrawer() {
             setActivePanelType('node');
           }}
           onPlaceNode={(nodeId) => {
-            if (pendingNodeIds.has(nodeId)) {
-              showPendingNodeToast();
-              return;
-            }
             setAssignNodeModalState({ nodeId, rackId: '', isMove: false });
           }}
           onLoadMoreNodes={() => void unplacedAssetsQuery.fetchNextPage()}
