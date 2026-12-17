@@ -1,0 +1,106 @@
+# Session Handoff — Fleet Management, Topology Search, Auth & Grafana Monitoring
+
+- **Date:** 2026-12-17
+- **Branch:** `feat/iam-contract-alignment`
+- **Repo HEAD:** `14076a3` *(all changes from this session are already committed/merged; working tree only shows `M docs/shared` at `047a7b3`)*
+- **Status:** Complete & verified across Fleet Management Phases 4–6 + UX polish, API Topology Search & Unified Monitoring Rail, Permission-Based Auth/Notifications, and Grafana-Embedded Infrastructure Monitoring.
+
+---
+
+### 1. Current Objective & Scope
+- **Mục tiêu cốt lõi đã hoàn thành trong session:**
+  1. **Fleet Management Phases 4–6 & UX Polish:** Hoàn thiện `/fleet/deployments` (Bulk Deployments), `/fleet/policies` (Fleet Policies), `/fleet/audit` (Audit Log), tab `Diagnostics & Activity` trong `AgentDetailPanel`, sửa deep-link `/fleet` giữ `AgentDetailPanel` mở, đổi Revision `Deploy` sang modal Bulk Deploy, thiết kế lại Target Agents rows, và đổi Fleet Policies sang full-width table + 45% drawer (gỡ nút Refresh).
+  2. **API Topology Search & Unified Monitoring Rail:** Bổ sung tìm kiếm Node qua API (`GET /api/v1/asset-topology/assets?search=...`) + tìm kiếm Archived/Unplaced Rack/Room trong `/assets`, đồng thời thống nhất `MonitoringHierarchicalTree` với docked rail chuẩn Blueprint CAD trên `/monitoring`.
+  3. **Permission-Based Auth & Notifications:** Chuyển `ProtectedRoute`, redirects và `TicketNotificationCenter` sang check theo `effective_permissions` + `status === 'ACTIVE'` (kèm rule tạm chặn `IT_ADMIN` vào `/tickets/*` -> `/403`).
+  4. **Grafana-Embedded Infrastructure Monitoring:** Trích xuất toàn bộ 44 panels từ 4 Grafana v13.1.0 dashboards (`https://msi.tailfd1840.ts.net`), lưu catalog vào `docs/local/monitoring/grafana-embed-catalog.md`, thay thế hoàn toàn hệ thống Socket.IO / ECharts cũ trên `/monitoring`, `/monitoring/[rackId]`, `/monitoring/[rackId]/[nodeId]` bằng UI Grafana embedded chuẩn `DESIGN.md`, và xóa 21 file monitoring legacy.
+- **Điểm dừng hiện tại:**
+  - Tất cả hạng mục được yêu cầu trong session đã hoàn thành, verify và có mặt trên `feat/iam-contract-alignment` (`14076a3`).
+  - Commit `f233b34` trên branch này cũng vừa merge song song phân hệ Incident Response & Maintenance workspaces (nằm ngoài phạm vi chỉnh sửa do session này trực tiếp tạo ra).
+  - Bước tiếp theo khi BE cung cấp contract map node/agent sang Grafana `host`: truyền `beTelemetryHost` / `beVariables` vào `resolveMonitoringBinding(...)` tại `src/features/web-dashboard/monitoring/lib/monitoring-target-resolver.ts`.
+
+---
+
+### 2. Completed Work & Modified Files
+
+#### A. Fleet Management (Phases 4–6, Diagnostics & UX Adjustments)
+- **Deployments (`/fleet/deployments`):**
+  - `src/app/(private)/(web-dashboard)/(management)/fleet/deployments/page.tsx` — Route Bulk Deployments.
+  - `src/features/web-dashboard/fleet-management/components/deployments/{deployment-list-view.tsx,deployment-filters.tsx,deployment-table.tsx,deployment-progress-bar.tsx,deployment-detail-panel.tsx,deployment-progress-section.tsx,deployment-metadata-section.tsx,deployment-targets-section.tsx}` — List, filters, 45% drawer, live `IN_PROGRESS` polling, target rollback (`Idempotency-Key`), `Re-deploy Failed`, compact Target Agents rows khi null fields.
+  - `src/features/web-dashboard/fleet-management/components/deployments/{new-deployment-wizard-modal.tsx,deployment-step-revision.tsx,deployment-step-targets.tsx,deployment-target-picker-table.tsx,deployment-step-preflight.tsx,deployment-preflight-row.tsx,deployment-step-confirm.tsx}` & `hooks/{use-deployment-list.ts,use-deployment-wizard.ts,use-deployment-preflight.ts}` — 4-step Bulk Deployment Wizard + preflight check.
+  - `src/features/web-dashboard/fleet-management/components/configurations/revision-detail-panel.tsx` — Đổi `Deploy to Agent` thành mở `NewDeploymentWizardModal` tại Step 2 với `initialRevisionId` (đã xóa `revision-deploy-modal.tsx` và `revision-agent-picker.tsx`).
+- **Policies (`/fleet/policies`) & Audit (`/fleet/audit`):**
+  - `src/app/(private)/(web-dashboard)/(management)/fleet/{policies,audit}/page.tsx` — Routes Fleet Policies & Audit Log (`<Suspense>` cho `useSearchParams`).
+  - `src/features/web-dashboard/fleet-management/components/policies/{policy-workspace-view.tsx,policy-workspace-filters.tsx,policy-rules-table.tsx,policy-inspector-panel.tsx,policy-inspector-rule-section.tsx,policy-inspector-agents.tsx,policy-form-modal.tsx,policy-selector-builder.tsx,policy-revision-picker.tsx,policy-preview-pane.tsx}` — Full-width table + 45% slide-over drawer (không nút Refresh), inline `<Switch />`, manual override lock release.
+  - `src/features/web-dashboard/fleet-management/components/audit/{fleet-audit-view.tsx,fleet-audit-filters.tsx,fleet-audit-table.tsx,fleet-audit-time-menu.tsx,audit-detail-drawer.tsx}` — 6 BE filters, `INVALID_AUDIT_CURSOR` recovery, pre-filter `agent_id` qua query param.
+- **Agent Diagnostics & Activity + Inventory Deep-Link:**
+  - `src/features/web-dashboard/fleet-management/components/agent-detail/{agent-diagnostics-tab.tsx,agent-diagnostics-health-section.tsx,agent-diagnostics-logs-section.tsx,agent-activity-section.tsx,agent-activity-item.tsx}` — Diagnostics health/logs viewer (`.log` download) + per-agent Audit Activity + `Open in Audit Log` deep-link.
+  - `src/features/web-dashboard/fleet-management/components/inventory/fleet-inventory-filters.tsx` — Fix `lastEmittedKeyRef` để không reset `selectedAgentId` khi jump từ Deployments/Policies/Audit sang `/fleet`.
+  - `src/hooks/fleet/use-fleet-config-queries.ts`, `src/types/fleet-rollout.ts` — Suppress 409 error toast trên diagnostics query; widen `FleetAuditEvent.event_schema_version` thành `string | number`.
+
+#### B. API Topology Search & Unified Monitoring Rail
+- `src/hooks/asset/{use-asset-queries.ts,use-asset-topology-queries.ts}` — Thêm `suppressErrorToast` cho `useAssetListQuery`/`useRackListQuery` và `search`/`isError`/`refetch` cho `useAllRetiredRoomsQuery`.
+- `src/components/common/hierarchical-tree/{types.ts,index.tsx,SiteItem.tsx,RoomItem.tsx,RackItem.tsx}` — Hỗ trợ `selectionMode` (`topology` | `monitoring`), `nodeSearchScope` (`all` | `placed`), `includeArchivedInSearch`.
+- `src/components/common/hierarchical-tree/{useTopologyNodeSearch.ts,NodeSearchResults.tsx,useArchivedTopologySearch.ts,ArchivedSearchResults.tsx,TreeCollapseToggle.tsx}` — Debounced search Node (name/serial), Unplaced/Retired Racks & Retired Rooms.
+- `src/features/web-dashboard/asset-management/components/hierachical-tree.tsx` — Bật `selectionMode="topology"`, `nodeSearchScope="all"`, `includeArchivedInSearch`.
+- `src/features/web-dashboard/monitoring/components/monitoring-hierarchical-tree.tsx` — Docked rail chuẩn Blueprint CAD (`w-72` / collapsed `w-10`, `< md` drawer, `bg-surface-1`, URL param sync, `nodeSearchScope="placed"`).
+
+#### C. Permission-Based Route Protection & Notifications
+- `src/lib/auth/{auth-permissions.ts,ticket-access.ts}` — Gate route & notification theo `effective_permissions` và `status === 'ACTIVE'`; rule tạm `isAdminUser(user)` trả `false` cho `/tickets/*` và `canAccessTicketNotifications`.
+- `src/components/auth/protected-route.tsx`, `src/app/(auth)/layout.tsx`, `src/app/403/page.tsx` — Redirect theo permission và `getDefaultHomePath(user)`.
+- `src/components/layout/web-dashboard/{sidebar.tsx,ticket-notification-center.tsx}`, `src/features/web-dashboard/tickets/{ticket-route-guards.tsx,components/ticket-detail-panel.tsx}`, `src/features/web-dashboard/asset-management/hooks/useAssetPermissions.ts` — Ẩn nav/action và xử lý `403` êm trong notification center.
+
+#### D. Grafana-Embedded Infrastructure Monitoring & Cleanup
+- `docs/local/monitoring/grafana-embed-catalog.md` — Tài liệu hóa toàn bộ 4 dashboards, 44 panels, mẫu Share -> Embed `src`, bảng khử trùng lặp (`44` Overview / `35` Rack / `32` Node), và hướng dẫn nối BE.
+- `src/lib/grafana/{build-grafana-url.ts,index.ts}` — `validateGrafanaBaseUrl`, `buildGrafanaPanelUrlWithBase` (bỏ `refresh=` khi chọn `off`), `getGrafanaBaseUrl()` & `buildGrafanaPanelUrl()` (`server-only`).
+- `src/components/monitoring/grafana-panel.tsx` — Generic async Server Component dùng `await connection()` + `buildGrafanaPanelUrl`.
+- `src/features/web-dashboard/monitoring/lib/{grafana-catalog-types.ts,grafana-catalog.ts}` — Registry 4 tabs (`host`, `containers`, `traces`, `pipeline`), 44 panels, scope filtering (`getTabsForScope`, `resolveActiveTab`).
+- `src/features/web-dashboard/monitoring/lib/{monitoring-target-resolver.ts,grafana-config-context.tsx}` — `resolveMonitoringBinding` mặc định `$__all` (tự chuyển `be_contract` khi có `beTelemetryHost`/`beVariables`), `mergeGrafanaVariables` (không truyền `var-host` vào `pipeline`), và React Context truyền `grafanaBaseUrl`.
+- `src/features/web-dashboard/monitoring/components/{monitoring-shell.tsx,monitoring-toolbar.tsx,grafana-embed-frame.tsx,grafana-panel-focus-modal.tsx,monitoring-grafana-workspace.tsx,rack-context-strip.tsx,node-context-strip.tsx,monitoring-loading-state.tsx,overview-monitoring-view.tsx}` — Workspace Blueprint CAD (sticky toolbar chỉ có Time Range & Auto-Refresh, panel card chỉ có nút Expand -> Focus Modal, Rack/Node context strips dùng v1 Asset & Fleet Runtime hooks).
+- `src/app/(private)/(web-dashboard)/monitoring/{layout.tsx,page.tsx,[rackId]/page.tsx,[rackId]/[nodeId]/page.tsx}` — `layout.tsx` là async Server Component gọi `await connection()`; `page.tsx` Overview (4 tabs / 44 panels); `[rackId]/page.tsx` & `[rackId]/[nodeId]/page.tsx` dùng v1 `useRackQuery`, `useAssetListQuery`, `useAssetQuery`, `useRoomQuery`, `useFleetAgentRuntimeQuery` (thay thế `useNodeContextQuery` bị kẹt spinner).
+- **Đã xóa 21 file Monitoring legacy:** `monitoring-telemetry-viewport.tsx`, `rack-telemetry-viewport.tsx`, `rack-*` & `node-level/*` components, `lib/constant.ts`, `lib/utils/*`, `hooks/monitoring/*`, `stores/{node,rack}-monitoring-store.ts`, `src/lib/socket/socket-manager.ts`, `src/services/monitoring/monitoring-service.ts`, `src/types/monitoring.ts`, kèm xóa `MONITORING_ENDPOINTS` (`src/lib/react-query/api-endpoint.ts`) và `queryKeys.monitoring` (`src/lib/react-query/query-keys.ts`). `package.json` giữ nguyên.
+
+---
+
+### 3. Technical Decisions & Codebase Conventions
+- **UI & Styling (`DESIGN.md` Blueprint CAD Operate Mode):**
+  - Solid `bg-surface-1` / `bg-surface-2`, `1px border-border`, `IBM Plex Sans` + `IBM Plex Mono` `tabular-nums`, font tối thiểu `>= 12px`, Dark/Light parity (`next-themes` `resolvedTheme`), **không** `backdrop-blur`, **không** neon glow hay pulsing badge.
+- **Quy tắc riêng cho `/monitoring`:**
+  - `/monitoring` là **Infrastructure Monitoring**, tách biệt hoàn toàn với `/fleet` (tránh gọi UI Monitoring là "Fleet").
+  - **Không** có nút `Refresh now` (chỉ có Time Range `15m | 1h | 6h | 24h | 7d` và Auto-Refresh `5s | 15s | 30s | Off`).
+  - **Không** có nút/link `Open in Grafana` (chỉ giữ nút Expand mở Focus Modal).
+  - Chỉ mount `<iframe>` của tab đang active; scope Node loại bỏ 3 panels dư thừa (`panel-101`, `panel-102`, `panel-2`); `Telemetry Pipeline` (`arimms-pipeline-health`) chỉ hiển thị ở Overview (Rack/Node có link điều hướng sang `/monitoring?tab=pipeline`).
+- **Next.js 16 & React 19 (`AGENTS.md`):**
+  - Server Components đọc runtime env phải gọi `await connection()` từ `'next/server'`.
+  - Mọi component dùng `useSearchParams()` phải bọc trong `<Suspense>`.
+  - Tránh synchronous `setState` trong `useEffect` (`react-hooks/set-state-in-effect`): dùng pattern `loadedSrc !== src` cho iframe skeleton và `useSyncExternalStore` cho hydration check.
+  - Mọi file `src/` mới/sửa giữ `<= 300 LOC`, `0` `any`, `npx eslint --max-warnings 0`.
+- **Node ESM Test Runner (`node --experimental-strip-types --test`):** Không resolve `@/` alias; các file logic thuần mà `tests/*.test.mjs` import (`src/lib/auth/ticket-access.ts`, `src/lib/grafana/build-grafana-url.ts`, `src/features/web-dashboard/monitoring/lib/{grafana-catalog.ts,monitoring-target-resolver.ts}`) dùng relative imports.
+- **Contracts tham chiếu:** `docs/shared` (`047a7b3`, Fleet `9cb4565`), Asset Topology OpenAPI (`/api/v1/asset-topology/*`), Grafana solo-panel embeds (`/d-solo/{uid}/{slug}`).
+
+---
+
+### 4. Known Issues, Blockers & Workarounds
+- **BE chưa có Telemetry Host Mapping:** `/monitoring/[rackId]` và `/monitoring/[rackId]/[nodeId]` chưa thể map `rackId`/`nodeId`/`agentId` sang biến `host` trong Grafana. **Workaround:** `resolveMonitoringBinding` mặc định `variables.host = '$__all'` (`source: 'default_fallback'`) và hiện cảnh báo amber nhẹ trên Context Strip; khi BE bổ sung contract chỉ cần nối `beTelemetryHost`.
+- **Grafana `root_url` lệch origin:** Grafana server cấu hình `root_url = http://localhost:3000`, nên snippet Share -> Embed trả về `http://localhost:3000/d-solo/...`. **Workaround:** FE luôn build URL qua `GRAFANA_BASE_URL` / `NEXT_PUBLIC_GRAFANA_BASE_URL` / fallback `https://msi.tailfd1840.ts.net`.
+- **Tạm chặn `IT_ADMIN` vào Ticket (theo yêu cầu người dùng):** `canAccessRoutePath` và `canAccessTicketNotifications` trong `src/lib/auth/{auth-permissions.ts,ticket-access.ts}` hard-block `IT_ADMIN` khỏi `/tickets/*` (-> `/403`) và notification bell dù có `ticket:read`; các role khác check hoàn toàn theo permission.
+- **CORS trên Vercel Production (đã chẩn đoán, chưa sửa theo phạm vi hỏi):** `next.config.ts` có rewrite `/api/v1/:path*`, nhưng `shouldUseLocalApiProxy` trong `src/lib/http/http-wrapper.ts:175-178` chỉ bật proxy khi `process.env.NODE_ENV === 'development'`. Khi deploy Vercel production, browser gọi thẳng `NEXT_PUBLIC_API_URL` nên cần BE allow CORS cho Vercel origin (hoặc bật proxy trên production).
+- **Contract Drift `FleetAuditEvent.event_schema_version`:** Staging trả số `2` thay vì string; FE đã widen thành `string | number` trong `src/types/fleet-rollout.ts`.
+- **Failure sẵn có không liên quan:** 2 test mocked trong `e2e/iam-auth.spec.ts` fail trước đó do lệch DOM selector ở User Management & `/account/setup`.
+- **Ghi chú Windows PowerShell 5.1 & HTTP Mock:** File path chứa `(private)`/`(web-dashboard)` cần single-quote khi chạy `eslint`; dùng `Get-Content -LiteralPath` cho `[rackId]`/`[nodeId]`; endpoint cursor list qua `httpGetCursorListOptionalMeta` yêu cầu mock `pagination: { type: 'cursor', next_cursor: null }`.
+
+---
+
+### 5. Runtime Environment & Verification Status
+- **Environment & Auth:**
+  - `GRAFANA_BASE_URL` (server runtime, ưu tiên) / `NEXT_PUBLIC_GRAFANA_BASE_URL` (fallback) -> mặc định `https://msi.tailfd1840.ts.net`.
+  - `NEXT_PUBLIC_API_URL` dùng cho rewrite `/api/v1/:path*` trong `next.config.ts`.
+  - Staging admin account đã dùng kiểm thử: `it-admin@example.test`.
+- **Trạng thái kiểm tra gần nhất (đều đã chạy và pass sau chỉnh sửa cuối cùng của từng đợt):**
+  - `node --experimental-strip-types --test tests/monitoring-grafana.test.mjs`: **4 passed, 0 failed**.
+  - `pnpm test:ticket` (`tests/wf04-ticket.test.mjs`): **10 passed, 0 failed**.
+  - `npx tsc --noEmit`: **exit 0**.
+  - `npx eslint --max-warnings 0`: **exit 0** trên toàn bộ các file mới/sửa (Monitoring/Grafana, Tree, Auth, Fleet).
+  - **LOC & `any` audit:** Mọi file `src/` mới/sửa của Monitoring/Tree/Auth đều `<= 279 LOC` (`grafana-catalog.ts` `263`, `monitoring-grafana-workspace.tsx` `244`), `0` `any`.
+  - `npx playwright test e2e/monitoring-grafana.spec.ts e2e/topology-search-and-permissions.spec.ts` *(mocked BE + Grafana HTML stub)*: **5 passed (33.6s)**.
+  - `npx playwright test e2e/fleet-management.spec.ts`: **4 passed (18.0s)**.
+  - `npx playwright test e2e/fleet-phase4.spec.ts`: **2 passed (16.5s)**.
