@@ -207,9 +207,18 @@ export interface FleetOperationTargetRef {
   id: string;
 }
 
+export interface FleetBinaryUpgradeDetails {
+  package_name: string;
+  previous_version?: string;
+  target_version: string;
+  new_version?: string;
+  package_status?: string;
+  rolled_back?: boolean;
+}
+
 export interface FleetOperationStatusResponse {
   operation_id: string;
-  type?: 'AGENT_UNLINK' | 'COLLECTOR_RESTART';
+  type?: 'AGENT_UNLINK' | 'COLLECTOR_RESTART' | 'BINARY_UPGRADE';
   agent_id?: string;
   target?: FleetOperationTargetRef;
   status: FleetOperationStatus;
@@ -218,4 +227,5 @@ export interface FleetOperationStatusResponse {
   requested_at?: string;
   completed_at?: string | null;
   error?: Record<string, unknown> | string | null;
+  upgrade?: FleetBinaryUpgradeDetails;
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { isApiError } from '@/lib/utils/parseProblemResponse';
-import type { FleetAgent } from '@/types/fleet-inventory';
+import type { FleetAgent, FleetAgentRuntime } from '@/types/fleet-inventory';
 import type { FleetAssignment } from '@/types/fleet-rollout';
 import type { FleetRollbackCandidate } from '../../lib/fleet-rollback-candidates';
 import type { MappedNodeInfo } from '../inventory/fleet-inventory-table';
@@ -9,11 +9,13 @@ import { FleetConfirmDialog } from '../shared/fleet-confirm-dialog';
 import { AgentAssignModal } from './agent-assign-modal';
 import { AgentRollbackModal } from './agent-rollback-modal';
 import { AgentUnlinkModal } from './agent-unlink-modal';
+import { AgentUpgradeModal } from './agent-upgrade-modal';
 import { LivePreviewModal } from './live-preview-modal';
 
 interface AgentDetailModalsProps {
   agentId: string;
   agent?: FleetAgent;
+  runtime?: FleetAgentRuntime;
   assignment: FleetAssignment | null;
   nodeLookup: Map<string, MappedNodeInfo>;
   rollbackCandidates: readonly FleetRollbackCandidate[];
@@ -22,6 +24,7 @@ interface AgentDetailModalsProps {
   rollbackTargetRevisionId?: string;
   previewModalOpen: boolean;
   confirmRestartOpen: boolean;
+  upgradeModalOpen: boolean;
   unlinkModalOpen: boolean;
   restartPending: boolean;
   restartError: unknown;
@@ -30,12 +33,15 @@ interface AgentDetailModalsProps {
   onClosePreview: () => void;
   onCloseRestart: () => void;
   onConfirmRestart: () => void;
+  onCloseUpgrade: () => void;
+  onConfirmUpgrade: (_targetVersion: string) => void;
   onCloseUnlink: () => void;
 }
 
 export function AgentDetailModals({
   agentId,
   agent,
+  runtime,
   assignment,
   nodeLookup,
   rollbackCandidates,
@@ -44,6 +50,7 @@ export function AgentDetailModals({
   rollbackTargetRevisionId,
   previewModalOpen,
   confirmRestartOpen,
+  upgradeModalOpen,
   unlinkModalOpen,
   restartPending,
   restartError,
@@ -52,6 +59,8 @@ export function AgentDetailModals({
   onClosePreview,
   onCloseRestart,
   onConfirmRestart,
+  onCloseUpgrade,
+  onConfirmUpgrade,
   onCloseUnlink,
 }: AgentDetailModalsProps) {
   return (
@@ -94,6 +103,17 @@ export function AgentDetailModals({
           }
           onCancel={onCloseRestart}
           onConfirm={onConfirmRestart}
+        />
+      ) : null}
+
+      {upgradeModalOpen ? (
+        <AgentUpgradeModal
+          agentId={agentId}
+          runtime={runtime}
+          isPending={restartPending}
+          error={restartError}
+          onCancel={onCloseUpgrade}
+          onConfirm={onConfirmUpgrade}
         />
       ) : null}
 

@@ -40,7 +40,7 @@ export interface SessionFleetInvitation {
 
 export interface ActiveFleetOperation {
   operationId: string;
-  type: 'RESTART' | 'UNLINK';
+  type: 'RESTART' | 'UNLINK' | 'BINARY_UPGRADE';
   agentId: string;
 }
 

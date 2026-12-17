@@ -247,10 +247,23 @@ export interface FleetDiagnosticsParams {
   timeout_ms?: number;
 }
 
+export interface FleetRestartRequest {
+  host_reboot?: boolean;
+  upgrade_binary?: boolean;
+  target_version?: string;
+}
+
 export interface FleetRestartAccepted {
   operation_id: string;
   agent_id: string;
   status: FleetOperationStatus;
+  operation_type?: 'COLLECTOR_RESTART' | 'BINARY_UPGRADE';
+  package_name?: string;
+  previous_version?: string;
+  target_version?: string;
+  new_version?: string;
+  package_status?: string;
+  rolled_back?: boolean;
   previous_start_time_unix_nano?: number;
   new_start_time_unix_nano?: number;
   requested_at?: string;

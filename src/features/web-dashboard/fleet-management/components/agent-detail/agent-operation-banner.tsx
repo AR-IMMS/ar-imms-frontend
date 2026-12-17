@@ -25,6 +25,7 @@ export function AgentOperationBanner({
 }: AgentOperationBannerProps) {
   const opQuery = useFleetOperationStatusQuery(operation.operationId, true);
   const status = opQuery.data?.data.status;
+  const upgrade = opQuery.data?.data.upgrade;
   const errorMessage = formatOperationError(opQuery.data?.data.error);
   const isTerminal = isTerminalFleetOperationStatus(status);
   const invalidatedOpRef = useRef<string | null>(null);
@@ -56,9 +57,11 @@ export function AgentOperationBanner({
   }, [isTerminal, operation.agentId, operation.operationId]);
 
   const title =
-    operation.type === 'RESTART'
-      ? 'Native Collector Restart'
-      : 'Asset Association Unlink';
+    operation.type === 'BINARY_UPGRADE'
+      ? `Collector Binary Upgrade (${upgrade?.target_version || 'target'})`
+      : operation.type === 'RESTART'
+        ? 'Native Collector Restart'
+        : 'Asset Association Unlink';
 
   return (
     <div
@@ -75,6 +78,16 @@ export function AgentOperationBanner({
           />
           <span className="font-semibold text-foreground">{title}</span>
           {status ? <FleetOperationStatusBadge status={status} /> : null}
+          {upgrade?.package_status ? (
+            <span className="rounded border border-border bg-surface-1 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+              {upgrade.package_status}
+            </span>
+          ) : null}
+          {upgrade?.rolled_back ? (
+            <span className="rounded border border-amber/40 bg-amber/10 px-1.5 py-0.5 font-mono text-[11px] text-amber">
+              ROLLED_BACK
+            </span>
+          ) : null}
           {!isTerminal ? (
             <span className="font-mono text-muted-foreground">Polling…</span>
           ) : null}

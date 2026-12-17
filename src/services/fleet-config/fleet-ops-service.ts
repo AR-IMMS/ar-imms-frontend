@@ -22,6 +22,7 @@ import type {
   FleetPreviewProcessorRequest,
   FleetPreviewProcessorResult,
   FleetRestartAccepted,
+  FleetRestartRequest,
   FleetSnapshotResult,
 } from '@/types/fleet-rollout';
 
@@ -60,7 +61,8 @@ export const fleetOpsService = {
 
   restartAgent: (
     agentId: string,
-    idempotencyKey?: string
+    idempotencyKey?: string,
+    payload?: FleetRestartRequest
   ): Promise<FleetSingleResponseWithHeaders<FleetRestartAccepted>> =>
     fleetRequestSingleWithHeaders<FleetRestartAccepted>(
       FLEET_CONFIG_ENDPOINTS.AGENT_RESTART(agentId),
@@ -68,6 +70,7 @@ export const fleetOpsService = {
         method: 'POST',
         requireIdempotencyKey: true,
         idempotencyKey,
+        ...(payload ? { json: payload } : {}),
       }
     ),
 
