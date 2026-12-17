@@ -1,15 +1,12 @@
 'use client';
 
 import { useAuth } from '@/hooks/auth/use-auth';
-import { hasAnyPermission, hasPermission } from '@/lib/auth/auth-permissions';
+import { hasPermission } from '@/lib/auth/auth-permissions';
 
 export function useFleetPermissions() {
   const { user } = useAuth();
-  const canReadFleet = hasAnyPermission(user, ['fleet:read', 'agent:manage']);
-  const canManageEnrollment = hasAnyPermission(user, [
-    'fleet:rollout:execute',
-    'agent:manage',
-  ]);
+  const canReadFleet = hasPermission(user, 'fleet:read');
+  const canManageEnrollment = hasPermission(user, 'fleet:rollout:execute');
   const canWriteFleetConfig = hasPermission(user, 'fleet:config:write');
   const canExecuteRollout = hasPermission(user, 'fleet:rollout:execute');
   const canManagePolicies = hasPermission(user, 'fleet:policy:write');

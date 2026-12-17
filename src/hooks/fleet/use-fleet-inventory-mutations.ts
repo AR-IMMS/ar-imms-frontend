@@ -25,22 +25,13 @@ export function useCreateFleetInvitationMutation() {
   });
 }
 
-export function useSynchronizeFleetInvitationMutation() {
+export function useCancelFleetInvitationMutation() {
   return useMutation({
     mutationFn: (invitationId: string) =>
-      fleetInventoryService.synchronizeInvitation(invitationId),
-    onSuccess: (_, invitationId) => {
+      fleetInventoryService.cancelInvitation(invitationId),
+    onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: queryKeys.fleetInventory.invitations.detail(invitationId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.fleetInventory.agents.all,
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.fleetInventory.agents.summary,
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.fleetInventory.assetAssociations.all,
+        queryKey: queryKeys.fleetConfig.audit.all,
       });
     },
   });

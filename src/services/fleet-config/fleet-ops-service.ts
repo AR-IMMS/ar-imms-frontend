@@ -3,7 +3,6 @@ import {
   fleetRequestSingle,
   fleetRequestSingleWithHeaders,
 } from '@/lib/http/fleet-http';
-import { requestRawResponse } from '@/lib/http/http-wrapper';
 import { FLEET_CONFIG_ENDPOINTS } from '@/lib/react-query/api-endpoint';
 import buildQueryString from '@/lib/utils/buildQueryString';
 import type {
@@ -15,7 +14,6 @@ import type {
   FleetAgentAuditListParams,
   FleetAgentDiagnostics,
   FleetAuditEvent,
-  FleetAuditHashChainVerification,
   FleetAuditListParams,
   FleetCaptureSnapshotRequest,
   FleetDiagnosticsParams,
@@ -66,6 +64,7 @@ export const fleetOpsService = {
       FLEET_CONFIG_ENDPOINTS.AGENT_RESTART(agentId),
       {
         method: 'POST',
+        json: {},
         requireIdempotencyKey: true,
         idempotencyKey,
       }
@@ -85,23 +84,4 @@ export const fleetOpsService = {
     fleetGetCursorList<FleetAuditEvent>(
       `${FLEET_CONFIG_ENDPOINTS.AGENT_AUDIT_EVENTS(agentId)}${buildQueryString(params)}`
     ),
-
-  verifyAuditHashChain: (): Promise<
-    FleetSingleResponse<FleetAuditHashChainVerification>
-  > =>
-    fleetRequestSingle<FleetAuditHashChainVerification>(
-      `${FLEET_CONFIG_ENDPOINTS.AUDIT_EVENTS}?verify_hash_chain=true`,
-      { method: 'GET', cache: 'no-store' }
-    ),
-
-  exportAuditEvents: async (
-    format: 'ndjson' | 'cef',
-    params: FleetAuditListParams = {}
-  ): Promise<string> => {
-    const response = await requestRawResponse(
-      `${FLEET_CONFIG_ENDPOINTS.AUDIT_EVENTS}${buildQueryString({ ...params, export: format })}`,
-      { service: 'fleet', method: 'GET', cache: 'no-store' }
-    );
-    return response.text();
-  },
 };

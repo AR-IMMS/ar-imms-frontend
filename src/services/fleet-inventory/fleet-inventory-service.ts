@@ -1,7 +1,8 @@
 import {
+  fleetDeleteNoContent,
   fleetGetCursorList,
+  fleetPostNoContent,
   fleetRequestSingle,
-  fleetRequestSingleWithHeaders,
 } from '@/lib/http/fleet-http';
 import { FLEET_INVENTORY_ENDPOINTS } from '@/lib/react-query/api-endpoint';
 import buildQueryString from '@/lib/utils/buildQueryString';
@@ -16,13 +17,9 @@ import type {
   FleetCreateInvitationRequest,
   FleetCursorListResponse,
   FleetInventorySummary,
-  FleetInvitationProgress,
   FleetInvitationResponse,
   FleetOperationStatusResponse,
   FleetSingleResponse,
-  FleetSingleResponseWithHeaders,
-  FleetSynchronizeInvitationResponse,
-  FleetUnlinkAccepted,
 } from '@/types/fleet-inventory';
 
 export const fleetInventoryService = {
@@ -40,20 +37,9 @@ export const fleetInventoryService = {
       }
     ),
 
-  getInvitation: (
-    invitationId: string
-  ): Promise<FleetSingleResponse<FleetInvitationProgress>> =>
-    fleetRequestSingle<FleetInvitationProgress>(
-      FLEET_INVENTORY_ENDPOINTS.INVITATION_BY_ID(invitationId),
-      { method: 'GET', cache: 'no-store' }
-    ),
-
-  synchronizeInvitation: (
-    invitationId: string
-  ): Promise<FleetSingleResponse<FleetSynchronizeInvitationResponse>> =>
-    fleetRequestSingle<FleetSynchronizeInvitationResponse>(
-      FLEET_INVENTORY_ENDPOINTS.SYNCHRONIZE_INVITATION(invitationId),
-      { method: 'POST' }
+  cancelInvitation: (invitationId: string): Promise<void> =>
+    fleetDeleteNoContent(
+      FLEET_INVENTORY_ENDPOINTS.INVITATION_BY_ID(invitationId)
     ),
 
   getAgentsSummary: (): Promise<FleetSingleResponse<FleetInventorySummary>> =>
@@ -110,12 +96,10 @@ export const fleetInventoryService = {
       { method: 'GET' }
     ),
 
-  unlinkAssetAssociation: (
-    associationId: string
-  ): Promise<FleetSingleResponseWithHeaders<FleetUnlinkAccepted>> =>
-    fleetRequestSingleWithHeaders<FleetUnlinkAccepted>(
+  unlinkAssetAssociation: (associationId: string): Promise<void> =>
+    fleetPostNoContent(
       FLEET_INVENTORY_ENDPOINTS.UNLINK_ASSET_ASSOCIATION(associationId),
-      { method: 'POST' }
+      { json: {} }
     ),
 
   getOperationStatus: (

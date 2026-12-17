@@ -67,10 +67,9 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
       {
         onSuccess: (response) => {
           const created = response.data;
-          const invitationId = created.invitation_id ?? created.operation_id;
+          const invitationId = created.invitation_id;
           addSessionInvitation({
             invitation_id: invitationId,
-            operation_id: created.operation_id,
             ...(created.invitation_token
               ? { invitation_token: created.invitation_token }
               : {}),

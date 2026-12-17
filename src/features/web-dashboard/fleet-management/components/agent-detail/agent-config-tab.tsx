@@ -1,7 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { Camera, FileCode2, GitBranch, GitCompareArrows } from 'lucide-react';
+import {
+  Camera,
+  FileCode2,
+  GitBranch,
+  GitCompareArrows,
+  KeyRound,
+} from 'lucide-react';
 import { DetailSection } from '@/components/common/detail-section';
 import { useFleetRevisionQuery } from '@/hooks/fleet/use-fleet-config-queries';
 import { useReleaseFleetManualLockMutation } from '@/hooks/fleet/use-fleet-rollout-mutations';
@@ -10,6 +16,7 @@ import type { FleetAssignment } from '@/types/fleet-rollout';
 import { injectYamlHeaderComment } from '../../lib/fleet-yaml-metadata';
 import { FleetCodeViewer } from '../shared/fleet-code-viewer';
 import { FleetConfirmDialog } from '../shared/fleet-confirm-dialog';
+import { FleetEnvVarsList } from '../shared/fleet-env-vars-list';
 import { FleetTableSkeleton } from '../shared/fleet-state-views';
 import { FleetAssignmentStateBadge } from '../shared/fleet-status-badge';
 import { FleetYamlDiffViewer } from '../shared/fleet-yaml-diff-viewer';
@@ -95,7 +102,7 @@ export function AgentConfigTab({
   }
 
   const desiredRevision = desiredRevisionQuery.data?.data;
-  const driftFailures = assignment.drift_failures ?? 0;
+  const referencedEnvVars = desiredRevision?.referenced_env_vars ?? [];
 
   function handleConfirmReleaseLock() {
     releaseLockMutation.mutate(agentId, {
@@ -115,11 +122,6 @@ export function AgentConfigTab({
   const convergenceRightSlot = (
     <div className="flex flex-wrap items-center gap-1.5">
       <FleetAssignmentStateBadge state={assignment.state} />
-      {driftFailures > 0 ? (
-        <span className="rounded border border-amber/40 bg-amber/10 px-2 py-0.5 font-mono text-xs tabular-nums text-amber">
-          {driftFailures} drift {driftFailures === 1 ? 'failure' : 'failures'}
-        </span>
-      ) : null}
     </div>
   );
 
@@ -176,6 +178,16 @@ export function AgentConfigTab({
           setConfirmReleaseOpen(true);
         }}
       />
+
+      {referencedEnvVars.length > 0 ? (
+        <DetailSection
+          title="Referenced Environment Variables"
+          count={referencedEnvVars.length}
+          icon={<KeyRound className="size-3.5 text-amber" strokeWidth={1.8} />}
+        >
+          <FleetEnvVarsList envVars={referencedEnvVars} />
+        </DetailSection>
+      ) : null}
 
       <DetailSection
         title="Assigned Revision YAML"

@@ -13,6 +13,7 @@ import type {
 import type {
   FleetAssignmentState,
   FleetDeploymentStatus,
+  FleetDeploymentTargetAssignmentState,
   FleetDeploymentTargetState,
 } from '@/types/fleet-rollout';
 import {
@@ -34,6 +35,7 @@ import {
   FLEET_ASSIGNMENT_STATE_STYLES,
   FLEET_CONNECTIVITY_STYLES,
   FLEET_DEPLOYMENT_STATUS_STYLES,
+  FLEET_DEPLOYMENT_TARGET_ASSIGNMENT_STATE_STYLES,
   FLEET_DEPLOYMENT_TARGET_STATE_STYLES,
   FLEET_OPERATION_STATUS_STYLES,
   FLEET_OS_STYLES,
@@ -215,4 +217,28 @@ export function FleetDeploymentTargetStateBadge({
     : state;
 
   return <span className={`${BASE_BADGE_CLASS} ${styleClass}`}>{label}</span>;
+}
+
+export function FleetDeploymentTargetAssignmentStateBadge({
+  assignmentState,
+}: {
+  assignmentState?: FleetDeploymentTargetAssignmentState | (string & {});
+}) {
+  if (!assignmentState) {
+    return null;
+  }
+
+  const isKnown =
+    assignmentState in FLEET_DEPLOYMENT_TARGET_ASSIGNMENT_STATE_STYLES;
+  const styleClass = isKnown
+    ? FLEET_DEPLOYMENT_TARGET_ASSIGNMENT_STATE_STYLES[
+        assignmentState as FleetDeploymentTargetAssignmentState
+      ]
+    : 'border-border bg-surface-2 text-muted-foreground';
+
+  return (
+    <span className={`${BASE_BADGE_CLASS} ${styleClass}`}>
+      {assignmentState}
+    </span>
+  );
 }

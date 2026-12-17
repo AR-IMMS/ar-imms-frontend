@@ -1,6 +1,7 @@
 'use client';
 
 import { AlertTriangle, Unlink } from 'lucide-react';
+import { toast } from 'sonner';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import ModalLayout from '@/components/layout/modal-layout';
 import { useUnlinkFleetAssetAssociationMutation } from '@/hooks/fleet/use-fleet-inventory-mutations';
@@ -13,8 +14,6 @@ import {
   FLEET_ASSOCIATION_STATUS_STYLES,
   formatFleetTimestamp,
 } from '../../lib/fleet-ui-constants';
-import { extractOperationIdFromLocation } from '../../lib/fleet-utils';
-import { useFleetStore } from '../../hooks/useFleetStore';
 
 interface AgentUnlinkModalProps {
   agent: FleetAgent;
@@ -27,7 +26,6 @@ export function AgentUnlinkModal({
   nodeName,
   onClose,
 }: AgentUnlinkModalProps) {
-  const setActiveOperation = useFleetStore((s) => s.setActiveOperation);
   const associationId = agent.asset_association?.asset_association_id ?? '';
   const associationsQuery = useFleetAssetAssociationListQuery({
     agent_id: agent.agent_id,
@@ -54,17 +52,8 @@ export function AgentUnlinkModal({
       return;
     }
     unlinkMutation.mutate(effectiveAssocId, {
-      onSuccess: (result) => {
-        const operationId =
-          result.data.operation_id ||
-          extractOperationIdFromLocation(result.headers);
-        if (operationId) {
-          setActiveOperation({
-            operationId,
-            type: 'UNLINK',
-            agentId: agent.agent_id,
-          });
-        }
+      onSuccess: () => {
+        toast.success('Agent unlinked from asset.');
         onClose();
       },
     });

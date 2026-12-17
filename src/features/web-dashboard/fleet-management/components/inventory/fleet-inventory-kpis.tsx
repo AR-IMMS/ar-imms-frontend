@@ -43,56 +43,55 @@ export function FleetInventoryKpis({
     );
   }
 
-  const totalAgents = summary?.total_agents ?? 0;
-  const activeNodes = summary?.active_nodes ?? 0;
-  const new24h = summary?.recently_enrolled_24h ?? 0;
-  const staleCount = summary?.stale_agents_24h ?? 0;
+  const totalAgents = summary?.lifecycle.total_agents ?? 0;
+  const activeNodes = summary?.lifecycle.active_nodes ?? 0;
+  const new24h = summary?.lifecycle.recently_enrolled_24h ?? 0;
+  const staleCount = summary?.connectivity.stale_24h ?? 0;
 
-  const onlineCount = summary?.online_active_agents ?? 0;
-  const unknownConnectivity = summary?.unknown_connectivity_active_agents ?? 0;
-  const offlineCount = summary?.offline_active_agents ?? 0;
+  const onlineCount = summary?.connectivity.by_status.ONLINE ?? 0;
+  const unknownConnectivity = summary?.connectivity.by_status.UNKNOWN ?? 0;
+  const offlineCount = summary?.connectivity.by_status.OFFLINE ?? 0;
   const onlinePct = Math.min(
     100,
-    Math.max(0, Math.round((summary?.active_online_rate ?? 0) * 100))
+    Math.max(0, Math.round((summary?.connectivity.online_rate ?? 0) * 100))
   );
 
-  const effectiveCount = summary?.by_config_state.EFFECTIVE ?? 0;
-  const inProgressCount = summary?.by_config_state.IN_PROGRESS ?? 0;
-  const failedCount = summary?.by_config_state.FAILED ?? 0;
-  const driftCount = summary?.by_config_state.DRIFT_OR_CONFLICT ?? 0;
-  const unassignedCount = summary?.by_config_state.UNASSIGNED ?? 0;
+  const convergedCount = summary?.configuration.by_state.CONVERGED ?? 0;
+  const pendingCount = summary?.configuration.by_state.PENDING ?? 0;
+  const errorCount = summary?.configuration.by_state.ERROR ?? 0;
+  const unassignedCount = summary?.configuration.by_state.UNASSIGNED ?? 0;
 
-  const activeStatusCount = summary?.by_status.ACTIVE ?? 0;
-  const revokedStatusCount = summary?.by_status.REVOKED ?? 0;
+  const activeStatusCount = summary?.lifecycle.by_trust_status.ACTIVE ?? 0;
+  const revokedStatusCount = summary?.lifecycle.by_trust_status.REVOKED ?? 0;
 
   const assignedCount = Math.max(0, totalAgents - unassignedCount);
   const parityPct =
-    assignedCount > 0 ? Math.round((effectiveCount / assignedCount) * 100) : 0;
+    assignedCount > 0 ? Math.round((convergedCount / assignedCount) * 100) : 0;
 
   const configHealthItems = [
     {
-      label: 'Effective',
-      count: effectiveCount,
+      label: 'Converged',
+      count: convergedCount,
       dotClass: 'bg-neon-green',
       valueClass: 'text-neon-green',
     },
     {
-      label: 'Syncing',
-      count: inProgressCount,
-      dotClass: 'bg-primary',
-      valueClass: 'text-primary',
+      label: 'Pending',
+      count: pendingCount,
+      dotClass: 'bg-amber',
+      valueClass: 'text-amber',
     },
     {
-      label: 'Failed',
-      count: failedCount,
+      label: 'Error',
+      count: errorCount,
       dotClass: 'bg-critical',
       valueClass: 'text-critical',
     },
     {
-      label: 'Drift',
-      count: driftCount,
-      dotClass: 'bg-amber',
-      valueClass: 'text-amber',
+      label: 'Unassigned',
+      count: unassignedCount,
+      dotClass: 'bg-muted-foreground',
+      valueClass: 'text-foreground',
     },
   ] as const;
 
@@ -173,8 +172,8 @@ export function FleetInventoryKpis({
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-3">
             <div
-              className="h-full rounded-full bg-neon-green transition-[width] duration-300"
-              style={{ width: `${onlinePct}%` }}
+              className="h-full w-full origin-left rounded-full bg-neon-green transition-transform duration-300"
+              style={{ transform: `scaleX(${onlinePct / 100})` }}
             />
           </div>
         </div>
@@ -210,7 +209,7 @@ export function FleetInventoryKpis({
         <div className="mt-3 space-y-1.5 border-t border-border pt-2.5">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="text-muted-foreground">
-              Desired vs Effective parity
+              Desired vs Converged parity
             </span>
             <span className="font-mono tabular-nums text-foreground">
               {parityPct}%
@@ -218,8 +217,8 @@ export function FleetInventoryKpis({
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-3">
             <div
-              className="h-full rounded-full bg-neon-green transition-[width] duration-300"
-              style={{ width: `${parityPct}%` }}
+              className="h-full w-full origin-left rounded-full bg-neon-green transition-transform duration-300"
+              style={{ transform: `scaleX(${parityPct / 100})` }}
             />
           </div>
         </div>

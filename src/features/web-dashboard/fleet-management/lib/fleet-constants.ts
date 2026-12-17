@@ -58,17 +58,10 @@ export const FLEET_ERROR_CODES = {
 } as const;
 
 export const FLEET_TERMINAL_OPERATION_STATUSES: readonly FleetOperationStatus[] =
-  [
-    'SUCCEEDED',
-    'VERIFIED_HEALTHY',
-    'FAILED',
-    'COMPLETED',
-    'REJECTED',
-    'REQUIRES_ATTENTION',
-  ];
+  ['VERIFIED_HEALTHY', 'FAILED'];
 
 export const FLEET_IN_PROGRESS_ASSIGNMENT_STATES: readonly FleetAssignmentState[] =
-  ['DESIRED', 'RECEIVED', 'APPLYING', 'APPLIED'];
+  ['PENDING'];
 
 export const FLEET_TRUST_STATUS_LABEL: Record<FleetAgentTrustStatus, string> = {
   ACTIVE: 'Active',
@@ -120,14 +113,10 @@ export const FLEET_ASSIGNMENT_STATE_LABEL: Record<
   FleetAssignmentState,
   string
 > = {
-  DESIRED: 'DESIRED',
-  RECEIVED: 'RECEIVED',
-  APPLYING: 'APPLYING',
-  APPLIED: 'APPLIED',
-  EFFECTIVE: 'EFFECTIVE',
-  FAILED: 'FAILED',
-  CONFLICT: 'CONFLICT',
-  DRIFT_RECONCILE_HALTED: 'DRIFT RECONCILE HALTED',
+  PENDING: 'PENDING',
+  CONVERGED: 'CONVERGED',
+  ERROR: 'ERROR',
+  UNSPECIFIED: 'UNSPECIFIED',
 };
 
 export const FLEET_OPERATION_STATUS_LABEL: Record<
@@ -135,16 +124,8 @@ export const FLEET_OPERATION_STATUS_LABEL: Record<
   string
 > = {
   PENDING: 'PENDING',
-  SENT: 'SENT',
-  IN_PROGRESS: 'IN PROGRESS',
-  SUCCEEDED: 'SUCCEEDED',
   VERIFIED_HEALTHY: 'VERIFIED HEALTHY',
   FAILED: 'FAILED',
-  ACCEPTED: 'ACCEPTED',
-  RUNNING: 'RUNNING',
-  COMPLETED: 'COMPLETED',
-  REJECTED: 'REJECTED',
-  REQUIRES_ATTENTION: 'REQUIRES ATTENTION',
 };
 
 export const FLEET_COMPONENT_KIND_LABEL: Record<FleetComponentKind, string> = {
@@ -167,19 +148,15 @@ export const FLEET_DEPLOYMENT_STATUS_LABEL: Record<
   IN_PROGRESS: 'IN PROGRESS',
   COMPLETED: 'COMPLETED',
   COMPLETED_WITH_FAILURES: 'COMPLETED WITH FAILURES',
-  SCHEDULED: 'SCHEDULED',
-  PAUSED: 'PAUSED',
-  ROLLED_BACK: 'ROLLED BACK',
+  UNSPECIFIED: 'UNSPECIFIED',
 };
 
 export const FLEET_DEPLOYMENT_TARGET_STATE_LABEL: Record<
   FleetDeploymentTargetState,
   string
 > = {
-  PENDING_OFFLINE: 'PENDING OFFLINE',
-  IN_PROGRESS: 'IN PROGRESS',
-  EFFECTIVE: 'EFFECTIVE',
-  FAILED: 'FAILED',
+  QUEUED: 'QUEUED',
+  DISPATCHED: 'DISPATCHED',
   SKIPPED: 'SKIPPED',
   UNSPECIFIED: 'UNSPECIFIED',
 };
@@ -204,6 +181,6 @@ export const FLEET_AUDIT_KNOWN_ACTIONS = [
   'fleet.snapshot.captured',
   'fleet.collector.restarted',
   'agent_management.fleet_invitation.created',
-  'agent_management.fleet_enrollment.synchronized',
+  'agent_management.fleet_invitation.cancelled',
   'agent_management.fleet_association.unlinked',
 ] as const;

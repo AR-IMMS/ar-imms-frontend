@@ -113,7 +113,7 @@ export function computePreflightStats(
     }
     if (
       entry.assignment?.desired_revision_id === revisionId &&
-      entry.assignment?.state === 'EFFECTIVE'
+      entry.assignment?.state === 'CONVERGED'
     ) {
       alreadyCurrent += 1;
     }

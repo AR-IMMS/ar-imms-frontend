@@ -128,13 +128,14 @@ export function RevisionLibraryTable({
                 );
                 const hidden =
                   revision.required_components.length - visible.length;
+                const envCount = revision.referenced_env_vars?.length ?? 0;
 
                 return (
                   <tr
                     key={revision.revision_id}
                     onClick={() => onSelect(revision.revision_id)}
                     className={`group cursor-pointer transition-colors ${
-                      isSelected ? 'bg-primary/5' : 'hover:bg-surface-2/70'
+                      isSelected ? 'bg-primary/5' : 'hover:bg-surface-2'
                     }`}
                   >
                     <td className="px-4 py-2.5 align-top">
@@ -179,6 +180,14 @@ export function RevisionLibraryTable({
                         {hidden > 0 ? (
                           <span className="font-mono text-muted-foreground">
                             +{hidden}
+                          </span>
+                        ) : null}
+                        {envCount > 0 ? (
+                          <span
+                            title={revision.referenced_env_vars?.join(', ')}
+                            className="rounded border border-amber/35 bg-amber/10 px-1.5 py-0.5 font-mono text-xs text-amber"
+                          >
+                            {envCount} env
                           </span>
                         ) : null}
                       </div>

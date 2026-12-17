@@ -17,7 +17,10 @@ import {
   FLEET_DEPLOYMENT_TARGET_STATE_OPTIONS,
   formatFleetTimestamp,
 } from '../../lib/fleet-ui-constants';
-import { FleetDeploymentTargetStateBadge } from '../shared/fleet-status-badge';
+import {
+  FleetDeploymentTargetAssignmentStateBadge,
+  FleetDeploymentTargetStateBadge,
+} from '../shared/fleet-status-badge';
 
 interface DeploymentTargetsSectionProps {
   targets: FleetDeploymentTarget[];
@@ -155,7 +158,7 @@ export function DeploymentTargetsSection({
               return (
                 <div
                   key={target.agent_id}
-                  className="px-3.5 py-2.5 transition-colors hover:bg-surface-1/70"
+                  className="px-3.5 py-2.5 transition-colors hover:bg-surface-1"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-1">
@@ -193,6 +196,9 @@ export function DeploymentTargetsSection({
 
                     <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                       <FleetDeploymentTargetStateBadge state={target.state} />
+                      <FleetDeploymentTargetAssignmentStateBadge
+                        assignmentState={target.assignment_state}
+                      />
                       {target.managed_by ? (
                         <span className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                           {target.managed_by}
@@ -216,7 +222,7 @@ export function DeploymentTargetsSection({
                             aria-label="Rollback unavailable"
                             title={
                               target.previous_revision_id
-                                ? 'Rollback available only for Effective or Failed targets'
+                                ? 'Rollback available only for Dispatched targets'
                                 : 'No previous_revision_id recorded for this target'
                             }
                             className="inline-flex size-7 cursor-not-allowed items-center justify-center rounded border border-border bg-surface-2 text-muted-foreground opacity-45"

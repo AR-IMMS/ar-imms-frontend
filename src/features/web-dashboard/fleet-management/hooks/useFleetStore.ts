@@ -28,7 +28,6 @@ export interface ComposerModalState {
 
 export interface SessionFleetInvitation {
   invitation_id: string;
-  operation_id?: string;
   invitation_token?: string;
   node_id: string;
   node_name?: string;
@@ -40,7 +39,7 @@ export interface SessionFleetInvitation {
 
 export interface ActiveFleetOperation {
   operationId: string;
-  type: 'RESTART' | 'UNLINK';
+  type: 'RESTART';
   agentId: string;
 }
 
@@ -62,6 +61,10 @@ interface FleetStoreState {
 
   sessionInvitations: SessionFleetInvitation[];
   addSessionInvitation: (_item: SessionFleetInvitation) => void;
+  updateSessionInvitationStatus: (
+    _invitationId: string,
+    _status: string
+  ) => void;
 
   activeOperation: ActiveFleetOperation | null;
   setActiveOperation: (_op: ActiveFleetOperation | null) => void;
@@ -130,6 +133,12 @@ export const useFleetStore = create<FleetStoreState>((set) => ({
           (existing) => existing.invitation_id !== item.invitation_id
         ),
       ].slice(0, MAX_SESSION_INVITATIONS),
+    })),
+  updateSessionInvitationStatus: (invitationId, status) =>
+    set((state) => ({
+      sessionInvitations: state.sessionInvitations.map((item) =>
+        item.invitation_id === invitationId ? { ...item, status } : item
+      ),
     })),
 
   activeOperation: null,

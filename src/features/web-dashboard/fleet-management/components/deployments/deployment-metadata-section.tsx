@@ -57,35 +57,6 @@ export function DeploymentMetadataSection({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
-          <dt className="text-muted-foreground">Strategy</dt>
-          <dd className="font-mono uppercase text-foreground">
-            {deployment.strategy ?? 'immediate'}
-            {deployment.strategy === 'canary' && deployment.canary_percent
-              ? ` (${deployment.canary_percent}%)`
-              : ''}
-            {deployment.total_waves && deployment.total_waves > 1
-              ? ` · Wave ${(deployment.current_wave ?? 0) + 1}/${deployment.total_waves}`
-              : ''}
-          </dd>
-        </div>
-
-        {deployment.scheduled_at ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
-            <dt className="text-muted-foreground">Scheduled At</dt>
-            <dd className="font-mono tabular-nums text-foreground">
-              {formatFleetTimestamp(deployment.scheduled_at)}
-            </dd>
-          </div>
-        ) : null}
-
-        {deployment.paused_reason ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-critical/10 px-3.5 py-2 text-critical">
-            <dt className="font-medium">Rollout Guard</dt>
-            <dd className="font-mono">{deployment.paused_reason}</dd>
-          </div>
-        ) : null}
-
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
           <dt className="text-muted-foreground">Created By</dt>
           <dd>
             <FleetActorIdentity actorId={deployment.created_by} />

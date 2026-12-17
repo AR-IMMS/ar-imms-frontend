@@ -111,7 +111,7 @@ export function DeploymentTable({
                     key={deployment.deployment_id}
                     onClick={() => onSelectDeployment(deployment.deployment_id)}
                     className={`group cursor-pointer transition-colors ${
-                      isSelected ? 'bg-primary/5' : 'hover:bg-surface-2/70'
+                      isSelected ? 'bg-primary/5' : 'hover:bg-surface-2'
                     }`}
                   >
                     <td className="px-4 py-2.5 align-top">
@@ -123,16 +123,6 @@ export function DeploymentTable({
                         {deployment.force_override ? (
                           <span className="inline-flex items-center rounded border border-amber/40 bg-amber/10 px-1.5 py-0.5 font-mono text-xs font-medium text-amber">
                             Force Override
-                          </span>
-                        ) : null}
-                        {deployment.strategy &&
-                        deployment.strategy !== 'immediate' ? (
-                          <span className="inline-flex items-center rounded border border-primary/35 bg-primary/10 px-1.5 py-0.5 font-mono text-xs font-medium uppercase text-primary">
-                            {deployment.strategy}
-                            {deployment.total_waves &&
-                            deployment.total_waves > 1
-                              ? ` ${(deployment.current_wave ?? 0) + 1}/${deployment.total_waves}`
-                              : ''}
                           </span>
                         ) : null}
                       </div>
@@ -177,12 +167,12 @@ export function DeploymentTable({
                         <DeploymentProgressBar counts={counts} compact />
                         <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs tabular-nums text-muted-foreground">
                           <span className="text-foreground">
-                            {counts.effective}/{counts.total} effective
+                            {counts.converged}/{counts.total} converged
                           </span>
                           <span className="flex items-center gap-2">
-                            {counts.failed > 0 ? (
+                            {counts.error > 0 ? (
                               <span className="text-critical">
-                                {counts.failed} failed
+                                {counts.error} error
                               </span>
                             ) : null}
                             {counts.skipped > 0 ? (
@@ -190,8 +180,8 @@ export function DeploymentTable({
                                 {counts.skipped} skipped
                               </span>
                             ) : null}
-                            {counts.pendingOffline > 0 ? (
-                              <span>{counts.pendingOffline} offline</span>
+                            {counts.queued > 0 ? (
+                              <span>{counts.queued} queued</span>
                             ) : null}
                           </span>
                         </div>

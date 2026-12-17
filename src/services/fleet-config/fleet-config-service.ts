@@ -12,6 +12,7 @@ import type {
   FleetRevisionListParams,
   FleetRevisionSummary,
   FleetStarterTemplate,
+  FleetTemplateBundleInstantiateRequest,
   FleetTemplateInstantiateRequest,
   FleetTemplateInstantiateResult,
   FleetTemplateListParams,
@@ -46,6 +47,17 @@ export const fleetConfigService = {
   ): Promise<FleetSingleResponse<FleetTemplateInstantiateResult>> =>
     fleetRequestSingle<FleetTemplateInstantiateResult>(
       FLEET_CONFIG_ENDPOINTS.INSTANTIATE_TEMPLATE(templateId),
+      {
+        method: 'POST',
+        json: payload,
+      }
+    ),
+
+  instantiateTemplateBundle: (
+    payload: FleetTemplateBundleInstantiateRequest
+  ): Promise<FleetSingleResponse<FleetTemplateInstantiateResult>> =>
+    fleetRequestSingle<FleetTemplateInstantiateResult>(
+      FLEET_CONFIG_ENDPOINTS.INSTANTIATE_TEMPLATE_BUNDLE,
       {
         method: 'POST',
         json: payload,

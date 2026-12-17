@@ -15,20 +15,6 @@ import type {
   FleetAssetAssociationListParams,
 } from '@/types/fleet-inventory';
 
-export function useFleetInvitationQuery(invitationId: string, enabled = true) {
-  const normalizedInvitationId = invitationId.trim();
-
-  return useQuery({
-    queryKey: queryKeys.fleetInventory.invitations.detail(
-      normalizedInvitationId
-    ),
-    queryFn: () => fleetInventoryService.getInvitation(normalizedInvitationId),
-    enabled: Boolean(enabled && normalizedInvitationId),
-    staleTime: 0,
-    meta: { suppressErrorToast: true },
-  });
-}
-
 export function useFleetAgentsSummaryQuery(
   enabled = true,
   options?: { refetchInterval?: number | false }

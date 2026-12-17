@@ -1,3 +1,4 @@
+import { FLEET_BOOTSTRAP_ENDPOINTS } from '@/lib/react-query/api-endpoint';
 import type { FleetComponentKind } from '@/types/fleet-config';
 import type {
   FleetAgentConnectivity,
@@ -10,6 +11,7 @@ import type {
 import type {
   FleetAssignmentState,
   FleetDeploymentStatus,
+  FleetDeploymentTargetAssignmentState,
   FleetDeploymentTargetState,
   FleetManagedBy,
 } from '@/types/fleet-rollout';
@@ -45,17 +47,14 @@ export const FLEET_DIAGNOSTICS_TIMEOUT_OPTIONS = [
 ] as const;
 
 export const FLEET_CONVERGENCE_STEPS: readonly FleetAssignmentState[] = [
-  'DESIRED',
-  'RECEIVED',
-  'APPLYING',
-  'APPLIED',
-  'EFFECTIVE',
+  'PENDING',
+  'CONVERGED',
 ];
 
 export const FLEET_MANAGED_BY_LABEL: Record<FleetManagedBy, string> = {
   MANUAL: 'Manual',
-  DEPLOYMENT: 'Deployment',
   POLICY: 'Policy',
+  UNSPECIFIED: 'Unspecified',
 };
 
 export const FLEET_ASSOCIATION_STATUS_STYLES: Record<
@@ -115,31 +114,19 @@ export const FLEET_ASSIGNMENT_STATE_STYLES: Record<
   FleetAssignmentState,
   string
 > = {
-  DESIRED: 'border-border bg-surface-2 text-muted-foreground',
-  RECEIVED: 'border-primary/35 bg-primary/10 text-primary',
-  APPLYING: 'border-amber/35 bg-amber/10 text-amber',
-  APPLIED: 'border-primary/35 bg-primary/10 text-primary',
-  EFFECTIVE: 'border-neon-green/35 bg-neon-green/10 text-neon-green',
-  FAILED: 'border-critical/35 bg-critical/10 text-critical',
-  CONFLICT: 'border-critical/35 bg-critical/10 text-critical',
-  DRIFT_RECONCILE_HALTED: 'border-amber/35 bg-amber/10 text-amber',
+  PENDING: 'border-amber/35 bg-amber/10 text-amber',
+  CONVERGED: 'border-neon-green/35 bg-neon-green/10 text-neon-green',
+  ERROR: 'border-critical/35 bg-critical/10 text-critical',
+  UNSPECIFIED: 'border-border bg-surface-2 text-muted-foreground',
 };
 
 export const FLEET_OPERATION_STATUS_STYLES: Record<
   FleetOperationStatus,
   string
 > = {
-  PENDING: 'border-border bg-surface-2 text-muted-foreground',
-  SENT: 'border-primary/35 bg-primary/10 text-primary',
-  IN_PROGRESS: 'border-amber/35 bg-amber/10 text-amber',
-  SUCCEEDED: 'border-neon-green/35 bg-neon-green/10 text-neon-green',
+  PENDING: 'border-amber/35 bg-amber/10 text-amber',
   VERIFIED_HEALTHY: 'border-neon-green/35 bg-neon-green/10 text-neon-green',
   FAILED: 'border-critical/35 bg-critical/10 text-critical',
-  ACCEPTED: 'border-primary/35 bg-primary/10 text-primary',
-  RUNNING: 'border-amber/35 bg-amber/10 text-amber',
-  COMPLETED: 'border-neon-green/35 bg-neon-green/10 text-neon-green',
-  REJECTED: 'border-critical/35 bg-critical/10 text-critical',
-  REQUIRES_ATTENTION: 'border-amber/35 bg-amber/10 text-amber',
 };
 
 export const FLEET_TRUST_STATUS_FILTER_OPTIONS: ReadonlyArray<{
@@ -157,21 +144,26 @@ export const FLEET_DEPLOYMENT_STATUS_STYLES: Record<
   IN_PROGRESS: 'border-amber/35 bg-amber/10 text-amber',
   COMPLETED: 'border-neon-green/35 bg-neon-green/10 text-neon-green',
   COMPLETED_WITH_FAILURES: 'border-critical/35 bg-critical/10 text-critical',
-  SCHEDULED: 'border-primary/35 bg-primary/10 text-primary',
-  PAUSED: 'border-amber/40 bg-amber/10 text-amber',
-  ROLLED_BACK: 'border-critical/40 bg-critical/10 text-critical',
+  UNSPECIFIED: 'border-border bg-surface-2 text-muted-foreground',
 };
 
 export const FLEET_DEPLOYMENT_TARGET_STATE_STYLES: Record<
   FleetDeploymentTargetState,
   string
 > = {
-  PENDING_OFFLINE: 'border-border bg-surface-2 text-muted-foreground',
-  IN_PROGRESS: 'border-primary/35 bg-primary/10 text-primary',
-  EFFECTIVE: 'border-neon-green/35 bg-neon-green/10 text-neon-green',
-  FAILED: 'border-critical/35 bg-critical/10 text-critical',
+  QUEUED: 'border-border bg-surface-2 text-muted-foreground',
+  DISPATCHED: 'border-primary/35 bg-primary/10 text-primary',
   SKIPPED: 'border-amber/35 bg-amber/10 text-amber',
   UNSPECIFIED: 'border-border bg-surface-2 text-muted-foreground',
+};
+
+export const FLEET_DEPLOYMENT_TARGET_ASSIGNMENT_STATE_STYLES: Record<
+  FleetDeploymentTargetAssignmentState,
+  string
+> = {
+  PENDING: 'border-amber/35 bg-amber/10 text-amber',
+  CONVERGED: 'border-neon-green/35 bg-neon-green/10 text-neon-green',
+  ERROR: 'border-critical/35 bg-critical/10 text-critical',
 };
 
 export const FLEET_DEPLOYMENT_STATUS_FILTER_OPTIONS: ReadonlyArray<{
@@ -179,9 +171,6 @@ export const FLEET_DEPLOYMENT_STATUS_FILTER_OPTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { value: 'IN_PROGRESS', label: 'In Progress' },
-  { value: 'SCHEDULED', label: 'Scheduled' },
-  { value: 'PAUSED', label: 'Paused' },
-  { value: 'ROLLED_BACK', label: 'Rolled Back' },
   { value: 'COMPLETED', label: 'Completed' },
   { value: 'COMPLETED_WITH_FAILURES', label: 'Completed with Failures' },
 ];
@@ -190,10 +179,8 @@ export const FLEET_DEPLOYMENT_TARGET_STATE_OPTIONS: ReadonlyArray<{
   value: FleetDeploymentTargetState;
   label: string;
 }> = [
-  { value: 'EFFECTIVE', label: 'Effective' },
-  { value: 'IN_PROGRESS', label: 'In Progress' },
-  { value: 'PENDING_OFFLINE', label: 'Pending Offline' },
-  { value: 'FAILED', label: 'Failed' },
+  { value: 'QUEUED', label: 'Queued' },
+  { value: 'DISPATCHED', label: 'Dispatched' },
   { value: 'SKIPPED', label: 'Skipped' },
 ];
 
@@ -242,19 +229,20 @@ export const FLEET_CAPABILITY_LABELS: Record<string, string> = {
 export function buildEnrollCliCommand(
   os: FleetAgentOs,
   token: string,
-  targetAgentId?: string
+  origin?: string
 ): string {
   const cleanToken = token.trim();
-  const cleanTargetAgentId = targetAgentId?.trim();
-  const agentFlag = cleanTargetAgentId
-    ? ` --agent-id "${cleanTargetAgentId}"`
-    : '';
+  const resolvedOrigin =
+    origin?.trim() ||
+    (typeof window !== 'undefined' ? window.location.origin : '');
 
   if (os === 'windows') {
-    return `& agentctl.exe enroll --token "${cleanToken}"${agentFlag}`;
+    const scriptUrl = `${resolvedOrigin}${FLEET_BOOTSTRAP_ENDPOINTS.INSTALL_PS1}`;
+    return `$env:AR_IMMS_FLEET_INVITATION_TOKEN = "${cleanToken}"; iex (irm "${scriptUrl}")`;
   }
 
-  return `sudo agentctl enroll --token "${cleanToken}"${agentFlag}`;
+  const scriptUrl = `${resolvedOrigin}${FLEET_BOOTSTRAP_ENDPOINTS.INSTALL_SH}`;
+  return `curl -fsSL "${scriptUrl}" | AR_IMMS_FLEET_INVITATION_TOKEN="${cleanToken}" sh`;
 }
 
 export function formatFleetTimestamp(value?: string | null): string {

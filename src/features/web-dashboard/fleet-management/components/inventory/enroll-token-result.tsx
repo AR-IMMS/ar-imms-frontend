@@ -1,16 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Check, Copy, RefreshCw, Terminal } from 'lucide-react';
-import { useSynchronizeFleetInvitationMutation } from '@/hooks/fleet/use-fleet-inventory-mutations';
-import { useFleetInvitationQuery } from '@/hooks/fleet/use-fleet-inventory-queries';
+import { AlertTriangle, Check, Copy, Terminal, XCircle } from 'lucide-react';
+import { useCancelFleetInvitationMutation } from '@/hooks/fleet/use-fleet-inventory-mutations';
 import { isApiError } from '@/lib/utils/parseProblemResponse';
 import type { FleetAgentOs } from '@/types/fleet-inventory';
 import {
   buildEnrollCliCommand,
   formatFleetTimestamp,
 } from '../../lib/fleet-ui-constants';
-import type { SessionFleetInvitation } from '../../hooks/useFleetStore';
+import {
+  type SessionFleetInvitation,
+  useFleetStore,
+} from '../../hooks/useFleetStore';
 import { EnrollSessionHistory } from './enroll-session-history';
 
 interface EnrollTokenResultProps {
@@ -27,11 +29,10 @@ export function EnrollTokenResult({
   const [osTab, setOsTab] = useState<FleetAgentOs>('linux');
   const [copiedField, setCopiedField] = useState<'token' | 'cli' | null>(null);
 
-  const invitationStatusQuery = useFleetInvitationQuery(
-    activeInvitation?.invitation_id ?? '',
-    false
+  const updateSessionInvitationStatus = useFleetStore(
+    (s) => s.updateSessionInvitationStatus
   );
-  const synchronizeMutation = useSynchronizeFleetInvitationMutation();
+  const cancelMutation = useCancelFleetInvitationMutation();
 
   useEffect(() => {
     if (!copiedField) {
@@ -51,21 +52,11 @@ export function EnrollTokenResult({
   }
 
   const token = activeInvitation?.invitation_token ?? '';
-  const cliCommand = token
-    ? buildEnrollCliCommand(osTab, token, activeInvitation?.target_agent_id)
-    : '';
-  const progressData = invitationStatusQuery.data?.data;
-  const syncData = synchronizeMutation.data?.data;
-  const effectiveStatus =
-    syncData?.status ??
-    progressData?.status ??
-    activeInvitation?.status ??
-    null;
-  const effectiveAgentId = syncData?.agent_id ?? progressData?.agent_id ?? null;
-  const effectiveAssocId =
-    syncData?.asset_association_id ??
-    progressData?.asset_association_id ??
-    null;
+  const effectiveStatus = activeInvitation?.status ?? 'PENDING';
+  const isRevoked =
+    effectiveStatus === 'REVOKED' || effectiveStatus === 'CANCELLED';
+  const cliCommand =
+    token && !isRevoked ? buildEnrollCliCommand(osTab, token) : '';
 
   return (
     <div className="space-y-4">
@@ -91,75 +82,58 @@ export function EnrollTokenResult({
               <span className="font-mono tabular-nums text-muted-foreground">
                 Expires {formatFleetTimestamp(activeInvitation.expires_at)}
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  synchronizeMutation.reset();
-                  void invitationStatusQuery.refetch();
-                }}
-                disabled={invitationStatusQuery.isFetching}
-                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded border border-border bg-surface-1 px-2 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`size-3 ${invitationStatusQuery.isFetching ? 'animate-spin' : ''}`}
-                  aria-hidden="true"
-                />
-                <span>Check Status</span>
-              </button>
-              {effectiveStatus === 'SYNC_PENDING' ? (
+              {!isRevoked ? (
                 <button
                   type="button"
                   onClick={() =>
-                    synchronizeMutation.mutate(activeInvitation.invitation_id)
+                    cancelMutation.mutate(activeInvitation.invitation_id, {
+                      onSuccess: () => {
+                        updateSessionInvitationStatus(
+                          activeInvitation.invitation_id,
+                          'REVOKED'
+                        );
+                      },
+                    })
                   }
-                  disabled={synchronizeMutation.isPending}
-                  className="inline-flex h-7 cursor-pointer items-center rounded border border-primary/40 bg-primary/10 px-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  disabled={cancelMutation.isPending}
+                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded border border-critical/40 bg-critical/10 px-2 text-xs font-medium text-critical transition-colors hover:bg-critical/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 >
-                  {synchronizeMutation.isPending ? 'Syncing…' : 'Sync Now'}
+                  <XCircle className="size-3" aria-hidden="true" />
+                  <span>
+                    {cancelMutation.isPending
+                      ? 'Cancelling…'
+                      : 'Cancel Invitation'}
+                  </span>
                 </button>
               ) : null}
             </div>
           </div>
 
-          {invitationStatusQuery.isError || synchronizeMutation.isError ? (
+          {cancelMutation.isError ? (
             <p
               role="alert"
               className="rounded border border-critical/40 bg-critical/10 px-2.5 py-1.5 text-xs text-critical"
             >
-              {synchronizeMutation.isError
-                ? isApiError(synchronizeMutation.error)
-                  ? synchronizeMutation.error.message
-                  : 'Unable to synchronize invitation.'
-                : isApiError(invitationStatusQuery.error)
-                  ? invitationStatusQuery.error.message
-                  : 'Unable to fetch invitation status.'}
+              {isApiError(cancelMutation.error)
+                ? cancelMutation.error.message
+                : 'Unable to cancel invitation.'}
             </p>
-          ) : effectiveStatus || progressData ? (
-            <div className="space-y-1.5 rounded border border-border bg-surface-1 px-3 py-2 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium text-muted-foreground">
-                  Enrollment progress:
-                </span>
-                <span className="font-mono font-semibold text-primary">
-                  {effectiveStatus ?? 'PENDING'}
-                </span>
-              </div>
-              {effectiveAgentId ? (
-                <div className="font-mono text-muted-foreground">
-                  Agent:{' '}
-                  <span className="text-foreground">{effectiveAgentId}</span>
-                </div>
-              ) : null}
-              {effectiveAssocId ? (
-                <div className="font-mono text-muted-foreground">
-                  Association:{' '}
-                  <span className="text-foreground">{effectiveAssocId}</span>
-                </div>
-              ) : null}
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-surface-1 px-3 py-2 text-xs">
+              <span className="font-medium text-muted-foreground">
+                Invitation status:
+              </span>
+              <span
+                className={`font-mono font-semibold ${
+                  isRevoked ? 'text-critical' : 'text-primary'
+                }`}
+              >
+                {effectiveStatus}
+              </span>
             </div>
-          ) : null}
+          )}
 
-          {token ? (
+          {token && !isRevoked ? (
             <>
               <div className="space-y-2">
                 <textarea
@@ -259,14 +233,13 @@ export function EnrollTokenResult({
             </>
           ) : (
             <p className="rounded border border-border bg-surface-1 px-3 py-2 text-xs text-muted-foreground">
-              Invitation token is omitted when status is{' '}
+              Invitation token is unavailable when status is{' '}
               <span className="font-mono text-foreground">
-                {effectiveStatus ?? 'not pending'}
-              </span>{' '}
-              or expired. Operation ID:{' '}
+                {effectiveStatus}
+              </span>
+              . Invitation ID:{' '}
               <span className="font-mono text-foreground">
-                {activeInvitation.operation_id ??
-                  activeInvitation.invitation_id}
+                {activeInvitation.invitation_id}
               </span>
             </p>
           )}

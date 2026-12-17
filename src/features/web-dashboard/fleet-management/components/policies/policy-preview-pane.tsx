@@ -16,14 +16,16 @@ import {
   FLEET_PREFLIGHT_CONCURRENCY,
 } from '../../lib/fleet-constants';
 import { runBoundedTasks } from '../../lib/fleet-deployment-utils';
-import { evaluatePolicyDraftPreview } from '../../lib/fleet-policy-utils';
+import {
+  evaluatePolicyDraftPreview,
+  type PolicyDraftOverlapWarning,
+} from '../../lib/fleet-policy-utils';
 import { FleetOsBadge } from '../shared/fleet-status-badge';
 
 const SAMPLE_PREVIEW_LIMIT = 10;
 
 interface PolicyPreviewPaneProps {
   selector: FleetPolicySelector;
-  selectorCel?: string;
   desiredRevisionId: string;
   editingPolicyId?: string;
   enabled: boolean;
@@ -36,7 +38,6 @@ interface PolicyPreviewPaneProps {
 
 export function PolicyPreviewPane({
   selector,
-  selectorCel,
   desiredRevisionId,
   editingPolicyId,
   enabled,
@@ -129,7 +130,16 @@ export function PolicyPreviewPane({
     preview.valueSuggestionsByKey,
   ]);
 
-  const conflictSet = new Set(preview.conflictAgentIds);
+  const overlapByAgent = useMemo(() => {
+    const map = new Map<string, PolicyDraftOverlapWarning>();
+    for (const warning of preview.overlapWarnings) {
+      if (!map.has(warning.agentId) || !warning.draftWins) {
+        map.set(warning.agentId, warning);
+      }
+    }
+    return map;
+  }, [preview.overlapWarnings]);
+  const overlapAgentCount = overlapByAgent.size;
   const sampleMatched = preview.matchedAgentIds.slice(0, SAMPLE_PREVIEW_LIMIT);
   const isScanning =
     agentsQuery.isLoading ||
@@ -165,13 +175,9 @@ export function PolicyPreviewPane({
               }
             />
             <Stat
-              label="Conflicts"
-              value={String(preview.conflictAgentIds.length)}
-              tone={
-                preview.conflictAgentIds.length > 0
-                  ? 'text-critical'
-                  : undefined
-              }
+              label="Overlap"
+              value={String(overlapAgentCount)}
+              tone={overlapAgentCount > 0 ? 'text-amber' : undefined}
             />
             <Stat
               label="Competing"
@@ -190,7 +196,7 @@ export function PolicyPreviewPane({
               <div className="flex items-center gap-1.5 font-semibold">
                 <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
                 <span>
-                  Conflict detected with {preview.competingPolicies.length}{' '}
+                  Selector overlap with {preview.competingPolicies.length}{' '}
                   active{' '}
                   {preview.competingPolicies.length === 1
                     ? 'policy'
@@ -198,26 +204,18 @@ export function PolicyPreviewPane({
                 </span>
               </div>
               <p className="text-foreground">
-                Matched agents overlapping{' '}
+                Matched agents also match{' '}
                 <span className="font-mono">
                   {preview.competingPolicies.map((p) => p.name).join(', ')}
-                </span>{' '}
-                will fail safely to{' '}
-                <span className="font-mono font-semibold">CONFLICT</span> until
-                selectors or enabled states are resolved. You can still save to
-                inspect conflicts.
+                </span>
+                . Tie-breaking resolves deterministically by selector key count,
+                then most recent <span className="font-mono">updated_at</span>,
+                then <span className="font-mono">policy_id</span>.
               </p>
             </div>
           ) : null}
 
-          {selectorCel ? (
-            <div className="rounded-md border border-border bg-background p-4 text-center text-muted-foreground">
-              CEL expression{' '}
-              <span className="font-mono text-foreground">{selectorCel}</span>{' '}
-              is validated and evaluated server-side against live agents when
-              saved.
-            </div>
-          ) : Object.keys(selector).length === 0 ? (
+          {Object.keys(selector).length === 0 ? (
             <div className="rounded-md border border-dashed border-border bg-background p-5 text-center text-muted-foreground">
               Add at least one selector key=value pair to preview matching
               agents.
@@ -231,7 +229,7 @@ export function PolicyPreviewPane({
               {sampleMatched.map((agentId) => {
                 const rt = runtimeMap[agentId];
                 const nodeName = agentById.get(agentId)?.node?.name;
-                const hasConflict = conflictSet.has(agentId);
+                const overlap = overlapByAgent.get(agentId);
 
                 return (
                   <div
@@ -253,9 +251,11 @@ export function PolicyPreviewPane({
                           {rt.env}
                         </span>
                       ) : null}
-                      {hasConflict ? (
-                        <span className="rounded border border-critical/40 bg-critical/10 px-1.5 py-0.5 font-mono text-critical">
-                          Conflict
+                      {overlap ? (
+                        <span className="rounded border border-amber/40 bg-amber/10 px-1.5 py-0.5 font-mono text-amber">
+                          {overlap.draftWins
+                            ? 'Takes Precedence'
+                            : 'Overridden'}
                         </span>
                       ) : null}
                     </div>

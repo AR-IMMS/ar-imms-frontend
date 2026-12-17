@@ -33,10 +33,10 @@ export function DeploymentPreflightRow({
   const nodeName = agent?.node?.name;
   const isCurrent =
     entry?.assignment?.desired_revision_id === revisionId &&
-    entry?.assignment?.state === 'EFFECTIVE';
+    entry?.assignment?.state === 'CONVERGED';
 
   return (
-    <tr className={!isIncluded ? 'bg-surface-2/40 opacity-65' : ''}>
+    <tr className={!isIncluded ? 'bg-surface-2 opacity-65' : ''}>
       <td className="px-3 py-2">
         <div className="font-mono font-medium text-foreground">
           {nodeName ?? `Agent ${agentId.slice(0, 8)}`}
@@ -66,7 +66,7 @@ export function DeploymentPreflightRow({
             />
             {entry.compatibility?.missing_env_vars &&
             entry.compatibility.missing_env_vars.length > 0 ? (
-              <div className="font-mono text-[11px] text-critical">
+              <div className="font-mono text-xs text-critical">
                 {entry.compatibility.missing_env_vars.map((key) => (
                   <div key={key}>agentctl env set {key}</div>
                 ))}

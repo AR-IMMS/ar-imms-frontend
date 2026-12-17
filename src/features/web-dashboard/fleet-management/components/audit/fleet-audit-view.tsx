@@ -2,13 +2,11 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Download, RefreshCw, ShieldCheck } from 'lucide-react';
-import { fleetOpsService } from '@/services/fleet-config/fleet-ops-service';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useFleetAuditListQuery } from '@/hooks/fleet/use-fleet-config-queries';
 import { useFleetPermissions } from '@/hooks/fleet/use-fleet-permissions';
 import type {
   FleetAuditEvent,
-  FleetAuditHashChainVerification,
   FleetAuditListParams,
 } from '@/types/fleet-rollout';
 import { useCursorPagination } from '../../hooks/useCursorPagination';
@@ -67,12 +65,6 @@ export default function FleetAuditView() {
     key: string;
     event: FleetAuditEvent;
   } | null>(null);
-  const [chainResult, setChainResult] =
-    useState<FleetAuditHashChainVerification | null>(null);
-  const [verifyingChain, setVerifyingChain] = useState(false);
-  const [exportingFormat, setExportingFormat] = useState<
-    'ndjson' | 'cef' | null
-  >(null);
 
   useEffect(() => {
     const timer = window.setTimeout(
@@ -110,32 +102,6 @@ export default function FleetAuditView() {
   const nextCursor = auditQuery.data?.pagination.next_cursor;
   const invalidCursor =
     auditQuery.isError && isInvalidAuditCursorError(auditQuery.error);
-
-  async function handleVerifyChain() {
-    setVerifyingChain(true);
-    try {
-      const res = await fleetOpsService.verifyAuditHashChain();
-      setChainResult(res.data);
-    } finally {
-      setVerifyingChain(false);
-    }
-  }
-
-  async function handleExport(format: 'ndjson' | 'cef') {
-    setExportingFormat(format);
-    try {
-      const text = await fleetOpsService.exportAuditEvents(format, queryParams);
-      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `fleet-audit-events.${format}`;
-      anchor.click();
-      URL.revokeObjectURL(url);
-    } finally {
-      setExportingFormat(null);
-    }
-  }
 
   function handleFilterChange(patch: Partial<FleetAuditFilterValues>) {
     setFilters((prev) => ({ ...prev, ...patch }));
@@ -182,53 +148,6 @@ export default function FleetAuditView() {
 
         {canReadFleet ? (
           <div className="flex flex-wrap items-center gap-2">
-            {chainResult ? (
-              <span
-                className={`inline-flex items-center gap-1 rounded border px-2.5 py-1 font-mono text-xs ${
-                  chainResult.valid
-                    ? 'border-neon-green/40 bg-neon-green/10 text-neon-green'
-                    : 'border-critical/40 bg-critical/10 text-critical'
-                }`}
-              >
-                <ShieldCheck className="size-3.5" aria-hidden="true" />
-                {chainResult.valid
-                  ? `Chain valid (${chainResult.checked_count})`
-                  : `Chain broken @ seq ${chainResult.broken_at_seq ?? '?'}`}
-              </span>
-            ) : null}
-
-            <button
-              type="button"
-              onClick={() => void handleVerifyChain()}
-              disabled={verifyingChain}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-3 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            >
-              <ShieldCheck className="size-3.5" aria-hidden="true" />
-              <span>{verifyingChain ? 'Verifying…' : 'Verify Chain'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void handleExport('ndjson')}
-              disabled={exportingFormat !== null}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-3 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            >
-              <Download className="size-3.5" aria-hidden="true" />
-              <span>
-                {exportingFormat === 'ndjson' ? 'Exporting…' : 'NDJSON'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void handleExport('cef')}
-              disabled={exportingFormat !== null}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-3 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            >
-              <Download className="size-3.5" aria-hidden="true" />
-              <span>{exportingFormat === 'cef' ? 'Exporting…' : 'CEF'}</span>
-            </button>
-
             <button
               type="button"
               onClick={() => void auditQuery.refetch()}

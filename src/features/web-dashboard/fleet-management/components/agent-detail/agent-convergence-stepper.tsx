@@ -18,17 +18,14 @@ export function AgentConvergenceStepper({
   const activeIndex = FLEET_CONVERGENCE_STEPS.indexOf(assignment.state);
   const converged = isFleetAssignmentConverged(assignment);
   const isErrorState =
-    assignment.state === 'FAILED' ||
-    assignment.state === 'CONFLICT' ||
-    assignment.state === 'DRIFT_RECONCILE_HALTED';
-  const driftFailures = assignment.drift_failures ?? 0;
+    assignment.state === 'ERROR' || assignment.state === 'UNSPECIFIED';
 
   return (
     <div>
       <div className="space-y-3 p-3.5">
         <ol
           aria-label="Assignment convergence steps"
-          className="grid grid-cols-5 gap-1.5"
+          className="grid grid-cols-2 gap-2"
         >
           {FLEET_CONVERGENCE_STEPS.map((step, index) => {
             const isReached = activeIndex >= index && !isErrorState;
@@ -108,29 +105,9 @@ export function AgentConvergenceStepper({
             {formatFleetTimestamp(assignment.effective_at)}
           </dd>
         </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
-          <dt className="text-muted-foreground">Drift Failures</dt>
-          <dd className="flex flex-wrap items-center gap-1.5 font-mono tabular-nums">
-            <span
-              className={
-                driftFailures > 0
-                  ? 'font-semibold text-amber'
-                  : 'text-foreground'
-              }
-            >
-              {driftFailures}
-            </span>
-            {assignment.last_drift_at ? (
-              <span className="text-muted-foreground">
-                · Last {formatFleetTimestamp(assignment.last_drift_at)}
-              </span>
-            ) : null}
-          </dd>
-        </div>
       </dl>
 
-      <div className="grid grid-cols-2 items-center gap-4 border-t border-border bg-surface-2/30 px-3.5 py-2.5">
+      <div className="grid grid-cols-2 items-center gap-4 border-t border-border bg-surface-2 px-3.5 py-2.5">
         <p className="text-xs text-muted-foreground">
           effective_hash reflects the Supervisor-merged runtime config on the
           host and intentionally differs from desired_hash.

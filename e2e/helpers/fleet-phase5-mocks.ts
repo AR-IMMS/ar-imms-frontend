@@ -125,7 +125,7 @@ export async function setupPolicyMocks(
         updated_at: '2026-12-11T08:00:00Z',
       },
       matched_count: 2,
-      conflict_count: 1,
+      overridden_warning_count: 1,
       overridden_manual_count: 1,
     },
     {
@@ -140,7 +140,7 @@ export async function setupPolicyMocks(
         updated_at: '2026-12-11T08:05:00Z',
       },
       matched_count: 1,
-      conflict_count: 1,
+      overridden_warning_count: 1,
       overridden_manual_count: 0,
     },
   ];
@@ -197,7 +197,7 @@ export async function setupPolicyMocks(
             managed_by: 'POLICY',
             desired_revision_id: REV_A,
             desired_hash: 'aaaa1234567890',
-            state: 'DESIRED',
+            state: 'PENDING',
           },
           meta: { request_id: 'req-unlock' },
         }),
@@ -272,7 +272,7 @@ export async function setupPolicyMocks(
         {
           policy: created,
           matched_count: 2,
-          conflict_count: 1,
+          overridden_warning_count: 1,
           overridden_manual_count: 0,
         },
         ...policies,
@@ -284,7 +284,13 @@ export async function setupPolicyMocks(
           data: {
             ...created,
             matched_agents: [AGENT_1, AGENT_2],
-            conflict_agents: [AGENT_1],
+            overridden_warnings: [
+              {
+                agent_id: AGENT_1,
+                winning_policy_id: POL_2,
+                winning_policy_name: 'linux-debug-override',
+              },
+            ],
             overridden_manual_agents: [],
           },
           meta: { request_id: 'req-pol-create' },
@@ -330,7 +336,13 @@ export async function setupPolicyMocks(
             data: {
               policy: updated,
               matched_agents: [AGENT_1, AGENT_2],
-              conflict_agents: [AGENT_1],
+              overridden_warnings: [
+                {
+                  agent_id: AGENT_1,
+                  winning_policy_id: POL_2,
+                  winning_policy_name: 'linux-debug-override',
+                },
+              ],
               overridden_manual_agents: released ? [] : [AGENT_2],
             },
             meta: { request_id: 'req-pol-patch' },
@@ -347,7 +359,13 @@ export async function setupPolicyMocks(
           data: {
             ...(found ?? policies[0].policy),
             matched_agents: [AGENT_1, AGENT_2],
-            conflict_agents: [AGENT_1],
+            overridden_warnings: [
+              {
+                agent_id: AGENT_1,
+                winning_policy_id: POL_2,
+                winning_policy_name: 'linux-debug-override',
+              },
+            ],
             overridden_manual_agents:
               id === POL_1 && !released ? [AGENT_2] : [],
           },
@@ -398,21 +416,24 @@ export async function setupAgentDiagnosticsMocks(
         body: JSON.stringify({
           data: {
             generated_at: '2026-12-11T12:00:00Z',
-            total_agents: 1,
-            active_nodes: 1,
-            online_active_agents: 1,
-            offline_active_agents: 0,
-            unknown_connectivity_active_agents: 0,
-            active_online_rate: 1,
-            stale_agents_24h: 0,
-            recently_enrolled_24h: 1,
-            by_status: { ACTIVE: 1, REVOKED: 0, UNKNOWN: 0 },
-            by_config_state: {
-              EFFECTIVE: 1,
-              IN_PROGRESS: 0,
-              FAILED: 0,
-              DRIFT_OR_CONFLICT: 0,
-              UNASSIGNED: 0,
+            lifecycle: {
+              total_agents: 1,
+              active_nodes: 1,
+              recently_enrolled_24h: 1,
+              by_trust_status: { ACTIVE: 1, REVOKED: 0 },
+            },
+            connectivity: {
+              by_status: { ONLINE: 1, OFFLINE: 0 },
+              online_rate: 1,
+              stale_24h: 0,
+            },
+            configuration: {
+              by_state: {
+                CONVERGED: 1,
+                PENDING: 0,
+                ERROR: 0,
+                UNASSIGNED: 0,
+              },
             },
           },
           meta: { request_id: 'req-sum' },
@@ -466,7 +487,7 @@ export async function setupAgentDiagnosticsMocks(
           data: {
             agent_id: AGENT_1,
             overall_healthy: true,
-            start_time_unix_nano: 1_765_440_000_000_000_000,
+            start_time_unix_nano: '1765440000000000000',
             captured_at: '2026-12-11T12:00:00Z',
             truncated: true,
             redacted: true,
@@ -477,7 +498,7 @@ export async function setupAgentDiagnosticsMocks(
                 pipeline: 'metrics',
                 status: 'Healthy',
                 healthy: true,
-                status_time_unix_nano: 1_765_443_600_000_000_000,
+                status_time_unix_nano: '1765443600000000000',
               },
               {
                 component_id: 'host_metrics',
@@ -486,7 +507,7 @@ export async function setupAgentDiagnosticsMocks(
                 status: 'Degraded',
                 healthy: false,
                 last_error: 'permission denied reading /proc/stat',
-                status_time_unix_nano: 1_765_443_600_000_000_000,
+                status_time_unix_nano: '1765443600000000000',
               },
             ],
             error_logs: [

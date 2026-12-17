@@ -1,100 +1,99 @@
 import type {
   FleetDeploymentDetail,
   FleetDeploymentSummary,
+  FleetDeploymentSummaryCounts,
   FleetDeploymentTarget,
 } from '@/types/fleet-rollout';
 import { FLEET_SKIP_REASON_LABEL } from './fleet-constants';
 
 export interface FleetDeploymentCounts {
   total: number;
-  effective: number;
-  inProgress: number;
-  pendingOffline: number;
-  failed: number;
+  queued: number;
+  dispatched: number;
   skipped: number;
+  pending: number;
+  converged: number;
+  error: number;
 }
 
 function readSummaryCount(
-  summary: Record<string, number> | undefined,
-  keys: readonly string[]
+  summary: Partial<FleetDeploymentSummaryCounts> | undefined,
+  key: keyof FleetDeploymentSummaryCounts
 ): number | null {
   if (!summary) {
     return null;
   }
-  for (const key of keys) {
-    const val = summary[key];
-    if (typeof val === 'number' && Number.isFinite(val)) {
-      return Math.max(0, Math.trunc(val));
-    }
+  const val = summary[key];
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    return Math.max(0, Math.trunc(val));
   }
   return null;
 }
 
 /**
- * Normalizes aggregate rollout counters from BE `summary`, falling back to
+ * Normalizes aggregate rollout counters from BE V2 `summary`, falling back to
  * tallying `targets` when `summary` is omitted or partial.
  */
 export function extractDeploymentCounts(
-  summary?: Record<string, number>,
+  summary?: Partial<FleetDeploymentSummaryCounts>,
   totalTargets?: number,
   targets?: readonly FleetDeploymentTarget[]
 ): FleetDeploymentCounts {
-  let effective = readSummaryCount(summary, ['effective', 'EFFECTIVE']);
-  let inProgress = readSummaryCount(summary, ['in_progress', 'IN_PROGRESS']);
-  let pendingOffline = readSummaryCount(summary, [
-    'pending_offline',
-    'PENDING_OFFLINE',
-  ]);
-  let failed = readSummaryCount(summary, ['failed', 'FAILED']);
-  let skipped = readSummaryCount(summary, ['skipped', 'SKIPPED']);
+  let queued = readSummaryCount(summary, 'queued');
+  let dispatched = readSummaryCount(summary, 'dispatched');
+  let skipped = readSummaryCount(summary, 'skipped');
+  let pending = readSummaryCount(summary, 'pending');
+  let converged = readSummaryCount(summary, 'converged');
+  let error = readSummaryCount(summary, 'error');
 
   if (targets && targets.length > 0) {
     const counted = {
-      effective: 0,
-      inProgress: 0,
-      pendingOffline: 0,
-      failed: 0,
+      queued: 0,
+      dispatched: 0,
       skipped: 0,
+      pending: 0,
+      converged: 0,
+      error: 0,
     };
     for (const target of targets) {
-      if (target.state === 'EFFECTIVE') counted.effective += 1;
-      else if (target.state === 'IN_PROGRESS') counted.inProgress += 1;
-      else if (target.state === 'PENDING_OFFLINE') counted.pendingOffline += 1;
-      else if (target.state === 'FAILED') counted.failed += 1;
+      if (target.state === 'QUEUED') counted.queued += 1;
+      else if (target.state === 'DISPATCHED') counted.dispatched += 1;
       else if (target.state === 'SKIPPED') counted.skipped += 1;
+
+      if (target.assignment_state === 'PENDING') counted.pending += 1;
+      else if (target.assignment_state === 'CONVERGED') counted.converged += 1;
+      else if (target.assignment_state === 'ERROR') counted.error += 1;
     }
-    effective ??= counted.effective;
-    inProgress ??= counted.inProgress;
-    pendingOffline ??= counted.pendingOffline;
-    failed ??= counted.failed;
+    queued ??= counted.queued;
+    dispatched ??= counted.dispatched;
     skipped ??= counted.skipped;
+    pending ??= counted.pending;
+    converged ??= counted.converged;
+    error ??= counted.error;
   }
 
-  const resolvedEffective = effective ?? 0;
-  const resolvedInProgress = inProgress ?? 0;
-  const resolvedPendingOffline = pendingOffline ?? 0;
-  const resolvedFailed = failed ?? 0;
+  const resolvedQueued = queued ?? 0;
+  const resolvedDispatched = dispatched ?? 0;
   const resolvedSkipped = skipped ?? 0;
+  const resolvedPending = pending ?? 0;
+  const resolvedConverged = converged ?? 0;
+  const resolvedError = error ?? 0;
 
-  const summed =
-    resolvedEffective +
-    resolvedInProgress +
-    resolvedPendingOffline +
-    resolvedFailed +
-    resolvedSkipped;
-  const summaryTotal = readSummaryCount(summary, ['total', 'TOTAL']);
+  const summedDelivery = resolvedQueued + resolvedDispatched + resolvedSkipped;
+  const summaryTotal = readSummaryCount(summary, 'total');
   const total = Math.max(
     summaryTotal ?? totalTargets ?? targets?.length ?? 0,
-    summed
+    summedDelivery
   );
 
   return {
     total,
-    effective: resolvedEffective,
-    inProgress: resolvedInProgress,
-    pendingOffline: resolvedPendingOffline,
-    failed: resolvedFailed,
+    queued: resolvedQueued,
+    dispatched: resolvedDispatched,
     skipped: resolvedSkipped,
+    pending: resolvedPending,
+    converged: resolvedConverged,
+    error: resolvedError,
   };
 }
 
@@ -105,10 +104,7 @@ export function isDeploymentInProgress(status?: string | null): boolean {
 export function canRollbackDeploymentTarget(
   target: FleetDeploymentTarget
 ): boolean {
-  return (
-    Boolean(target.previous_revision_id) &&
-    (target.state === 'EFFECTIVE' || target.state === 'FAILED')
-  );
+  return Boolean(target.previous_revision_id) && target.state === 'DISPATCHED';
 }
 
 export function formatSkipReason(reason?: string): string {

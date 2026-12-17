@@ -16,19 +16,19 @@ import {
 interface PolicyWorkspaceFiltersProps {
   searchValue: string;
   enabledFilter: FleetPolicyEnabledFilter | 'ALL';
-  conflictsOnly: boolean;
+  overriddenOnly: boolean;
   onSearchChange: (_val: string) => void;
   onEnabledFilterChange: (_next: FleetPolicyEnabledFilter | 'ALL') => void;
-  onConflictsOnlyChange: (_next: boolean) => void;
+  onOverriddenOnlyChange: (_next: boolean) => void;
 }
 
 export function PolicyWorkspaceFilters({
   searchValue,
   enabledFilter,
-  conflictsOnly,
+  overriddenOnly,
   onSearchChange,
   onEnabledFilterChange,
-  onConflictsOnlyChange,
+  onOverriddenOnlyChange,
 }: PolicyWorkspaceFiltersProps) {
   const [statusMenuOpen, setStatusMenuOpen] = useState(false);
   const filterRef = useRef<HTMLDivElement>(null);
@@ -44,11 +44,11 @@ export function PolicyWorkspaceFilters({
       onClear: () => onEnabledFilterChange('ALL'),
     });
   }
-  if (conflictsOnly) {
+  if (overriddenOnly) {
     activeChips.push({
-      key: 'conflicts',
-      label: 'Conflicts only',
-      onClear: () => onConflictsOnlyChange(false),
+      key: 'overridden',
+      label: 'Overridden only',
+      onClear: () => onOverriddenOnlyChange(false),
     });
   }
   if (searchValue.trim()) {

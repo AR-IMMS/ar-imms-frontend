@@ -28,7 +28,7 @@ export function usePolicyWorkspace(canReadFleet: boolean) {
   const [enabledFilter, setEnabledFilter] = useState<
     FleetPolicyEnabledFilter | 'ALL'
   >('ALL');
-  const [conflictsOnly, setConflictsOnly] = useState(false);
+  const [overriddenOnly, setOverriddenOnly] = useState(false);
   const [searchValue, setSearchValue] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -68,20 +68,22 @@ export function usePolicyWorkspace(canReadFleet: boolean) {
   const allPolicies = allPoliciesQuery.data?.data ?? items;
   const nextCursor = listQuery.data?.pagination.next_cursor;
 
-  const conflictedPolicyCount = useMemo(
-    () => allPolicies.filter((item) => item.conflict_count > 0).length,
+  const overriddenPolicyCount = useMemo(
+    () =>
+      allPolicies.filter((item) => item.overridden_warning_count > 0).length,
     [allPolicies]
   );
 
-  const totalConflictCount = useMemo(
-    () => allPolicies.reduce((sum, item) => sum + item.conflict_count, 0),
+  const totalOverriddenWarningCount = useMemo(
+    () =>
+      allPolicies.reduce((sum, item) => sum + item.overridden_warning_count, 0),
     [allPolicies]
   );
 
   const visibleItems = useMemo(() => {
     const term = debouncedSearch.toLowerCase();
     return items.filter((item) => {
-      if (conflictsOnly && item.conflict_count === 0) {
+      if (overriddenOnly && item.overridden_warning_count === 0) {
         return false;
       }
       if (!term) {
@@ -98,7 +100,7 @@ export function usePolicyWorkspace(canReadFleet: boolean) {
         selectorText.includes(term)
       );
     });
-  }, [conflictsOnly, debouncedSearch, items]);
+  }, [debouncedSearch, items, overriddenOnly]);
 
   function handleToggleEnabled(policy: FleetPolicyView, nextEnabled: boolean) {
     setToggleError(null);
@@ -119,15 +121,15 @@ export function usePolicyWorkspace(canReadFleet: boolean) {
   return {
     enabledFilter,
     setEnabledFilter,
-    conflictsOnly,
-    setConflictsOnly,
+    overriddenOnly,
+    setOverriddenOnly,
     searchValue,
     setSearchValue,
     items,
     allPolicies,
     visibleItems,
-    conflictedPolicyCount,
-    totalConflictCount,
+    overriddenPolicyCount,
+    totalOverriddenWarningCount,
     togglingId,
     toggleError,
     clearToggleError: () => setToggleError(null),

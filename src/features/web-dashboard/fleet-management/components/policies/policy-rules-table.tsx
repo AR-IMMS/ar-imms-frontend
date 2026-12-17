@@ -115,7 +115,7 @@ export function PolicyRulesTable({
                     key={policy.policy_id}
                     onClick={() => onSelectPolicy(policy.policy_id)}
                     className={`cursor-pointer transition-colors ${
-                      isSelected ? 'bg-primary/5' : 'hover:bg-surface-2/70'
+                      isSelected ? 'bg-primary/5' : 'hover:bg-surface-2'
                     }`}
                   >
                     <td
@@ -135,24 +135,14 @@ export function PolicyRulesTable({
                     </td>
 
                     <td className="px-3 py-2.5 align-top">
-                      <div className="flex items-center gap-1.5">
-                        <span className="max-w-56 truncate font-semibold text-foreground">
-                          {policy.name}
-                        </span>
-                        <span className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
-                          P{policy.priority ?? 0}
-                        </span>
-                      </div>
+                      <span className="block max-w-56 truncate font-semibold text-foreground">
+                        {policy.name}
+                      </span>
                       <CopyableUserId value={policy.policy_id} size="xs" />
                     </td>
 
                     <td className="px-3 py-2.5 align-middle">
                       <div className="flex flex-wrap gap-1">
-                        {policy.selector_cel ? (
-                          <span className="max-w-64 truncate rounded border border-primary/40 bg-primary/10 px-1.5 py-0.5 font-mono text-xs text-primary">
-                            CEL: {policy.selector_cel}
-                          </span>
-                        ) : null}
                         {entries.map((pair) => (
                           <span
                             key={pair.key}
@@ -200,9 +190,9 @@ export function PolicyRulesTable({
                             {item.overridden_manual_count} manual
                           </span>
                         ) : null}
-                        {item.conflict_count > 0 ? (
-                          <span className="rounded border border-critical/40 bg-critical/10 px-1.5 py-0.5 font-semibold text-critical">
-                            {item.conflict_count} conflict
+                        {item.overridden_warning_count > 0 ? (
+                          <span className="rounded border border-amber/40 bg-amber/10 px-1.5 py-0.5 font-semibold text-amber">
+                            {item.overridden_warning_count} overridden
                           </span>
                         ) : null}
                       </div>

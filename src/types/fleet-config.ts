@@ -38,12 +38,18 @@ export interface FleetJsonSchema {
   minLength?: number;
 }
 
+export type FleetPlatform = 'linux' | 'windows' | 'darwin' | (string & {});
+
+export type FleetTemplateStack =
+  'otel' | 'host_metrics' | 'docker' | 'k8s' | 'app' | (string & {});
+
 export interface FleetCatalogComponent {
   kind: FleetComponentKind;
   type: string;
   display_name?: string;
   description?: string;
   supported_signals?: FleetComposerSignal[];
+  platforms?: FleetPlatform[];
   supervisor_managed?: boolean;
   default_config?: Record<string, unknown>;
   json_schema: FleetJsonSchema;
@@ -58,6 +64,9 @@ export interface FleetStarterTemplate {
   template_id: string;
   name: string;
   description?: string;
+  stack?: FleetTemplateStack;
+  signal?: FleetComposerSignal;
+  platforms?: FleetPlatform[];
   params_schema?: FleetJsonSchema;
   required_components?: FleetComponentRef[];
 }
@@ -96,6 +105,16 @@ export interface FleetTemplateInstantiateResult {
   required_components?: FleetComponentRef[];
 }
 
+export interface FleetTemplateBundleItem {
+  template_id: string;
+  params?: Record<string, unknown>;
+}
+
+export interface FleetTemplateBundleInstantiateRequest {
+  templates: FleetTemplateBundleItem[];
+  egress_endpoint?: string;
+}
+
 export interface FleetComposeRevisionRequest {
   composer_json: FleetComposerGraph;
   dry_run?: boolean;
@@ -107,6 +126,7 @@ export interface FleetComposeDryRunResponse {
   valid: boolean;
   raw_yaml: string;
   required_components: FleetComponentRef[];
+  referenced_env_vars?: string[];
   diagnostics?: string[];
 }
 
@@ -115,6 +135,7 @@ export interface FleetRevisionSummary {
   revision_id: string;
   sha256: string;
   required_components: FleetComponentRef[];
+  referenced_env_vars?: string[];
   source?: FleetRevisionSource;
   status: FleetRevisionStatus;
   description?: string;

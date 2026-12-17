@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { Boxes } from 'lucide-react';
+import CopyableUserId from '@/components/common/copyable-user-id';
 import { DetailSection } from '@/components/common/detail-section';
 import type {
   FleetComponentKind,
@@ -12,11 +13,13 @@ import { FleetComponentKindBadge } from '../shared/fleet-status-badge';
 
 interface AgentComponentsSectionProps {
   items: FleetComponentRef[];
+  hash?: string;
   complete: boolean;
 }
 
 export function AgentComponentsSection({
   items,
+  hash,
   complete,
 }: AgentComponentsSectionProps) {
   const grouped = useMemo(() => {
@@ -41,15 +44,23 @@ export function AgentComponentsSection({
       count={items.length}
       icon={<Boxes className="size-3.5 text-primary" strokeWidth={1.8} />}
       rightSlot={
-        <span
-          className={`rounded border px-2 py-0.5 font-mono text-xs font-medium ${
-            complete
-              ? 'border-neon-green/35 bg-neon-green/10 text-neon-green'
-              : 'border-amber/35 bg-amber/10 text-amber'
-          }`}
-        >
-          {complete ? 'Complete' : 'Partial'}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {hash ? (
+            <span className="inline-flex items-center gap-1 font-mono text-xs text-muted-foreground">
+              <span>Hash:</span>
+              <CopyableUserId value={hash} size="xs" />
+            </span>
+          ) : null}
+          <span
+            className={`rounded border px-2 py-0.5 font-mono text-xs font-medium ${
+              complete
+                ? 'border-neon-green/35 bg-neon-green/10 text-neon-green'
+                : 'border-amber/35 bg-amber/10 text-amber'
+            }`}
+          >
+            {complete ? 'Complete' : 'Partial'}
+          </span>
+        </div>
       }
     >
       {items.length === 0 ? (

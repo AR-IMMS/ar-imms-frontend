@@ -92,7 +92,7 @@ export function DeploymentDetailPanel({
   const failedAgentIds = useMemo(
     () =>
       (deployment?.targets ?? [])
-        .filter((target) => target.state === 'FAILED')
+        .filter((target) => target.assignment_state === 'ERROR')
         .map((target) => target.agent_id),
     [deployment?.targets]
   );

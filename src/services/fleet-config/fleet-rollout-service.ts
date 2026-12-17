@@ -120,6 +120,7 @@ export const fleetRolloutService = {
       FLEET_CONFIG_ENDPOINTS.DEPLOYMENT_TARGET_ROLLBACK(deploymentId, agentId),
       {
         method: 'POST',
+        json: {},
         requireIdempotencyKey: true,
         idempotencyKey,
       }

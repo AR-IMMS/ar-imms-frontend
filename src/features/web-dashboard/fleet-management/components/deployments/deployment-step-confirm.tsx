@@ -5,7 +5,6 @@ import { AlertTriangle, FileCode2, ShieldCheck } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { DetailSection } from '@/components/common/detail-section';
 import type { FleetRevision } from '@/types/fleet-config';
-import type { FleetRolloutStrategy } from '@/types/fleet-rollout';
 import type { PreflightStats } from './hooks/use-deployment-preflight';
 
 interface DeploymentStepConfirmProps {
@@ -18,18 +17,6 @@ interface DeploymentStepConfirmProps {
   forceOverride: boolean;
   confirmPhrase: string;
   onChangeConfirmPhrase: (_next: string) => void;
-  strategy: FleetRolloutStrategy;
-  onChangeStrategy: (_next: FleetRolloutStrategy) => void;
-  canaryPercent: number;
-  onChangeCanaryPercent: (_next: number) => void;
-  waveSize: number;
-  onChangeWaveSize: (_next: number) => void;
-  failureThresholdPercent: number;
-  onChangeFailureThresholdPercent: (_next: number) => void;
-  autoRollback: boolean;
-  onChangeAutoRollback: (_next: boolean) => void;
-  scheduledAt: string;
-  onChangeScheduledAt: (_next: string) => void;
   errorMessage: string | null;
 }
 
@@ -43,18 +30,6 @@ export function DeploymentStepConfirm({
   forceOverride,
   confirmPhrase,
   onChangeConfirmPhrase,
-  strategy,
-  onChangeStrategy,
-  canaryPercent,
-  onChangeCanaryPercent,
-  waveSize,
-  onChangeWaveSize,
-  failureThresholdPercent,
-  onChangeFailureThresholdPercent,
-  autoRollback,
-  onChangeAutoRollback,
-  scheduledAt,
-  onChangeScheduledAt,
   errorMessage,
 }: DeploymentStepConfirmProps) {
   const inputId = useId();
@@ -154,114 +129,6 @@ export function DeploymentStepConfirm({
           </dl>
         </DetailSection>
       </div>
-
-      <DetailSection
-        title="Rollout Strategy & Maintenance Window"
-        icon={
-          <ShieldCheck className="size-3.5 text-primary" strokeWidth={1.8} />
-        }
-      >
-        <div className="grid grid-cols-1 gap-3 p-3.5 sm:grid-cols-2">
-          <label className="space-y-1">
-            <span className="block text-muted-foreground">Strategy</span>
-            <select
-              value={strategy}
-              onChange={(event) =>
-                onChangeStrategy(event.target.value as FleetRolloutStrategy)
-              }
-              className="h-9 w-full rounded-md border border-input bg-background px-2.5 font-mono text-xs text-foreground"
-            >
-              <option value="immediate">Immediate (All Targets)</option>
-              <option value="canary">Canary + Remaining Fleet</option>
-              <option value="rolling">Rolling Waves</option>
-            </select>
-          </label>
-
-          <label className="space-y-1">
-            <span className="block text-muted-foreground">
-              Maintenance Window (Optional)
-            </span>
-            <input
-              type="datetime-local"
-              value={scheduledAt}
-              onChange={(event) => onChangeScheduledAt(event.target.value)}
-              className="h-9 w-full rounded-md border border-input bg-background px-2.5 font-mono text-xs text-foreground"
-            />
-          </label>
-
-          {strategy === 'canary' ? (
-            <label className="space-y-1">
-              <span className="block text-muted-foreground">
-                Canary Size (1–50%)
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={50}
-                value={canaryPercent}
-                onChange={(event) =>
-                  onChangeCanaryPercent(Number(event.target.value) || 20)
-                }
-                className="h-9 w-full rounded-md border border-input bg-background px-2.5 font-mono text-xs text-foreground"
-              />
-            </label>
-          ) : null}
-
-          {strategy === 'rolling' ? (
-            <label className="space-y-1">
-              <span className="block text-muted-foreground">
-                Wave Batch Size (Agents)
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={1000}
-                value={waveSize}
-                onChange={(event) =>
-                  onChangeWaveSize(Number(event.target.value) || 1)
-                }
-                className="h-9 w-full rounded-md border border-input bg-background px-2.5 font-mono text-xs text-foreground"
-              />
-            </label>
-          ) : null}
-
-          {strategy !== 'immediate' ? (
-            <>
-              <label className="space-y-1">
-                <span className="block text-muted-foreground">
-                  Failure Threshold Guard (%)
-                </span>
-                <input
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={failureThresholdPercent}
-                  onChange={(event) =>
-                    onChangeFailureThresholdPercent(
-                      Number(event.target.value) || 20
-                    )
-                  }
-                  className="h-9 w-full rounded-md border border-input bg-background px-2.5 font-mono text-xs text-foreground"
-                />
-              </label>
-
-              <label className="flex items-center gap-2 self-end pb-2">
-                <input
-                  type="checkbox"
-                  checked={autoRollback}
-                  onChange={(event) =>
-                    onChangeAutoRollback(event.target.checked)
-                  }
-                  className="size-4 accent-primary"
-                />
-                <span className="text-foreground">
-                  Auto-rollback wave failures
-                </span>
-              </label>
-            </>
-          ) : null}
-        </div>
-      </DetailSection>
 
       {requiresTypedConfirm ? (
         <div className="space-y-2.5 rounded-lg border border-critical/40 bg-critical/10 p-4">

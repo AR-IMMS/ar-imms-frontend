@@ -14,49 +14,37 @@ export function DeploymentProgressBar({
   const total = Math.max(0, counts.total);
   const safeTotal = total > 0 ? total : 1;
 
-  const effectiveRatio = Math.min(1, counts.effective / safeTotal);
-  const inProgressRatio = Math.min(
+  const convergedRatio = Math.min(1, counts.converged / safeTotal);
+  const inFlightRatio = Math.min(
     1,
-    (counts.effective + counts.inProgress) / safeTotal
-  );
-  const pendingRatio = Math.min(
-    1,
-    (counts.effective + counts.inProgress + counts.pendingOffline) / safeTotal
+    (counts.converged + counts.pending + counts.queued) / safeTotal
   );
   const skippedRatio = Math.min(
     1,
-    (counts.effective +
-      counts.inProgress +
-      counts.pendingOffline +
-      counts.skipped) /
+    (counts.converged + counts.pending + counts.queued + counts.skipped) /
       safeTotal
   );
-  const failedRatio = Math.min(
+  const errorRatio = Math.min(
     1,
-    (counts.effective +
-      counts.inProgress +
-      counts.pendingOffline +
+    (counts.converged +
+      counts.pending +
+      counts.queued +
       counts.skipped +
-      counts.failed) /
+      counts.error) /
       safeTotal
   );
 
   const layers = [
-    { key: 'failed', ratio: total > 0 ? failedRatio : 0, color: 'bg-critical' },
+    { key: 'error', ratio: total > 0 ? errorRatio : 0, color: 'bg-critical' },
     { key: 'skipped', ratio: total > 0 ? skippedRatio : 0, color: 'bg-amber' },
     {
-      key: 'pending',
-      ratio: total > 0 ? pendingRatio : 0,
-      color: 'bg-muted-foreground/65',
-    },
-    {
-      key: 'in-progress',
-      ratio: total > 0 ? inProgressRatio : 0,
+      key: 'in-flight',
+      ratio: total > 0 ? inFlightRatio : 0,
       color: 'bg-primary',
     },
     {
-      key: 'effective',
-      ratio: total > 0 ? effectiveRatio : 0,
+      key: 'converged',
+      ratio: total > 0 ? convergedRatio : 0,
       color: 'bg-neon-green',
     },
   ];
@@ -67,8 +55,8 @@ export function DeploymentProgressBar({
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={total}
-        aria-valuenow={counts.effective}
-        aria-label={`${counts.effective} of ${total} targets effective`}
+        aria-valuenow={counts.converged}
+        aria-label={`${counts.converged} of ${total} targets converged`}
         className={`relative w-full overflow-hidden rounded-sm border border-border bg-surface-2 ${
           compact ? 'h-2' : 'h-2.5'
         }`}

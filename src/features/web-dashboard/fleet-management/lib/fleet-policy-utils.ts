@@ -1,17 +1,46 @@
 import type { FleetAgentRuntime } from '@/types/fleet-inventory';
 import type {
-  FleetPolicyDetail,
   FleetPolicySelector,
   FleetPolicySummaryItem,
   FleetPolicyView,
 } from '@/types/fleet-rollout';
 
+export interface PolicyDraftOverlapWarning {
+  agentId: string;
+  competingPolicy: FleetPolicyView;
+  draftWins: boolean;
+}
+
 export interface PolicyDraftPreviewResult {
   matchedAgentIds: string[];
-  conflictAgentIds: string[];
+  overlapWarnings: PolicyDraftOverlapWarning[];
   competingPolicies: FleetPolicyView[];
   keySuggestions: string[];
   valueSuggestionsByKey: Record<string, string[]>;
+}
+
+/**
+ * Compares two policies using BE V2 deterministic tie-breaking:
+ * 1) Higher selector key count wins
+ * 2) More recent updated_at wins
+ * 3) Lexicographically smaller policy_id wins
+ * Returns < 0 if `a` outranks `b`.
+ */
+export function comparePolicyPrecedence(
+  a: Pick<FleetPolicyView, 'policy_id' | 'selector' | 'updated_at'>,
+  b: Pick<FleetPolicyView, 'policy_id' | 'selector' | 'updated_at'>
+): number {
+  const aKeys = Object.keys(a.selector).length;
+  const bKeys = Object.keys(b.selector).length;
+  if (aKeys !== bKeys) {
+    return bKeys - aKeys;
+  }
+  const aTime = a.updated_at ? Date.parse(a.updated_at) : 0;
+  const bTime = b.updated_at ? Date.parse(b.updated_at) : 0;
+  if (aTime !== bTime && !Number.isNaN(aTime) && !Number.isNaN(bTime)) {
+    return bTime - aTime;
+  }
+  return a.policy_id.localeCompare(b.policy_id);
 }
 
 export function formatSelectorEntries(
@@ -95,9 +124,18 @@ export function evaluatePolicyDraftPreview(
   const matchedSet = new Set(matchedAgentIds);
 
   const competingPolicies: FleetPolicyView[] = [];
-  const conflictAgentSet = new Set<string>();
+  const overlapWarnings: PolicyDraftOverlapWarning[] = [];
 
   if (draftEnabled && matchedAgentIds.length > 0) {
+    const draftCandidate: Pick<
+      FleetPolicyView,
+      'policy_id' | 'selector' | 'updated_at'
+    > = {
+      policy_id: editingPolicyId ?? '\uffff',
+      selector: draftSelector,
+      updated_at: new Date().toISOString(),
+    };
+
     for (const item of existingPolicies) {
       const { policy } = item;
       if (
@@ -108,13 +146,18 @@ export function evaluatePolicyDraftPreview(
         continue;
       }
 
+      const draftWins = comparePolicyPrecedence(draftCandidate, policy) < 0;
       let hasOverlap = false;
       for (const rt of runtimes) {
         if (
           matchedSet.has(rt.agent_id) &&
           doesAgentRuntimeMatchSelector(rt, policy.selector)
         ) {
-          conflictAgentSet.add(rt.agent_id);
+          overlapWarnings.push({
+            agentId: rt.agent_id,
+            competingPolicy: policy,
+            draftWins,
+          });
           hasOverlap = true;
         }
       }
@@ -131,24 +174,9 @@ export function evaluatePolicyDraftPreview(
 
   return {
     matchedAgentIds,
-    conflictAgentIds: Array.from(conflictAgentSet),
+    overlapWarnings,
     competingPolicies,
     keySuggestions: Array.from(keySet),
     valueSuggestionsByKey,
   };
-}
-
-export function findCompetingPoliciesForAgent(
-  agentId: string,
-  currentPolicy: FleetPolicyDetail,
-  otherPolicies: readonly FleetPolicyDetail[]
-): FleetPolicyDetail[] {
-  return otherPolicies.filter(
-    (other) =>
-      other.enabled &&
-      other.policy_id !== currentPolicy.policy_id &&
-      other.desired_revision_id !== currentPolicy.desired_revision_id &&
-      (other.matched_agents.includes(agentId) ||
-        other.conflict_agents.includes(agentId))
-  );
 }

@@ -19,23 +19,28 @@ export function DeploymentProgressSection({
     >
       <div className="space-y-3 p-3.5">
         <DeploymentProgressBar counts={counts} />
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
           <Stat
-            label="Effective"
-            value={String(counts.effective)}
-            tone={counts.effective > 0 ? 'text-neon-green' : undefined}
+            label="Converged"
+            value={String(counts.converged)}
+            tone={counts.converged > 0 ? 'text-neon-green' : undefined}
           />
           <Stat
-            label="In Progress"
-            value={String(counts.inProgress)}
-            tone={counts.inProgress > 0 ? 'text-primary' : undefined}
+            label="Pending"
+            value={String(counts.pending)}
+            tone={counts.pending > 0 ? 'text-amber' : undefined}
           />
-          <Stat label="Offline" value={String(counts.pendingOffline)} />
           <Stat
-            label="Failed"
-            value={String(counts.failed)}
-            tone={counts.failed > 0 ? 'text-critical' : undefined}
+            label="Error"
+            value={String(counts.error)}
+            tone={counts.error > 0 ? 'text-critical' : undefined}
           />
+          <Stat
+            label="Dispatched"
+            value={String(counts.dispatched)}
+            tone={counts.dispatched > 0 ? 'text-primary' : undefined}
+          />
+          <Stat label="Queued" value={String(counts.queued)} />
           <Stat
             label="Skipped"
             value={String(counts.skipped)}
