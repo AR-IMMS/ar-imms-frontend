@@ -104,3 +104,18 @@
   - `npx playwright test e2e/monitoring-grafana.spec.ts e2e/topology-search-and-permissions.spec.ts` *(mocked BE + Grafana HTML stub)*: **5 passed (33.6s)**.
   - `npx playwright test e2e/fleet-management.spec.ts`: **4 passed (18.0s)**.
   - `npx playwright test e2e/fleet-phase4.spec.ts`: **2 passed (16.5s)**.
+
+---
+
+### 6. Cập nhật Đợt 2 — Stack Builder, Egress Lock, SecretGuard & Batch 2 (`docs/shared@0a2c507`)
+- **Mode B Remote Binary Upgrade (`docs/shared@0a2c507` / PR #22):**
+  - Bổ sung UI nâng cấp binary `ar-imms-otelcol` trên Agent Detail (`AgentBinaryUpgradeModal`, nút **Upgrade Binary** trong `AgentDetailHeader`) gọi `POST /api/v1/fleet/agents/{agentId}/restart` với `{ upgrade_binary: true, target_version }` + `Idempotency-Key`.
+  - Mở rộng `AgentOperationBanner` (`GET /api/v1/fleet/operations/{operationId}`) hiển thị `type: "BINARY_UPGRADE"`, version transition `previous_version → new_version ?? target_version`, `package_status` (`PENDING | DOWNLOADING | INSTALLING | INSTALLED | INSTALL_FAILED`), và badge `Auto-Rolled Back`.
+  - Bổ sung `FLEET_SKIP_REASON_LABEL` (`AGENT_NOT_FOUND_OR_REVOKED`, `INCOMPATIBLE_RUNTIME`, `MISSING_ENV_VARS`) và chuẩn hóa enum `FleetInvitationStatus` (`PENDING | REDEEMED | CANCELLED | EXPIRED | UNKNOWN`).
+- **Templates & Stack Builder (`P1`, `P2`):** Nâng cấp `ComposerTemplatePicker` thành **Stack Builder** hỗ trợ multi-select tối đa 10 template theo nhóm `host | redis | postgresql | docker | application`, lọc OS (`all | linux | windows`), `inherit_live`, đồng bộ `POST /api/v1/fleet/templates/instantiate-bundle` payload `{ items, inherit_live }`, và xử lý xung đột `400 TEMPLATE_BUNDLE_CONFLICT`.
+- **Managed Egress Lock:** Khóa exporter `otlphttp`/`otlp_http` (`endpoint` + `auth` + Remove + Unwire) trong Visual Composer (`lib/fleet-composer-egress.ts`) và khóa thêm custom exporter từ `ComposerCatalogRail` (chỉ định hướng chuyển sang Raw YAML).
+- **SecretGuard `${env:VAR:-default}` (`P3`) & Agent Env Readiness (`P5`):** Chặn và hỗ trợ 1-click convert `${env:VAR:-default}` trong Composer & Raw YAML AST (`fleet-composer-secrets.ts`, `fleet-yaml-ast.ts`); hiển thị `referenced_env_vars` kèm CLI stdin-safe `printf '%s' '<VALUE>' | agentctl env set <VAR>`, hiển thị `runtime.configured_env_keys` (`AgentRuntimeEnvSection` / `AgentConfigTab`), `missing_env_vars` ở `RevisionCompatibilityModal`, và mục **Bootstrap CA Certificates** (`fleet.crt`, `ingress.crt`) + bootstrap script `export AR_IMMS_FLEET_INVITATION_TOKEN=... | sudo -E bash` / `irm ... | iex`.
+- **Khôi phục Batch 2 UI (`docs/shared@b027cdb`):**
+  - Deployments: `strategy` (`immediate | canary | rolling`), `canary_percent`, `wave_size`, `failure_threshold_percent`, `auto_rollback`, `scheduled_at`, `wave_index`, trạng thái `SCHEDULED | PAUSED | ROLLED_BACK`.
+  - Policies: `priority` (`-1000..10000`), `selector_cel`, `clear_selector_cel`, ranking 4 tầng (`priority -> key_count -> updated_at -> policy_id`).
+  - Audit Log: `Verify Chain` (`verify_hash_chain=true`) và `Export NDJSON` / `Export CEF` (`export=ndjson|cef`).
