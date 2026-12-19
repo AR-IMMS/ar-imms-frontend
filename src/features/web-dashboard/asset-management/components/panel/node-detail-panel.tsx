@@ -222,6 +222,8 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
             manufacturerSerialNumber={
               fullAsset?.manufacturer_serial_number ?? null
             }
+            hardware={asset?.hardware ?? fullAsset?.hardware ?? null}
+            hasAgent={Boolean(asset?.agent_id ?? fullAsset?.agent_id)}
           />
 
           <NodePlacementHistory
