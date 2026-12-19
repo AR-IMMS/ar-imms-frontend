@@ -11,6 +11,7 @@ import {
   isFleetUnavailableError,
   isTerminalFleetOperationStatus,
 } from '../../lib/fleet-utils';
+import { FLEET_PACKAGE_STATUS_LABEL } from '../../lib/fleet-constants';
 import { formatUnixNanoTimestamp } from '../../lib/fleet-diagnostics-utils';
 import { formatFleetTimestamp } from '../../lib/fleet-ui-constants';
 import type { ActiveFleetOperation } from '../../hooks/useFleetStore';
@@ -70,7 +71,15 @@ export function AgentOperationBanner({
 
   const previousStartTime = opQuery.data?.data.previous_start_time;
   const newStartTime = opQuery.data?.data.new_start_time;
-  const title = 'Native Collector Restart';
+  const upgrade = opQuery.data?.data.upgrade;
+  const isBinaryUpgrade =
+    opQuery.data?.data.type === 'BINARY_UPGRADE' ||
+    operation.type === 'BINARY_UPGRADE';
+  const title = isBinaryUpgrade
+    ? `Binary Upgrade (${upgrade?.package_name ?? 'ar-imms-otelcol'})`
+    : 'Native Collector Restart';
+  const targetVersionDisplay =
+    upgrade?.new_version ?? upgrade?.target_version ?? operation.targetVersion;
 
   return (
     <div
@@ -87,10 +96,30 @@ export function AgentOperationBanner({
           />
           <span className="font-semibold text-foreground">{title}</span>
           {status ? <FleetOperationStatusBadge status={status} /> : null}
+          {isBinaryUpgrade && upgrade?.package_status ? (
+            <span className="rounded border border-primary/35 bg-primary/10 px-1.5 py-0.5 font-mono text-xs text-primary">
+              {FLEET_PACKAGE_STATUS_LABEL[upgrade.package_status] ??
+                upgrade.package_status}
+            </span>
+          ) : null}
+          {isBinaryUpgrade && upgrade?.rolled_back ? (
+            <span className="rounded border border-amber/40 bg-amber/10 px-1.5 py-0.5 font-mono text-xs text-amber">
+              Auto-Rolled Back
+            </span>
+          ) : null}
           {!isTerminal ? (
             <span className="font-mono text-muted-foreground">Polling…</span>
           ) : null}
         </div>
+        {isBinaryUpgrade &&
+        (upgrade?.previous_version || targetVersionDisplay) ? (
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums text-foreground">
+            <span>Version:</span>
+            <span>{upgrade?.previous_version ?? 'current'}</span>
+            <span aria-hidden="true">→</span>
+            <span className="font-semibold">{targetVersionDisplay ?? '—'}</span>
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
           <span>Operation ID:</span>
           <CopyableUserId value={operation.operationId} />

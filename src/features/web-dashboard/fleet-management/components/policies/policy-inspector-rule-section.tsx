@@ -39,19 +39,39 @@ export function PolicyInspectorRuleSection({
           </dd>
         </div>
 
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
+          <dt className="text-muted-foreground">Priority</dt>
+          <dd className="font-mono tabular-nums text-foreground">
+            {policy.priority ?? 0}
+          </dd>
+        </div>
+
         <div className="flex flex-wrap items-start justify-between gap-2 px-3.5 py-2">
           <dt className="text-muted-foreground">Selector</dt>
           <dd className="flex flex-wrap justify-end gap-1">
-            {formatSelectorEntries(policy.selector).map((pair) => (
-              <span
-                key={pair.key}
-                className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-foreground"
-              >
-                {pair.key}={pair.value}
-              </span>
-            ))}
+            {formatSelectorEntries(policy.selector).length > 0 ? (
+              formatSelectorEntries(policy.selector).map((pair) => (
+                <span
+                  key={pair.key}
+                  className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-foreground"
+                >
+                  {pair.key}={pair.value}
+                </span>
+              ))
+            ) : (
+              <span className="font-mono text-muted-foreground">Empty map</span>
+            )}
           </dd>
         </div>
+
+        {policy.selector_cel ? (
+          <div className="flex flex-wrap items-start justify-between gap-2 px-3.5 py-2">
+            <dt className="text-muted-foreground">CEL Expression</dt>
+            <dd className="max-w-72 break-all rounded border border-border bg-background px-2 py-0.5 font-mono text-foreground">
+              {policy.selector_cel}
+            </dd>
+          </div>
+        ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
           <dt className="text-muted-foreground">Created By</dt>

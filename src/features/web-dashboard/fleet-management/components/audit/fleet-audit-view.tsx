@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { useFleetAuditListQuery } from '@/hooks/fleet/use-fleet-config-queries';
 import { useFleetPermissions } from '@/hooks/fleet/use-fleet-permissions';
 import type {
@@ -27,6 +27,7 @@ import {
   FleetAuditFilters,
   type FleetAuditFilterValues,
 } from './fleet-audit-filters';
+import { FleetAuditHeaderActions } from './fleet-audit-header-actions';
 import { FleetAuditTable, getAuditEventKey } from './fleet-audit-table';
 
 const INITIAL_FILTERS: FleetAuditFilterValues = {
@@ -147,20 +148,24 @@ export default function FleetAuditView() {
         </h1>
 
         {canReadFleet ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void auditQuery.refetch()}
-              disabled={auditQuery.isFetching}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-3.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`size-3.5 ${auditQuery.isFetching ? 'animate-spin' : ''}`}
-                aria-hidden="true"
-              />
-              <span>Refresh</span>
-            </button>
-          </div>
+          <FleetAuditHeaderActions
+            filterParams={{
+              ...(queryParams.agent_id
+                ? { agent_id: queryParams.agent_id }
+                : {}),
+              ...(queryParams.actor_id
+                ? { actor_id: queryParams.actor_id }
+                : {}),
+              ...(queryParams.action ? { action: queryParams.action } : {}),
+              ...(queryParams.revision_id
+                ? { revision_id: queryParams.revision_id }
+                : {}),
+              ...(queryParams.from ? { from: queryParams.from } : {}),
+              ...(queryParams.to ? { to: queryParams.to } : {}),
+            }}
+            isFetching={auditQuery.isFetching}
+            onRefresh={() => void auditQuery.refetch()}
+          />
         ) : null}
       </header>
 

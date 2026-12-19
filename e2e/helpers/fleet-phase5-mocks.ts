@@ -262,6 +262,10 @@ export async function setupPolicyMocks(
         policy_id: 'pol-created-03',
         name: String(body.name ?? 'new-policy'),
         selector: (body.selector as Record<string, string>) ?? { os: 'linux' },
+        ...(typeof body.selector_cel === 'string'
+          ? { selector_cel: body.selector_cel }
+          : {}),
+        priority: typeof body.priority === 'number' ? body.priority : 0,
         desired_revision_id: String(body.desired_revision_id ?? REV_A),
         enabled: body.enabled !== false,
         created_by: ADMIN_USER_ID,
@@ -452,6 +456,7 @@ export async function setupAgentDiagnosticsMocks(
             os: 'linux',
             env: 'prod',
             host_tags: {},
+            configured_env_keys: ['OTEL_GATEWAY_ENDPOINT', 'REDIS_PASSWORD'],
             advertised_capabilities: ['ReportsHealth'],
             available_components: { complete: true, items: [] },
           },

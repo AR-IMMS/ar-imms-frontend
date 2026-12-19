@@ -19,30 +19,18 @@ import {
   PolicySelectorBuilder,
   type SelectorRow,
 } from './policy-selector-builder';
+import {
+  DEFAULT_POLICY_KEY_SUGGESTIONS,
+  DEFAULT_POLICY_VALUE_SUGGESTIONS,
+  PolicySelectorSection,
+  toInitialPolicyRows,
+} from './policy-selector-section';
 
 interface PolicyFormModalProps {
   editingPolicy: FleetPolicyView | null;
   existingPolicies: FleetPolicySummaryItem[];
   onClose: () => void;
   onSaved: (_policyId: string) => void;
-}
-
-const DEFAULT_KEY_SUGGESTIONS = ['os', 'env', 'region', 'rack', 'role'];
-const DEFAULT_VALUE_SUGGESTIONS: Record<string, string[]> = {
-  os: ['linux', 'windows'],
-  env: ['prod', 'staging', 'dev'],
-};
-
-function toInitialRows(policy: FleetPolicyView | null): SelectorRow[] {
-  const entries = Object.entries(policy?.selector ?? {});
-  if (entries.length === 0) {
-    return [{ id: 'row-0', key: 'os', value: 'linux' }];
-  }
-  return entries.map(([key, value], index) => ({
-    id: `row-${index}`,
-    key,
-    value,
-  }));
 }
 
 export function PolicyFormModal({
@@ -56,8 +44,15 @@ export function PolicyFormModal({
 
   const [name, setName] = useState(editingPolicy?.name ?? '');
   const [enabled, setEnabled] = useState(editingPolicy?.enabled ?? true);
+  const [priorityStr, setPriorityStr] = useState(
+    String(editingPolicy?.priority ?? 0)
+  );
+  const [selectorCel, setSelectorCel] = useState(
+    editingPolicy?.selector_cel ?? ''
+  );
+  const [clearSelectorCel, setClearSelectorCel] = useState(false);
   const [rows, setRows] = useState<SelectorRow[]>(() =>
-    toInitialRows(editingPolicy)
+    toInitialPolicyRows(editingPolicy)
   );
   const [desiredRevisionId, setDesiredRevisionId] = useState(
     editingPolicy?.desired_revision_id ?? ''
@@ -77,20 +72,22 @@ export function PolicyFormModal({
 
   const keySuggestions = useMemo(
     () =>
-      Array.from(new Set([...DEFAULT_KEY_SUGGESTIONS, ...liveKeySuggestions])),
+      Array.from(
+        new Set([...DEFAULT_POLICY_KEY_SUGGESTIONS, ...liveKeySuggestions])
+      ),
     [liveKeySuggestions]
   );
 
   const valueSuggestionsByKey = useMemo(() => {
     const merged: Record<string, string[]> = {};
     const keys = new Set([
-      ...Object.keys(DEFAULT_VALUE_SUGGESTIONS),
+      ...Object.keys(DEFAULT_POLICY_VALUE_SUGGESTIONS),
       ...Object.keys(liveValueSuggestions),
     ]);
     for (const key of keys) {
       merged[key] = Array.from(
         new Set([
-          ...(DEFAULT_VALUE_SUGGESTIONS[key] ?? []),
+          ...(DEFAULT_POLICY_VALUE_SUGGESTIONS[key] ?? []),
           ...(liveValueSuggestions[key] ?? []),
         ])
       );
@@ -101,9 +98,19 @@ export function PolicyFormModal({
   const createMutation = useCreateFleetPolicyMutation();
   const updateMutation = useUpdateFleetPolicyMutation();
 
+  const cleanCel = clearSelectorCel ? '' : selectorCel.trim();
+  const parsedPriority =
+    priorityStr.trim() === '' ? 0 : Number(priorityStr.trim());
+  const priorityError =
+    !Number.isInteger(parsedPriority) ||
+    parsedPriority < -1000 ||
+    parsedPriority > 10000
+      ? 'Priority must be an integer between -1000 and 10000.'
+      : null;
+
   const { selector, selectorValid } = useMemo(() => {
     const map: FleetPolicySelector = {};
-    let valid = rows.length > 0;
+    let valid = rows.length > 0 || cleanCel.length > 0;
     for (const row of rows) {
       const k = row.key.trim();
       const v = row.value.trim();
@@ -114,12 +121,13 @@ export function PolicyFormModal({
       }
     }
     return { selector: map, selectorValid: valid };
-  }, [rows]);
+  }, [cleanCel.length, rows]);
 
   const isPending = createMutation.isPending || updateMutation.isPending;
   const canSubmit =
     name.trim().length > 0 &&
     selectorValid &&
+    !priorityError &&
     Boolean(desiredRevisionId) &&
     !isPending;
 
@@ -135,6 +143,15 @@ export function PolicyFormModal({
           payload: {
             name: name.trim(),
             selector,
+            ...(rows.length === 0 ? { clear_selector: true } : {}),
+            ...(clearSelectorCel
+              ? { clear_selector_cel: true }
+              : cleanCel
+                ? { selector_cel: cleanCel }
+                : {}),
+            ...(parsedPriority !== (editingPolicy.priority ?? 0)
+              ? { priority: parsedPriority }
+              : {}),
             desired_revision_id: desiredRevisionId,
             enabled,
           },
@@ -150,6 +167,8 @@ export function PolicyFormModal({
       {
         name: name.trim(),
         selector,
+        ...(cleanCel ? { selector_cel: cleanCel } : {}),
+        ...(parsedPriority !== 0 ? { priority: parsedPriority } : {}),
         desired_revision_id: desiredRevisionId,
         enabled,
       },
@@ -213,7 +232,7 @@ export function PolicyFormModal({
                 Exact Key-Value Selector
               </span>
               <span className="text-muted-foreground">
-                Precedence: key count, then updated_at
+                Precedence: priority, keys, updated_at
               </span>
             </div>
 
@@ -224,6 +243,17 @@ export function PolicyFormModal({
               onChange={setRows}
             />
           </div>
+
+          <PolicySelectorSection
+            priority={priorityStr}
+            selectorCel={selectorCel}
+            clearSelectorCel={clearSelectorCel}
+            hadInitialCel={Boolean(editingPolicy?.selector_cel)}
+            priorityError={priorityError}
+            onPriorityChange={setPriorityStr}
+            onSelectorCelChange={setSelectorCel}
+            onClearSelectorCelChange={setClearSelectorCel}
+          />
 
           <PolicyRevisionPicker
             value={desiredRevisionId}
@@ -236,6 +266,8 @@ export function PolicyFormModal({
           desiredRevisionId={desiredRevisionId}
           editingPolicyId={editingPolicy?.policy_id}
           enabled={enabled}
+          priority={priorityError ? 0 : parsedPriority}
+          selectorCel={cleanCel}
           existingPolicies={existingPolicies}
           onSuggestionsChange={handleSuggestionsChange}
         />

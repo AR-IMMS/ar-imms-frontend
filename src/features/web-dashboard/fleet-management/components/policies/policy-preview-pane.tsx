@@ -29,6 +29,8 @@ interface PolicyPreviewPaneProps {
   desiredRevisionId: string;
   editingPolicyId?: string;
   enabled: boolean;
+  priority?: number;
+  selectorCel?: string;
   existingPolicies: FleetPolicySummaryItem[];
   onSuggestionsChange?: (
     _keys: string[],
@@ -41,6 +43,8 @@ export function PolicyPreviewPane({
   desiredRevisionId,
   editingPolicyId,
   enabled,
+  priority = 0,
+  selectorCel,
   existingPolicies,
   onSuggestionsChange,
 }: PolicyPreviewPaneProps) {
@@ -59,6 +63,9 @@ export function PolicyPreviewPane({
     [agentsQuery.data?.data]
   );
   const hasMoreAgents = Boolean(agentsQuery.data?.pagination.next_cursor);
+  const hasCelPreviewNote = Boolean(
+    selectorCel && selectorCel.trim().length > 0
+  );
 
   useEffect(() => {
     if (activeAgents.length === 0) {
@@ -99,13 +106,15 @@ export function PolicyPreviewPane({
         editingPolicyId,
         enabled,
         runtimes,
-        existingPolicies
+        existingPolicies,
+        priority
       ),
     [
       desiredRevisionId,
       editingPolicyId,
       enabled,
       existingPolicies,
+      priority,
       runtimes,
       selector,
     ]
@@ -187,6 +196,13 @@ export function PolicyPreviewPane({
               }
             />
           </div>
+
+          {hasCelPreviewNote ? (
+            <p className="rounded border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-primary">
+              Client preview evaluates exact key-value rows; server applies the
+              CEL predicate during policy reconciliation.
+            </p>
+          ) : null}
 
           {preview.competingPolicies.length > 0 ? (
             <div

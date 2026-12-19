@@ -28,6 +28,7 @@ interface AgentConfigTabProps {
   agentId: string;
   assignment: FleetAssignment | null;
   assignmentLoading: boolean;
+  configuredEnvKeys?: readonly string[];
   canExecuteRollout: boolean;
   canExecuteFleetOps: boolean;
   onOpenAssign: () => void;
@@ -39,6 +40,7 @@ export function AgentConfigTab({
   agentId,
   assignment,
   assignmentLoading,
+  configuredEnvKeys,
   canExecuteRollout,
   canExecuteFleetOps,
   onOpenAssign,
@@ -185,7 +187,10 @@ export function AgentConfigTab({
           count={referencedEnvVars.length}
           icon={<KeyRound className="size-3.5 text-amber" strokeWidth={1.8} />}
         >
-          <FleetEnvVarsList envVars={referencedEnvVars} />
+          <FleetEnvVarsList
+            envVars={referencedEnvVars}
+            configuredKeys={configuredEnvKeys}
+          />
         </DetailSection>
       ) : null}
 

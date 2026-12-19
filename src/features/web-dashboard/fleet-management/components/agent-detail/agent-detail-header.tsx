@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ArrowUpCircle,
   FileCode2,
   RotateCcw,
   RotateCw,
@@ -26,6 +27,7 @@ interface AgentDetailHeaderProps {
   onAssign: () => void;
   onRollback: () => void;
   onRestart: () => void;
+  onUpgradeBinary: () => void;
   onUnlink: () => void;
   onReEnroll: () => void;
 }
@@ -44,6 +46,7 @@ export function AgentDetailHeader({
   onAssign,
   onRollback,
   onRestart,
+  onUpgradeBinary,
   onUnlink,
   onReEnroll,
 }: AgentDetailHeaderProps) {
@@ -126,14 +129,24 @@ export function AgentDetailHeader({
 
           <div className="flex flex-wrap items-center gap-2">
             {canExecuteFleetOps && agent.trust_status !== 'REVOKED' ? (
-              <button
-                type="button"
-                onClick={onRestart}
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-amber/40 bg-amber/10 px-3 text-xs font-medium text-amber transition-colors hover:bg-amber/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <RotateCw className="size-3.5" aria-hidden="true" />
-                <span>Remote Restart</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={onUpgradeBinary}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <ArrowUpCircle className="size-3.5" aria-hidden="true" />
+                  <span>Upgrade Binary</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onRestart}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-amber/40 bg-amber/10 px-3 text-xs font-medium text-amber transition-colors hover:bg-amber/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <RotateCw className="size-3.5" aria-hidden="true" />
+                  <span>Remote Restart</span>
+                </button>
+              </>
             ) : null}
 
             {canExecuteFleetOps && hasActiveAssociation ? (

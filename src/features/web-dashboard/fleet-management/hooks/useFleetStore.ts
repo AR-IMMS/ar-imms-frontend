@@ -39,8 +39,9 @@ export interface SessionFleetInvitation {
 
 export interface ActiveFleetOperation {
   operationId: string;
-  type: 'RESTART';
+  type: 'RESTART' | 'BINARY_UPGRADE';
   agentId: string;
+  targetVersion?: string;
 }
 
 interface FleetStoreState {

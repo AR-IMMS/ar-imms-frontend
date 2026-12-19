@@ -135,22 +135,37 @@ export function PolicyRulesTable({
                     </td>
 
                     <td className="px-3 py-2.5 align-top">
-                      <span className="block max-w-56 truncate font-semibold text-foreground">
-                        {policy.name}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="block max-w-52 truncate font-semibold text-foreground">
+                          {policy.name}
+                        </span>
+                        {typeof policy.priority === 'number' &&
+                        policy.priority !== 0 ? (
+                          <span className="rounded border border-primary/35 bg-primary/10 px-1.5 py-0.5 font-mono text-xs tabular-nums text-primary">
+                            P{policy.priority}
+                          </span>
+                        ) : null}
+                      </div>
                       <CopyableUserId value={policy.policy_id} size="xs" />
                     </td>
 
                     <td className="px-3 py-2.5 align-middle">
-                      <div className="flex flex-wrap gap-1">
-                        {entries.map((pair) => (
-                          <span
-                            key={pair.key}
-                            className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-foreground"
-                          >
-                            {pair.key}={pair.value}
-                          </span>
-                        ))}
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap gap-1">
+                          {entries.map((pair) => (
+                            <span
+                              key={pair.key}
+                              className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-foreground"
+                            >
+                              {pair.key}={pair.value}
+                            </span>
+                          ))}
+                        </div>
+                        {policy.selector_cel ? (
+                          <code className="block max-w-64 truncate rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                            CEL: {policy.selector_cel}
+                          </code>
+                        ) : null}
                       </div>
                     </td>
 

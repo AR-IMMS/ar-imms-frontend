@@ -53,7 +53,7 @@ export interface FleetCreateInvitationRequest {
 }
 
 export type FleetInvitationStatus =
-  'PENDING' | 'CONSUMED' | 'EXPIRED' | 'REVOKED' | (string & {});
+  'PENDING' | 'REDEEMED' | 'CANCELLED' | 'EXPIRED' | 'UNKNOWN' | (string & {});
 
 export interface FleetInvitationResponse {
   invitation_id: string;
@@ -167,6 +167,25 @@ export interface FleetAssetAssociationListParams extends FleetCursorParams {
   association_status?: FleetAssociationStatus;
 }
 
+export type FleetOperationType = 'COLLECTOR_RESTART' | 'BINARY_UPGRADE';
+
+export type FleetPackageStatus =
+  | 'PENDING'
+  | 'DOWNLOADING'
+  | 'INSTALLING'
+  | 'INSTALLED'
+  | 'INSTALL_FAILED'
+  | (string & {});
+
+export interface FleetOperationUpgradeStatus {
+  package_name: string;
+  previous_version?: string;
+  target_version: string;
+  new_version?: string;
+  package_status?: FleetPackageStatus;
+  rolled_back: boolean;
+}
+
 export interface FleetOperationTargetRef {
   type: 'AGENT';
   id: string;
@@ -174,7 +193,7 @@ export interface FleetOperationTargetRef {
 
 export interface FleetOperationStatusResponse {
   operation_id: string;
-  type?: 'COLLECTOR_RESTART';
+  type?: FleetOperationType | (string & {});
   agent_id?: string;
   target?: FleetOperationTargetRef;
   status: FleetOperationStatus;
@@ -183,4 +202,5 @@ export interface FleetOperationStatusResponse {
   requested_at?: string;
   completed_at?: string | null;
   error?: Record<string, unknown> | string | null;
+  upgrade?: FleetOperationUpgradeStatus;
 }

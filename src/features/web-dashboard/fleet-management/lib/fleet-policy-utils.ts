@@ -20,16 +20,25 @@ export interface PolicyDraftPreviewResult {
 }
 
 /**
- * Compares two policies using BE V2 deterministic tie-breaking:
- * 1) Higher selector key count wins
- * 2) More recent updated_at wins
- * 3) Lexicographically smaller policy_id wins
+ * Compares two policies using BE deterministic 4-level precedence:
+ * 1) Higher explicit priority wins (`priority ?? 0`)
+ * 2) Higher selector key count wins
+ * 3) More recent updated_at wins
+ * 4) Lexicographically smaller policy_id wins
  * Returns < 0 if `a` outranks `b`.
  */
 export function comparePolicyPrecedence(
-  a: Pick<FleetPolicyView, 'policy_id' | 'selector' | 'updated_at'>,
-  b: Pick<FleetPolicyView, 'policy_id' | 'selector' | 'updated_at'>
+  a: Pick<
+    FleetPolicyView,
+    'policy_id' | 'priority' | 'selector' | 'updated_at'
+  >,
+  b: Pick<FleetPolicyView, 'policy_id' | 'priority' | 'selector' | 'updated_at'>
 ): number {
+  const aPriority = a.priority ?? 0;
+  const bPriority = b.priority ?? 0;
+  if (aPriority !== bPriority) {
+    return bPriority - aPriority;
+  }
   const aKeys = Object.keys(a.selector).length;
   const bKeys = Object.keys(b.selector).length;
   if (aKeys !== bKeys) {
@@ -96,7 +105,8 @@ export function evaluatePolicyDraftPreview(
   editingPolicyId: string | undefined,
   draftEnabled: boolean,
   runtimes: readonly FleetAgentRuntime[],
-  existingPolicies: readonly FleetPolicySummaryItem[]
+  existingPolicies: readonly FleetPolicySummaryItem[],
+  draftPriority = 0
 ): PolicyDraftPreviewResult {
   const keySet = new Set<string>(['os', 'env']);
   const valueSets: Record<string, Set<string>> = {
@@ -129,9 +139,10 @@ export function evaluatePolicyDraftPreview(
   if (draftEnabled && matchedAgentIds.length > 0) {
     const draftCandidate: Pick<
       FleetPolicyView,
-      'policy_id' | 'selector' | 'updated_at'
+      'policy_id' | 'priority' | 'selector' | 'updated_at'
     > = {
       policy_id: editingPolicyId ?? '\uffff',
+      priority: draftPriority,
       selector: draftSelector,
       updated_at: new Date().toISOString(),
     };

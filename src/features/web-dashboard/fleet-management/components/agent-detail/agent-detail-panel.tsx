@@ -50,6 +50,7 @@ export function AgentDetailPanel({
   >(undefined);
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [confirmRestartOpen, setConfirmRestartOpen] = useState(false);
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [unlinkModalOpen, setUnlinkModalOpen] = useState(false);
 
   const { canManageEnrollment, canExecuteRollout, canExecuteFleetOps } =
@@ -86,6 +87,7 @@ export function AgentDetailPanel({
     rollbackModalOpen ||
     previewModalOpen ||
     confirmRestartOpen ||
+    upgradeModalOpen ||
     unlinkModalOpen;
 
   useEffect(() => {
@@ -111,14 +113,35 @@ export function AgentDetailPanel({
           const operationId =
             result.data.operation_id ||
             extractOperationIdFromLocation(result.headers);
+          if (operationId)
+            setActiveOperation({ operationId, type: 'RESTART', agentId });
+          setConfirmRestartOpen(false);
+        },
+      }
+    );
+  }
+
+  function handleConfirmUpgrade(targetVersion: string) {
+    restartMutation.mutate(
+      {
+        agentId,
+        idempotencyKey: createFleetIdempotencyKey(),
+        payload: { upgrade_binary: true, target_version: targetVersion },
+      },
+      {
+        onSuccess: (result) => {
+          const operationId =
+            result.data.operation_id ||
+            extractOperationIdFromLocation(result.headers);
           if (operationId) {
             setActiveOperation({
               operationId,
-              type: 'RESTART',
+              type: 'BINARY_UPGRADE',
               agentId,
+              targetVersion,
             });
           }
-          setConfirmRestartOpen(false);
+          setUpgradeModalOpen(false);
         },
       }
     );
@@ -159,6 +182,10 @@ export function AgentDetailPanel({
           onRestart={() => {
             restartMutation.reset();
             setConfirmRestartOpen(true);
+          }}
+          onUpgradeBinary={() => {
+            restartMutation.reset();
+            setUpgradeModalOpen(true);
           }}
           onUnlink={() => setUnlinkModalOpen(true)}
           onReEnroll={() => {
@@ -234,6 +261,7 @@ export function AgentDetailPanel({
               agentId={agentId}
               assignment={assignment}
               assignmentLoading={assignmentQuery.isLoading}
+              configuredEnvKeys={runtime?.configured_env_keys}
               canExecuteRollout={canExecuteRollout}
               canExecuteFleetOps={canExecuteFleetOps}
               onOpenAssign={() => setAssignModalOpen(true)}
@@ -252,6 +280,7 @@ export function AgentDetailPanel({
       <AgentDetailModals
         agentId={agentId}
         agent={agent}
+        runtime={runtime}
         assignment={assignment}
         nodeLookup={nodeLookup}
         rollbackCandidates={rollbackCandidates}
@@ -260,6 +289,7 @@ export function AgentDetailPanel({
         rollbackTargetRevisionId={rollbackTargetRevisionId}
         previewModalOpen={previewModalOpen}
         confirmRestartOpen={confirmRestartOpen}
+        upgradeModalOpen={upgradeModalOpen}
         unlinkModalOpen={unlinkModalOpen}
         restartPending={restartMutation.isPending}
         restartError={restartMutation.isError ? restartMutation.error : null}
@@ -271,6 +301,8 @@ export function AgentDetailPanel({
         onClosePreview={() => setPreviewModalOpen(false)}
         onCloseRestart={() => setConfirmRestartOpen(false)}
         onConfirmRestart={handleConfirmRestart}
+        onCloseUpgrade={() => setUpgradeModalOpen(false)}
+        onConfirmUpgrade={handleConfirmUpgrade}
         onCloseUnlink={() => setUnlinkModalOpen(false)}
       />
     </>

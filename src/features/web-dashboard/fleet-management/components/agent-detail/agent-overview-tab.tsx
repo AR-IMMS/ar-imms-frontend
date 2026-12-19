@@ -14,13 +14,13 @@ import {
 } from '../../lib/fleet-constants';
 import {
   FLEET_ASSOCIATION_LIST_LIMIT,
-  FLEET_ASSOCIATION_STATUS_STYLES,
   FLEET_CAPABILITY_LABELS,
   formatFleetTimestamp,
 } from '../../lib/fleet-ui-constants';
 import { useFleetAssetAssociationListQuery } from '@/hooks/fleet/use-fleet-inventory-queries';
 import type { MappedNodeInfo } from '../inventory/fleet-inventory-table';
 import { AgentComponentsSection } from './agent-components-section';
+import { AgentRuntimeEnvSection } from './agent-runtime-env-section';
 
 interface AgentOverviewTabProps {
   agent: FleetAgent;
@@ -236,54 +236,12 @@ export function AgentOverviewTab({
         </>
       )}
 
-      <DetailSection
-        title="Asset Association History"
-        count={associations.length}
-      >
-        {associationsQuery.isLoading ? (
-          <p className="px-3.5 py-3 text-xs text-muted-foreground">
-            Loading association history…
-          </p>
-        ) : associations.length === 0 ? (
-          <p className="px-3.5 py-3 text-xs text-muted-foreground">
-            No asset association records found for this agent.
-          </p>
-        ) : (
-          <div className="divide-y divide-border text-xs">
-            {associations.map((assoc) => (
-              <div
-                key={assoc.asset_association_id}
-                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded border px-2 py-0.5 font-mono text-xs font-medium ${FLEET_ASSOCIATION_STATUS_STYLES[assoc.association_status]}`}
-                    >
-                      {assoc.association_status}
-                    </span>
-                    <CopyableUserId
-                      value={assoc.asset_association_id}
-                      size="xs"
-                    />
-                  </div>
-                  <div className="font-mono text-xs text-muted-foreground">
-                    Node: {assoc.node_id}
-                  </div>
-                </div>
-                <div className="text-right font-mono text-xs tabular-nums text-muted-foreground">
-                  <div>Created {formatFleetTimestamp(assoc.created_at)}</div>
-                  {assoc.revoked_at ? (
-                    <div className="text-critical">
-                      Revoked {formatFleetTimestamp(assoc.revoked_at)}
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </DetailSection>
+      <AgentRuntimeEnvSection
+        configuredEnvKeys={runtime?.configured_env_keys ?? []}
+        runtimeLoading={runtimeLoading}
+        associations={associations}
+        associationsLoading={associationsQuery.isLoading}
+      />
     </div>
   );
 }

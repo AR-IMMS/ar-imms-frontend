@@ -13,6 +13,7 @@ import {
   type SessionFleetInvitation,
   useFleetStore,
 } from '../../hooks/useFleetStore';
+import { EnrollCaSection } from './enroll-ca-section';
 import { EnrollSessionHistory } from './enroll-session-history';
 
 interface EnrollTokenResultProps {
@@ -90,7 +91,7 @@ export function EnrollTokenResult({
                       onSuccess: () => {
                         updateSessionInvitationStatus(
                           activeInvitation.invitation_id,
-                          'REVOKED'
+                          'CANCELLED'
                         );
                       },
                     })
@@ -250,6 +251,8 @@ export function EnrollTokenResult({
           enrollment token and CLI bootstrap command.
         </div>
       )}
+
+      <EnrollCaSection />
 
       <EnrollSessionHistory
         activeInvitationId={activeInvitation?.invitation_id}

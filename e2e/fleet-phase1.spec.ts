@@ -124,21 +124,24 @@ test('Phase 1 contract 9cb4565: summary KPIs, agent table, filters, bulk bar, an
       body: JSON.stringify({
         data: {
           generated_at: '2026-12-10T18:00:00Z',
-          total_agents: 10,
-          active_nodes: 9,
-          online_active_agents: 8,
-          offline_active_agents: 1,
-          unknown_connectivity_active_agents: 0,
-          active_online_rate: 0.89,
-          stale_agents_24h: 1,
-          recently_enrolled_24h: 2,
-          by_status: { ACTIVE: 9, REVOKED: 1, UNKNOWN: 0 },
-          by_config_state: {
-            EFFECTIVE: 7,
-            IN_PROGRESS: 1,
-            FAILED: 1,
-            DRIFT_OR_CONFLICT: 0,
-            UNASSIGNED: 1,
+          lifecycle: {
+            total_agents: 10,
+            active_nodes: 9,
+            recently_enrolled_24h: 2,
+            by_trust_status: { ACTIVE: 9, REVOKED: 1, UNKNOWN: 0 },
+          },
+          connectivity: {
+            by_status: { ONLINE: 8, OFFLINE: 1, UNKNOWN: 0 },
+            online_rate: 0.89,
+            stale_24h: 1,
+          },
+          configuration: {
+            by_state: {
+              CONVERGED: 7,
+              PENDING: 1,
+              ERROR: 1,
+              UNASSIGNED: 1,
+            },
           },
         },
         meta: { request_id: 'req_summary' },
@@ -213,42 +216,12 @@ test('Phase 1 contract 9cb4565: summary KPIs, agent table, filters, bulk bar, an
   });
 
   await page.route('**/api/v1/fleet/invitations/*', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        data: {
-          invitation_id: 'inv-e2e-001',
-          operation_id: 'op-inv-001',
-          node_id: '550e8400-e29b-41d4-a716-446655440000',
-          status: 'SYNC_PENDING',
-          agent_id: null,
-          asset_association_id: null,
-          expires_at: '2026-12-10T18:10:00Z',
-        },
-      }),
-    });
-  });
-
-  await page.route(
-    '**/api/v1/agent-fleet-invitations/*/synchronize',
-    async (route) => {
-      await route.fulfill({
-        status: 201,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: {
-            operation_id: 'op-sync-001',
-            invitation_id: 'inv-e2e-001',
-            node_id: '550e8400-e29b-41d4-a716-446655440000',
-            status: 'BOUND',
-            agent_id: '99999999-9999-4999-8999-999999999999',
-            asset_association_id: 'fleet:assoc-new-01',
-          },
-        }),
-      });
+    if (route.request().method() === 'DELETE') {
+      await route.fulfill({ status: 204 });
+      return;
     }
-  );
+    await route.continue();
+  });
 
   await page.route('**/api/v1/fleet/invitations', async (route) => {
     invitationIdempotencyKey = route.request().headers()['idempotency-key'];
@@ -258,7 +231,6 @@ test('Phase 1 contract 9cb4565: summary KPIs, agent table, filters, bulk bar, an
       contentType: 'application/json',
       body: JSON.stringify({
         data: {
-          operation_id: 'op-inv-001',
           invitation_id: 'inv-e2e-001',
           node_id: '550e8400-e29b-41d4-a716-446655440000',
           status: 'PENDING',
@@ -339,18 +311,18 @@ test('Phase 1 contract 9cb4565: summary KPIs, agent table, filters, bulk bar, an
   await expect(
     dialog.getByLabel('Generated invitation token')
   ).toHaveValue('tok_live_e2e_single_use_value');
-  await expect(dialog.getByText(/sudo agentctl enroll --token/)).toBeVisible();
+  await expect(
+    dialog.getByText(/export AR_IMMS_FLEET_INVITATION_TOKEN=.*sudo -E bash/)
+  ).toBeVisible();
+  await expect(dialog.getByText('Bootstrap CA Certificates')).toBeVisible();
 
   await dialog.getByRole('tab', { name: 'Windows (PS)' }).click();
   await expect(
-    dialog.getByText(/agentctl\.exe enroll --token/)
+    dialog.getByText(/\$env:AR_IMMS_FLEET_INVITATION_TOKEN = .*irm .* \| iex/)
   ).toBeVisible();
 
-  await dialog.getByRole('button', { name: 'Check Status' }).click();
-  await expect(dialog.getByText('SYNC_PENDING')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Sync Now' }).click();
-  await expect(dialog.getByText('BOUND')).toBeVisible();
-  await expect(dialog.getByText('fleet:assoc-new-01')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel Invitation' }).click();
+  await expect(dialog.getByText('CANCELLED')).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
