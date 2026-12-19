@@ -1,31 +1,44 @@
 'use client';
 
-import { CpuIcon, Monitor } from 'lucide-react';
+import { CpuIcon } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import Stat from '@/components/common/stat';
+import type { AssetApiHardware } from '@/types/assets';
 import { UNAVAILABLE_FIELD_TEXT } from '../../lib/constant';
 import { DetailSection } from './detail-section';
 
 interface NodeHardwareSectionProps {
   modelId: string | null;
   manufacturerSerialNumber: string | null;
+  hardware?: AssetApiHardware | null;
+  hasAgent?: boolean;
 }
 
 export function NodeHardwareSection({
   modelId,
   manufacturerSerialNumber,
+  hardware,
+  hasAgent = false,
 }: NodeHardwareSectionProps) {
+  const effectiveSerial =
+    manufacturerSerialNumber || hardware?.serial_number || null;
+  const platformOs =
+    hardware?.os_version || hardware?.os || UNAVAILABLE_FIELD_TEXT;
+
   return (
-    <DetailSection
-      title="Hardware specifications"
-      // icon={<Monitor className="size-3.5 text-entity-node" />}
-    >
+    <DetailSection title="Hardware specifications">
+      {!hardware && !hasAgent && (
+        <div className="border-b border-border bg-surface-2/40 px-3.5 py-2 text-[11px] text-muted-foreground">
+          Logical node — hardware specifications will populate automatically
+          after an Agent connects.
+        </div>
+      )}
       <dl className="divide-y divide-border border-b border-border">
         <div className="flex items-center justify-between gap-4 px-3.5 py-2.5 text-xs">
           <dt className="text-muted-foreground">Serial number</dt>
           <dd>
-            {manufacturerSerialNumber ? (
-              <CopyableUserId value={manufacturerSerialNumber} />
+            {effectiveSerial ? (
+              <CopyableUserId value={effectiveSerial} />
             ) : (
               <span className="font-mono text-muted-foreground">
                 {UNAVAILABLE_FIELD_TEXT}
@@ -35,24 +48,33 @@ export function NodeHardwareSection({
         </div>
 
         <SpecRow label="Model" value={modelId || UNAVAILABLE_FIELD_TEXT} />
-        <SpecRow label="Primary IP" value={UNAVAILABLE_FIELD_TEXT} />
-        <SpecRow label="MAC address" value={UNAVAILABLE_FIELD_TEXT} />
-        <SpecRow label="Platform OS" value={UNAVAILABLE_FIELD_TEXT} />
-        <SpecRow label="Vendor" value={UNAVAILABLE_FIELD_TEXT} />
+        <SpecRow
+          label="Primary IP"
+          value={hardware?.primary_ip || UNAVAILABLE_FIELD_TEXT}
+        />
+        <SpecRow label="Platform OS" value={platformOs} />
+        <SpecRow
+          label="Vendor"
+          value={hardware?.vendor || UNAVAILABLE_FIELD_TEXT}
+        />
       </dl>
 
       <div className="grid grid-cols-2 gap-2 p-3.5">
         <Stat
           icon={<CpuIcon className="size-3.5 text-entity-node" />}
           label="CPU architecture"
-          value={UNAVAILABLE_FIELD_TEXT}
+          value={hardware?.cpu_arch || UNAVAILABLE_FIELD_TEXT}
           mono
           themeConfig="bg-surface-2/60"
         />
         <Stat
           icon={<CpuIcon className="size-3.5 text-entity-node" />}
-          label="CPU logical cores"
-          value={UNAVAILABLE_FIELD_TEXT}
+          label="Host IPs"
+          value={
+            hardware?.ip_addresses?.length
+              ? `${hardware.ip_addresses.length}`
+              : UNAVAILABLE_FIELD_TEXT
+          }
           mono
           themeConfig="bg-surface-2/60"
         />

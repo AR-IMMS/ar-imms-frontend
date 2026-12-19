@@ -47,6 +47,18 @@ export interface AssetApiModelListParams {
   asset_type?: AssetApiType;
 }
 
+export interface AssetApiHardware {
+  serial_number: string | null;
+  cpu_arch: string | null;
+  primary_ip: string | null;
+  ip_addresses: string[];
+  os: string | null;
+  os_version: string | null;
+  vendor: string | null;
+  hostname: string | null;
+  observed_at: string;
+}
+
 export interface AssetApiAsset {
   id: string;
   name: string;
@@ -56,6 +68,7 @@ export interface AssetApiAsset {
   lifecycle_state: AssetApiLifecycleState;
   agent_id?: string | null;
   current_placement: AssetApiCurrentPlacement | null;
+  hardware?: AssetApiHardware | null;
 }
 
 export interface AssetApiReference {
@@ -65,6 +78,7 @@ export interface AssetApiReference {
   lifecycle_state: AssetApiLifecycleState;
   agent_id?: string | null;
   current_placement: AssetApiCurrentPlacement | null;
+  hardware?: AssetApiHardware | null;
 }
 
 export interface AssetApiCurrentPlacement {
