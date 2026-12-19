@@ -33,8 +33,10 @@ import {
   findYamlSecretFindings,
   inspectYamlSyntax,
 } from '../../../lib/fleet-yaml-ast';
-import type { ComposerYamlPaneMode } from '../composer-preview-pane';
-import type { ComposerPreviewStatus } from '../composer-preview-pane';
+import type {
+  ComposerPreviewStatus,
+  ComposerYamlPaneMode,
+} from '../composer-preview-pane';
 import type { ComposerMode } from '../composer-toolbar';
 import { useComposerDraft } from './use-composer-draft';
 
@@ -73,6 +75,8 @@ export function useComposerSession(initialState: ComposerModalState) {
   const [requiredComponents, setRequiredComponents] = useState<
     FleetComponentRef[]
   >([]);
+  const [referencedEnvVars, setReferencedEnvVars] = useState<string[]>([]);
+  const [targetOs, setTargetOs] = useState<'all' | 'linux' | 'windows'>('all');
   const [diagnostics, setDiagnostics] = useState<string[]>([]);
   const [validatedFingerprint, setValidatedFingerprint] = useState<
     string | null
@@ -80,13 +84,13 @@ export function useComposerSession(initialState: ComposerModalState) {
   const [switchError, setSwitchError] = useState<string | undefined>();
   const syncTimerRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    return () => {
-      if (syncTimerRef.current !== null) {
+  useEffect(
+    () => () => {
+      if (syncTimerRef.current !== null)
         window.clearTimeout(syncTimerRef.current);
-      }
-    };
-  }, []);
+    },
+    []
+  );
 
   const dryRun = useDryRunFleetComposeMutation();
   const compile = useCompileFleetRevisionMutation();
@@ -132,6 +136,7 @@ export function useComposerSession(initialState: ComposerModalState) {
         {
           onSuccess: ({ data }) => {
             setRequiredComponents(data.required_components);
+            setReferencedEnvVars(data.referenced_env_vars ?? []);
             setDiagnostics(data.diagnostics ?? []);
             setValidatedFingerprint(data.valid ? fingerprint : null);
           },
@@ -144,6 +149,7 @@ export function useComposerSession(initialState: ComposerModalState) {
       onSuccess: ({ data }) => {
         setDryRunYaml(data.raw_yaml);
         setRequiredComponents(data.required_components);
+        setReferencedEnvVars(data.referenced_env_vars ?? []);
         setDiagnostics(data.diagnostics ?? []);
         setValidatedFingerprint(data.valid ? fingerprint : null);
       },
@@ -200,6 +206,7 @@ export function useComposerSession(initialState: ComposerModalState) {
     setDryRunYaml(result.raw_yaml_preview);
     setRawDraftYaml(result.raw_yaml_preview);
     setRequiredComponents(result.required_components ?? []);
+    setReferencedEnvVars(result.referenced_env_vars ?? []);
     setDiagnostics([]);
     setValidatedFingerprint(null);
     dryRun.reset();
@@ -263,6 +270,9 @@ export function useComposerSession(initialState: ComposerModalState) {
     saveLabel: isHybrid ? 'Save as Raw YAML' : 'Save Revision',
     preservedItems,
     requiredComponents,
+    referencedEnvVars,
+    targetOs,
+    setTargetOs,
     diagnostics,
     error: isHybrid
       ? (createRaw.error ?? validateRaw.error)
@@ -280,9 +290,8 @@ export function useComposerSession(initialState: ComposerModalState) {
     onDropPreserved: () => {
       clearPreservedBlocks();
       setValidatedFingerprint(null);
-      if (yamlMode === 'edit') {
+      if (yamlMode === 'edit')
         setRawDraftYaml(serializeComposerToYaml(graph, {}));
-      }
     },
     onValidate: handleValidate,
     onSave: handleSave,

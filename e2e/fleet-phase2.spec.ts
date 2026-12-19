@@ -43,15 +43,12 @@ test('Phase 2 contract 9cb4565: Agent Detail 45%, Runtime, Compatibility, Assign
     previous_revision_id: REV_2,
     reported_hash: 'sha256_rev1_abcdef',
     effective_hash: 'sha256_merged_999',
-    state: 'EFFECTIVE',
-    drift_failures: 2,
-    last_drift_at: '2026-12-10T18:03:30Z',
+    state: 'CONVERGED',
     updated_by: ADMIN_USER_ID,
     updated_at: '2026-12-10T18:04:00Z',
     effective_at: '2026-12-10T18:05:00Z',
   };
   let restartPollCount = 0;
-  let unlinkPollCount = 0;
   let capturedPreviewBody: Record<string, unknown> | undefined;
 
   await page.route(`**/api/v1/users/${ADMIN_USER_ID}`, async (route) => {
@@ -89,21 +86,24 @@ test('Phase 2 contract 9cb4565: Agent Detail 45%, Runtime, Compatibility, Assign
         body: JSON.stringify({
           data: {
             generated_at: '2026-12-10T18:00:00Z',
-            total_agents: 1,
-            active_nodes: 1,
-            online_active_agents: 1,
-            offline_active_agents: 0,
-            unknown_connectivity_active_agents: 0,
-            active_online_rate: 1,
-            stale_agents_24h: 0,
-            recently_enrolled_24h: 1,
-            by_status: { ACTIVE: 1, REVOKED: 0, UNKNOWN: 0 },
-            by_config_state: {
-              EFFECTIVE: 1,
-              IN_PROGRESS: 0,
-              FAILED: 0,
-              DRIFT_OR_CONFLICT: 0,
-              UNASSIGNED: 0,
+            lifecycle: {
+              total_agents: 1,
+              active_nodes: 1,
+              recently_enrolled_24h: 1,
+              by_trust_status: { ACTIVE: 1, REVOKED: 0, UNKNOWN: 0 },
+            },
+            connectivity: {
+              by_status: { ONLINE: 1, OFFLINE: 0, UNKNOWN: 0 },
+              online_rate: 1,
+              stale_24h: 0,
+            },
+            configuration: {
+              by_state: {
+                CONVERGED: 1,
+                PENDING: 0,
+                ERROR: 0,
+                UNASSIGNED: 0,
+              },
             },
           },
         }),
@@ -397,17 +397,7 @@ test('Phase 2 contract 9cb4565: Agent Detail 45%, Runtime, Compatibility, Assign
     async (route) => {
     const p = new URL(route.request().url()).pathname;
     if (p.endsWith('/unlink')) {
-      await route.fulfill({
-        status: 202,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: {
-            operation_id: 'op-unlink-01',
-            asset_association_id: ASSOC_ID,
-            status: 'ACCEPTED',
-          },
-        }),
-      });
+      await route.fulfill({ status: 204 });
       return;
     }
     await route.fulfill({
@@ -445,38 +435,18 @@ test('Phase 2 contract 9cb4565: Agent Detail 45%, Runtime, Compatibility, Assign
 
   await page.route('**/api/v1/fleet/operations/*', async (route) => {
     const opId = new URL(route.request().url()).pathname.split('/').pop()!;
-    if (opId === 'op-restart-01') {
-      restartPollCount += 1;
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: {
-            operation_id: opId,
-            type: 'COLLECTOR_RESTART',
-            target: { type: 'AGENT', id: AGENT_ID },
-            status: restartPollCount >= 2 ? 'VERIFIED_HEALTHY' : 'PENDING',
-            requested_at: '2026-12-10T18:04:00Z',
-          },
-        }),
-      });
-      return;
-    }
-    unlinkPollCount += 1;
+    restartPollCount += 1;
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
         data: {
           operation_id: opId,
-          type: 'AGENT_UNLINK',
-          target: { type: 'ASSET_ASSOCIATION', id: ASSOC_ID },
-          status: unlinkPollCount >= 2 ? 'REQUIRES_ATTENTION' : 'ACCEPTED',
-          error:
-            unlinkPollCount >= 2
-              ? { code: 'SUPERVISOR_UNREACHABLE', message: 'Host timed out' }
-              : null,
-          requested_at: '2026-12-10T18:05:00Z',
+          type: 'COLLECTOR_RESTART',
+          agent_id: AGENT_ID,
+          target: { type: 'AGENT', id: AGENT_ID },
+          status: restartPollCount >= 2 ? 'VERIFIED_HEALTHY' : 'PENDING',
+          requested_at: '2026-12-10T18:04:00Z',
         },
       }),
     });
@@ -497,7 +467,6 @@ test('Phase 2 contract 9cb4565: Agent Detail 45%, Runtime, Compatibility, Assign
   // Config & Preview tab + Governance + YAML Diff + Assignment History + Assign + Release Lock + Snapshot Preview
   await drawer.getByRole('tab', { name: 'Config & Preview' }).click();
   await expect(drawer.getByText('Hash Converged (reported = desired)')).toBeVisible();
-  await expect(drawer.getByText('2 drift failures')).toBeVisible();
   await expect(drawer.getByText('enr-001')).toBeVisible();
   await expect(drawer.getByText('pol-default').first()).toBeVisible();
   await expect(drawer.getByText('it-admin', { exact: true }).first()).toBeVisible();
@@ -590,7 +559,7 @@ test('Phase 2 contract 9cb4565: Agent Detail 45%, Runtime, Compatibility, Assign
     timeout: 15_000,
   });
 
-  // Unlink with Asset button in header -> modal with target asset details -> REQUIRES_ATTENTION banner
+  // Unlink with Asset button in header -> modal with target asset details -> 204 unlink
   await drawer.getByRole('button', { name: 'Unlink with Asset' }).click();
   const unlinkModal = page.getByRole('dialog', {
     name: 'Unlink Agent from Asset',
@@ -599,10 +568,7 @@ test('Phase 2 contract 9cb4565: Agent Detail 45%, Runtime, Compatibility, Assign
   await expect(unlinkModal.getByText('edge-lin-01')).toBeVisible();
   await expect(unlinkModal.getByText(ASSOC_ID)).toBeVisible();
   await unlinkModal.getByRole('button', { name: 'Confirm Unlink' }).click();
-  await expect(drawer.getByText('REQUIRES ATTENTION')).toBeVisible({
-    timeout: 15_000,
-  });
-  await expect(drawer.getByText('Host timed out')).toBeVisible();
+  await expect(unlinkModal).toHaveCount(0);
 
   await page.evaluate(() => document.documentElement.classList.add('light'));
   const hasOverflow = await page.evaluate(

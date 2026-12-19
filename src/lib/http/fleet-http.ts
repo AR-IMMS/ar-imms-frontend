@@ -150,3 +150,14 @@ export function fleetPostNoContent(
 ): Promise<void> {
   return httpPostNoContent(url, withFleetOptions(options));
 }
+
+export async function fleetRequestText(
+  url: string,
+  options?: FleetHttpOptions
+): Promise<string> {
+  const response = await requestRawResponse(
+    url,
+    withFleetOptions({ ...options, method: 'GET' })
+  );
+  return response.text();
+}

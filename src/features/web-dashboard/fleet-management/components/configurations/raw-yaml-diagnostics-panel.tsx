@@ -13,6 +13,7 @@ import {
   formatComponentRef,
   isSecretLiteralRejectedError,
 } from '../../lib/fleet-utils';
+import { FleetEnvVarsList } from '../shared/fleet-env-vars-list';
 
 interface RawYamlDiagnosticsPanelProps {
   yaml: string;
@@ -97,12 +98,14 @@ export function RawYamlDiagnosticsPanel({
                   >
                     L{finding.line}
                   </button>
-                  <span
-                    title={finding.reason}
-                    className="truncate font-mono text-foreground"
-                  >
-                    {finding.path}
-                  </span>
+                  <div className="min-w-0">
+                    <span className="block truncate font-mono text-foreground">
+                      {finding.path}
+                    </span>
+                    <span className="block truncate text-muted-foreground">
+                      {finding.reason}
+                    </span>
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -176,6 +179,17 @@ export function RawYamlDiagnosticsPanel({
                   );
                 })}
               </div>
+            </div>
+          ) : null}
+
+          {result.referenced_env_vars &&
+          result.referenced_env_vars.length > 0 ? (
+            <div className="overflow-hidden rounded-md border border-border bg-background">
+              <div className="border-b border-border px-3 py-1.5 text-xs font-semibold text-foreground">
+                Referenced Environment Variables (
+                {result.referenced_env_vars.length})
+              </div>
+              <FleetEnvVarsList envVars={result.referenced_env_vars} />
             </div>
           ) : null}
 

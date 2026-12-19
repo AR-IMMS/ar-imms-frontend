@@ -1,6 +1,5 @@
 'use client';
 
-import { Plus, X } from 'lucide-react';
 import type { FleetJsonSchema } from '@/types/fleet-config';
 import { FLEET_SECRET_ENV_HINT } from '../../lib/fleet-composer-constants';
 import {
@@ -12,6 +11,7 @@ import {
   type ConfigRecord,
 } from '../../lib/fleet-composer-values';
 import {
+  extractEnvFallbackDefault,
   isEnvReference,
   isSensitiveFieldKey,
 } from '../../lib/fleet-composer-secrets';
@@ -27,6 +27,7 @@ import {
   StringListField,
   TextField,
 } from './composer-field-primitives';
+import { ObjectArrayField } from './composer-object-array-field';
 
 function isBareObjectSchema(schema: FleetJsonSchema): boolean {
   return (
@@ -39,10 +40,16 @@ function isBareObjectSchema(schema: FleetJsonSchema): boolean {
 interface SchemaFieldsProps {
   schema: FleetJsonSchema;
   value: ConfigRecord;
+  lockedKeys?: ReadonlySet<string>;
   onChange: (_next: ConfigRecord) => void;
 }
 
-export function SchemaFields({ schema, value, onChange }: SchemaFieldsProps) {
+export function SchemaFields({
+  schema,
+  value,
+  lockedKeys,
+  onChange,
+}: SchemaFieldsProps) {
   const properties = Object.entries(schema.properties ?? {});
   const required = new Set(schema.required ?? []);
 
@@ -56,16 +63,35 @@ export function SchemaFields({ schema, value, onChange }: SchemaFieldsProps) {
 
   return (
     <div className="space-y-3">
-      {properties.map(([name, child]) => (
-        <SchemaField
-          key={name}
-          name={name}
-          schema={child}
-          required={required.has(name)}
-          value={value[name]}
-          onChange={(next) => onChange(setKey(value, name, next))}
-        />
-      ))}
+      {properties.map(([name, child]) =>
+        lockedKeys?.has(name) ? (
+          <div
+            key={name}
+            className="space-y-1 rounded-md border border-border bg-surface-1 px-2.5 py-2"
+          >
+            <div className="flex items-center justify-between gap-2 font-mono text-xs">
+              <span className="font-medium text-muted-foreground">{name}</span>
+              <span className="rounded border border-border bg-background px-1.5 py-0.5 text-muted-foreground">
+                Managed · Locked
+              </span>
+            </div>
+            <div className="break-all font-mono text-xs text-foreground">
+              {typeof value[name] === 'string'
+                ? value[name]
+                : JSON.stringify(value[name] ?? {})}
+            </div>
+          </div>
+        ) : (
+          <SchemaField
+            key={name}
+            name={name}
+            schema={child}
+            required={required.has(name)}
+            value={value[name]}
+            onChange={(next) => onChange(setKey(value, name, next))}
+          />
+        )
+      )}
     </div>
   );
 }
@@ -102,6 +128,7 @@ function SchemaField({
     case 'string': {
       const text = typeof value === 'string' ? value : '';
       const sensitive = isSensitiveFieldKey(name);
+      const fallback = text ? extractEnvFallbackDefault(text) : null;
       return (
         <TextField
           {...base}
@@ -111,9 +138,11 @@ function SchemaField({
             sensitive ? `Use ${FLEET_SECRET_ENV_HINT} for secrets.` : undefined
           }
           warning={
-            sensitive && text && !isEnvReference(text)
-              ? `Literal secret will be rejected — use ${FLEET_SECRET_ENV_HINT}.`
-              : undefined
+            fallback
+              ? `SecretGuard rejects "\${env:${fallback.varName}:-...}" fallback defaults — use "\${env:${fallback.varName}}".`
+              : sensitive && text && !isEnvReference(text)
+                ? `Literal secret will be rejected — use ${FLEET_SECRET_ENV_HINT}.`
+                : undefined
           }
           onChange={(next) => onChange(next === '' ? undefined : next)}
         />
@@ -142,9 +171,15 @@ function SchemaField({
       return schema.items?.type === 'object' ? (
         <ObjectArrayField
           {...base}
-          itemSchema={schema.items}
           value={Array.isArray(value) ? value.filter(isRecord) : []}
           onChange={onChange}
+          renderItemFields={(item, onItemChange) => (
+            <SchemaFields
+              schema={schema.items!}
+              value={item}
+              onChange={onItemChange}
+            />
+          )}
         />
       ) : (
         <StringListField
@@ -226,68 +261,5 @@ function ObjectField({
       value={value}
       onChange={onChange}
     />
-  );
-}
-
-function ObjectArrayField({
-  label,
-  required,
-  itemSchema,
-  value,
-  onChange,
-}: {
-  label: string;
-  required: boolean;
-  itemSchema: FleetJsonSchema;
-  value: ConfigRecord[];
-  onChange: (_next: ConfigRecord[] | undefined) => void;
-}) {
-  const commit = (next: ConfigRecord[]) =>
-    onChange(next.length > 0 ? next : undefined);
-
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-xs font-medium text-muted-foreground">
-          {label}
-          {required ? <span className="text-critical"> *</span> : null}
-        </span>
-        <button
-          type="button"
-          onClick={() => commit([...value, {}])}
-          className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-1 px-2 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Plus className="size-3.5" aria-hidden="true" />
-          <span>Add item</span>
-        </button>
-      </div>
-      {value.map((item, index) => (
-        <div
-          key={index}
-          className="space-y-3 rounded-md border border-border bg-background p-3"
-        >
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-xs tabular-nums text-muted-foreground">
-              #{index + 1}
-            </span>
-            <button
-              type="button"
-              aria-label={`Remove ${label} item ${index + 1}`}
-              onClick={() => commit(value.filter((_, i) => i !== index))}
-              className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-critical focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <X className="size-3.5" aria-hidden="true" />
-            </button>
-          </div>
-          <SchemaFields
-            schema={itemSchema}
-            value={item}
-            onChange={(next) =>
-              commit(value.map((entry, i) => (i === index ? next : entry)))
-            }
-          />
-        </div>
-      ))}
-    </div>
   );
 }

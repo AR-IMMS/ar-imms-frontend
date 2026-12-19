@@ -6,6 +6,7 @@ import { fleetConfigService } from '@/services/fleet-config/fleet-config-service
 import type {
   FleetCaptureSnapshotRequest,
   FleetPreviewProcessorRequest,
+  FleetRestartAgentRequest,
 } from '@/types/fleet-rollout';
 
 export function useCaptureFleetSnapshotMutation() {
@@ -32,10 +33,12 @@ export function useRestartFleetAgentMutation() {
     mutationFn: ({
       agentId,
       idempotencyKey,
+      payload,
     }: {
       agentId: string;
       idempotencyKey?: string;
-    }) => fleetConfigService.restartAgent(agentId, idempotencyKey),
+      payload?: FleetRestartAgentRequest;
+    }) => fleetConfigService.restartAgent(agentId, idempotencyKey, payload),
     onSuccess: (_, { agentId }) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.fleetInventory.agents.runtime(agentId),

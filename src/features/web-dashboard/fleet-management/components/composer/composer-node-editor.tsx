@@ -1,6 +1,10 @@
 'use client';
 
-import { Trash2 } from 'lucide-react';
+import { Lock, Trash2 } from 'lucide-react';
+import {
+  isManagedEgressNode,
+  MANAGED_EGRESS_LOCKED_FIELDS,
+} from '../../lib/fleet-composer-egress';
 import type {
   FleetCatalogComponent,
   FleetComposerNode,
@@ -42,6 +46,7 @@ export function ComposerNodeEditor({
 }: ComposerNodeEditorProps) {
   const secretPaths = findLiteralSecretPaths(node.config ?? {});
   const supported = component?.supported_signals ?? [];
+  const egressLocked = isManagedEgressNode(kind, node);
 
   return (
     <div className="space-y-3 rounded-lg border border-border bg-surface-1 p-3.5">
@@ -52,6 +57,12 @@ export function ComposerNodeEditor({
             <span className="truncate font-mono text-sm font-semibold text-foreground">
               {getNodeKey(node)}
             </span>
+            {egressLocked ? (
+              <span className="inline-flex items-center gap-1 rounded border border-amber/40 bg-amber/10 px-1.5 py-0.5 font-mono text-xs text-amber">
+                <Lock className="size-3" aria-hidden="true" />
+                Egress Locked
+              </span>
+            ) : null}
           </div>
           {component?.description ? (
             <p className="text-xs text-muted-foreground">
@@ -62,13 +73,31 @@ export function ComposerNodeEditor({
         <button
           type="button"
           onClick={onRemove}
+          disabled={egressLocked}
+          title={
+            egressLocked
+              ? 'Managed AR-IMMS OTLP egress cannot be removed in Visual Composer.'
+              : undefined
+          }
           aria-label={`Remove ${getNodeKey(node)}`}
-          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-critical/50 hover:text-critical focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-critical/50 hover:text-critical focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45"
         >
-          <Trash2 className="size-3.5" aria-hidden="true" />
-          <span>Remove</span>
+          {egressLocked ? (
+            <Lock className="size-3.5" aria-hidden="true" />
+          ) : (
+            <Trash2 className="size-3.5" aria-hidden="true" />
+          )}
+          <span>{egressLocked ? 'Locked' : 'Remove'}</span>
         </button>
       </div>
+
+      {egressLocked ? (
+        <p className="rounded-md border border-amber/35 bg-amber/10 px-2.5 py-1.5 text-xs text-amber">
+          Managed AR-IMMS OTLP egress endpoint & bearer authentication are
+          locked to preserve telemetry delivery. Use Raw YAML for custom
+          exporter overrides.
+        </p>
+      ) : null}
 
       {membership.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -78,14 +107,21 @@ export function ComposerNodeEditor({
           {membership.map(({ signal, included }) => {
             const compatible =
               supported.length === 0 || supported.includes(signal);
+            const preventUnwire = egressLocked && included;
             return (
               <button
                 key={signal}
                 type="button"
                 aria-pressed={included}
-                disabled={!compatible}
+                disabled={!compatible || preventUnwire}
                 onClick={() => onToggleSignal(signal)}
-                title={compatible ? undefined : 'Signal not supported'}
+                title={
+                  preventUnwire
+                    ? 'Managed egress remains wired in active pipelines'
+                    : compatible
+                      ? undefined
+                      : 'Signal not supported'
+                }
                 className={`inline-flex h-7 cursor-pointer items-center rounded border px-2 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 ${
                   included
                     ? 'border-primary/40 bg-primary/10 text-primary'
@@ -114,6 +150,7 @@ export function ComposerNodeEditor({
         <SchemaFields
           schema={component.json_schema}
           value={node.config ?? {}}
+          lockedKeys={egressLocked ? MANAGED_EGRESS_LOCKED_FIELDS : undefined}
           onChange={onConfigChange}
         />
       ) : (

@@ -195,6 +195,11 @@ export function DeploymentTargetsSection({
                     </div>
 
                     <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                      {typeof target.wave_index === 'number' ? (
+                        <span className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+                          W{target.wave_index}
+                        </span>
+                      ) : null}
                       <FleetDeploymentTargetStateBadge state={target.state} />
                       <FleetDeploymentTargetAssignmentStateBadge
                         assignmentState={target.assignment_state}

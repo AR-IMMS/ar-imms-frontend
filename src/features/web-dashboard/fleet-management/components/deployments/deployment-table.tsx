@@ -120,11 +120,23 @@ export function DeploymentTable({
                           value={deployment.deployment_id}
                           size="xs"
                         />
-                        {deployment.force_override ? (
-                          <span className="inline-flex items-center rounded border border-amber/40 bg-amber/10 px-1.5 py-0.5 font-mono text-xs font-medium text-amber">
-                            Force Override
-                          </span>
-                        ) : null}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {deployment.strategy &&
+                          deployment.strategy !== 'immediate' ? (
+                            <span className="inline-flex items-center rounded border border-primary/35 bg-primary/10 px-1.5 py-0.5 font-mono text-xs text-primary">
+                              {deployment.strategy}
+                              {typeof deployment.total_waves === 'number' &&
+                              deployment.total_waves > 0
+                                ? ` · W${deployment.current_wave ?? 0}/${deployment.total_waves}`
+                                : ''}
+                            </span>
+                          ) : null}
+                          {deployment.force_override ? (
+                            <span className="inline-flex items-center rounded border border-amber/40 bg-amber/10 px-1.5 py-0.5 font-mono text-xs font-medium text-amber">
+                              Force Override
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
                     </td>
 

@@ -38,10 +38,10 @@ export interface FleetJsonSchema {
   minLength?: number;
 }
 
-export type FleetPlatform = 'linux' | 'windows' | 'darwin' | (string & {});
+export type FleetPlatform = 'linux' | 'windows' | (string & {});
 
 export type FleetTemplateStack =
-  'otel' | 'host_metrics' | 'docker' | 'k8s' | 'app' | (string & {});
+  'redis' | 'postgresql' | 'docker' | 'host' | 'application' | (string & {});
 
 export interface FleetCatalogComponent {
   kind: FleetComponentKind;
@@ -103,6 +103,7 @@ export interface FleetTemplateInstantiateResult {
   draft_json: FleetComposerGraph;
   raw_yaml_preview: string;
   required_components?: FleetComponentRef[];
+  referenced_env_vars?: string[];
 }
 
 export interface FleetTemplateBundleItem {
@@ -111,8 +112,8 @@ export interface FleetTemplateBundleItem {
 }
 
 export interface FleetTemplateBundleInstantiateRequest {
-  templates: FleetTemplateBundleItem[];
-  egress_endpoint?: string;
+  items: FleetTemplateBundleItem[];
+  inherit_live?: boolean;
 }
 
 export interface FleetComposeRevisionRequest {
@@ -166,6 +167,7 @@ export interface FleetValidateRawYamlRequest {
 export interface FleetRawYamlValidationResult {
   valid: boolean;
   required_components: FleetComponentRef[];
+  referenced_env_vars?: string[];
   diagnostics: string[];
 }
 

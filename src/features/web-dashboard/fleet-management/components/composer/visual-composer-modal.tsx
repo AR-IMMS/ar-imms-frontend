@@ -1,13 +1,12 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import ModalLayout from '@/components/layout/modal-layout';
 import {
   useFleetStore,
   type ComposerModalState,
 } from '../../hooks/useFleetStore';
 import { FleetConfirmDialog } from '../shared/fleet-confirm-dialog';
-import { useFilterMenuDismiss } from '../shared/fleet-filter-menu';
 import { ComposerCatalogRail } from './composer-catalog-rail';
 import { ComposerFormWorkspace } from './composer-form-workspace';
 import { ComposerGraphWorkspace } from './composer-graph-workspace';
@@ -31,10 +30,6 @@ function VisualComposerContent({
 }) {
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [confirmRawOpen, setConfirmRawOpen] = useState(false);
-  const templateMenuRef = useRef<HTMLDivElement>(null);
-  useFilterMenuDismiss(templateMenuRef, templatesOpen, () =>
-    setTemplatesOpen(false)
-  );
 
   const session = useComposerSession(initialState);
 
@@ -53,26 +48,27 @@ function VisualComposerContent({
         isValidating={session.isValidating}
         isSaving={session.isSaving}
         saveLabel={session.saveLabel}
-        templateContainerRef={templateMenuRef}
         onDescriptionChange={session.setDescription}
         onModeChange={session.setMode}
         onToggleTemplates={() => setTemplatesOpen((open) => !open)}
-        templatePanel={
-          templatesOpen ? (
-            <ComposerTemplatePicker
-              hasDraft={session.hasDraft}
-              onInstantiated={(result) => {
-                session.onInstantiated(result);
-                setTemplatesOpen(false);
-              }}
-            />
-          ) : null
-        }
+        templatePanel={null}
         onValidate={session.onValidate}
         onSave={session.onSave}
         onSwitchToRaw={() => {
           session.clearSwitchError();
           setConfirmRawOpen(true);
+        }}
+      />
+
+      <ComposerTemplatePicker
+        isOpen={templatesOpen}
+        onClose={() => setTemplatesOpen(false)}
+        hasDraft={session.hasDraft}
+        targetOs={session.targetOs}
+        onTargetOsChange={session.setTargetOs}
+        onInstantiated={(result) => {
+          session.onInstantiated(result);
+          setTemplatesOpen(false);
         }}
       />
 
@@ -88,6 +84,8 @@ function VisualComposerContent({
           {...(session.catalogQuery.data?.data.catalog_version
             ? { catalogVersion: session.catalogQuery.data.data.catalog_version }
             : {})}
+          targetOs={session.targetOs}
+          onTargetOsChange={session.setTargetOs}
           isLoading={session.catalogQuery.isLoading}
           error={session.catalogQuery.error}
           onRetry={() => void session.catalogQuery.refetch()}
@@ -109,6 +107,7 @@ function VisualComposerContent({
           status={session.status}
           canValidate={session.canValidate}
           requiredComponents={session.requiredComponents}
+          referencedEnvVars={session.referencedEnvVars}
           diagnostics={session.diagnostics}
           error={session.error}
           secretWarnings={session.secretWarnings}

@@ -11,8 +11,10 @@ import type {
 } from '@/types/fleet-inventory';
 import type {
   FleetAssignmentState,
+  FleetAuditExportFormat,
   FleetDeploymentStatus,
   FleetDeploymentTargetState,
+  FleetRolloutStrategy,
 } from '@/types/fleet-rollout';
 
 export const FLEET_DEFAULT_PAGE_LIMIT = 20;
@@ -49,6 +51,7 @@ export const FLEET_COMPOSER_SCHEMA_VERSION: FleetComposerSchemaVersion = 'v1';
 
 export const FLEET_ERROR_CODES = {
   SECRET_LITERAL_REJECTED: 'SECRET_LITERAL_REJECTED',
+  TEMPLATE_BUNDLE_CONFLICT: 'TEMPLATE_BUNDLE_CONFLICT',
   CONFLICT: 'CONFLICT',
   OWNED_BY_MANUAL: 'OWNED_BY_MANUAL',
   RESTART_COOLDOWN: 'RESTART_COOLDOWN',
@@ -148,8 +151,25 @@ export const FLEET_DEPLOYMENT_STATUS_LABEL: Record<
   IN_PROGRESS: 'IN PROGRESS',
   COMPLETED: 'COMPLETED',
   COMPLETED_WITH_FAILURES: 'COMPLETED WITH FAILURES',
+  SCHEDULED: 'SCHEDULED',
+  PAUSED: 'PAUSED',
+  ROLLED_BACK: 'ROLLED BACK',
   UNSPECIFIED: 'UNSPECIFIED',
 };
+
+export const FLEET_ROLLOUT_STRATEGY_LABEL: Record<
+  FleetRolloutStrategy,
+  string
+> = {
+  immediate: 'Immediate',
+  canary: 'Canary',
+  rolling: 'Rolling Waves',
+};
+
+export const FLEET_AUDIT_EXPORT_FORMATS: readonly FleetAuditExportFormat[] = [
+  'ndjson',
+  'cef',
+];
 
 export const FLEET_DEPLOYMENT_TARGET_STATE_LABEL: Record<
   FleetDeploymentTargetState,
@@ -163,7 +183,20 @@ export const FLEET_DEPLOYMENT_TARGET_STATE_LABEL: Record<
 
 export const FLEET_SKIP_REASON_LABEL: Record<string, string> = {
   OWNED_BY_MANUAL: 'Manual lock',
+  AGENT_NOT_FOUND_OR_REVOKED: 'Agent not found or revoked',
+  INCOMPATIBLE_RUNTIME: 'Incompatible runtime',
+  MISSING_ENV_VARS: 'Missing required env vars',
   SUPERSEDED_BY_NEWER_DEPLOYMENT: 'Superseded by newer deployment',
+  AUTO_ROLLBACK: 'Auto-rollback triggered',
+  CANARY_HELD: 'Held at canary gate',
+};
+
+export const FLEET_PACKAGE_STATUS_LABEL: Record<string, string> = {
+  PENDING: 'Pending',
+  DOWNLOADING: 'Downloading',
+  INSTALLING: 'Installing',
+  INSTALLED: 'Installed',
+  INSTALL_FAILED: 'Install Failed',
 };
 
 export const FLEET_AUDIT_KNOWN_ACTIONS = [

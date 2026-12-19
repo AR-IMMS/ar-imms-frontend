@@ -133,6 +133,8 @@ export function NewDeploymentWizardModal({
             forceOverride={wizard.forceOverride}
             confirmPhrase={wizard.confirmPhrase}
             onChangeConfirmPhrase={wizard.setConfirmPhrase}
+            strategyValues={wizard.strategyValues}
+            onChangeStrategyValues={wizard.updateStrategyValues}
             errorMessage={wizard.errorMessage}
           />
         )}

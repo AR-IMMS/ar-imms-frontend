@@ -5,6 +5,7 @@ import { fleetConfigService } from '@/services/fleet-config/fleet-config-service
 import type {
   FleetComposeRevisionRequest,
   FleetCreateRawRevisionRequest,
+  FleetTemplateBundleInstantiateRequest,
   FleetTemplateInstantiateRequest,
   FleetValidateRawYamlRequest,
 } from '@/types/fleet-config';
@@ -21,6 +22,13 @@ export function useInstantiateFleetTemplateMutation() {
       templateId: string;
       payload?: FleetTemplateInstantiateRequest;
     }) => fleetConfigService.instantiateTemplate(templateId, payload),
+  });
+}
+
+export function useInstantiateFleetTemplateBundleMutation() {
+  return useMutation({
+    mutationFn: (payload: FleetTemplateBundleInstantiateRequest) =>
+      fleetConfigService.instantiateTemplateBundle(payload),
   });
 }
 

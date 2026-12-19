@@ -8,6 +8,7 @@ import type {
   FleetCreateDeploymentRequest,
   FleetDeploymentSummary,
 } from '@/types/fleet-rollout';
+import type { DeploymentStrategyValues } from '../deployment-strategy-section';
 import { useFleetAgentLookup } from '../../../hooks/useFleetAgentLookup';
 import { FLEET_DEPLOYMENT_MAX_TARGETS } from '../../../lib/fleet-constants';
 import { createFleetIdempotencyKey } from '../../../lib/fleet-utils';
@@ -40,6 +41,15 @@ export function useDeploymentWizard({
   );
   const [forceOverride, setForceOverride] = useState(false);
   const [confirmPhrase, setConfirmPhrase] = useState('');
+  const [strategyValues, setStrategyValues] =
+    useState<DeploymentStrategyValues>({
+      strategy: 'immediate',
+      canaryPercent: '10',
+      waveSize: '10',
+      failureThresholdPercent: '20',
+      autoRollback: true,
+      scheduledAtLocal: '',
+    });
   const idempotencyRef = useRef<{ signature: string; key: string } | null>(
     null
   );
@@ -135,10 +145,43 @@ export function useDeploymentWizard({
       return;
     }
 
+    const scheduledIso = strategyValues.scheduledAtLocal.trim()
+      ? new Date(strategyValues.scheduledAtLocal.trim()).toISOString()
+      : undefined;
+    const canaryNum = Number(strategyValues.canaryPercent);
+    const waveNum = Number(strategyValues.waveSize);
+    const thresholdNum = Number(strategyValues.failureThresholdPercent);
+
     const payload: FleetCreateDeploymentRequest = {
       revision_id: revisionId,
       target_agent_ids: includedAgentIds,
       ...(forceOverride ? { force_override: true } : {}),
+      ...(strategyValues.strategy !== 'immediate'
+        ? { strategy: strategyValues.strategy }
+        : {}),
+      ...(strategyValues.strategy === 'canary' &&
+      Number.isInteger(canaryNum) &&
+      canaryNum >= 1 &&
+      canaryNum <= 50
+        ? { canary_percent: canaryNum }
+        : {}),
+      ...(strategyValues.strategy === 'rolling' &&
+      Number.isInteger(waveNum) &&
+      waveNum >= 1 &&
+      waveNum <= 1000
+        ? { wave_size: waveNum }
+        : {}),
+      ...(strategyValues.strategy !== 'immediate'
+        ? {
+            auto_rollback: strategyValues.autoRollback,
+            ...(Number.isInteger(thresholdNum) &&
+            thresholdNum >= 0 &&
+            thresholdNum <= 100
+              ? { failure_threshold_percent: thresholdNum }
+              : {}),
+          }
+        : {}),
+      ...(scheduledIso ? { scheduled_at: scheduledIso } : {}),
     };
     const signature = JSON.stringify(payload);
     if (
@@ -182,6 +225,11 @@ export function useDeploymentWizard({
     },
     confirmPhrase,
     setConfirmPhrase,
+    strategyValues,
+    updateStrategyValues: (patch: Partial<DeploymentStrategyValues>) => {
+      setStrategyValues((prev) => ({ ...prev, ...patch }));
+      createDeployment.reset();
+    },
     canProceed,
     isPending: createDeployment.isPending,
     errorMessage,

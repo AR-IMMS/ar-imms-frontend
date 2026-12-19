@@ -16,6 +16,7 @@ import type {
   FleetCompatibilityCheckResult,
 } from '@/types/fleet-inventory';
 import { FLEET_SEARCH_DEBOUNCE_MS } from '../../lib/fleet-ui-constants';
+import { formatComponentRef } from '../../lib/fleet-utils';
 import { AgentCompatibilityHeaderBadge } from '../agent-detail/agent-compatibility-card';
 import { isFleetUuid } from '../shared/fleet-actor-identity';
 import {
@@ -184,64 +185,109 @@ export function RevisionCompatibilityModal({
               {visibleAgents.map((agent) => {
                 const rowState = checks[agent.agent_id];
                 return (
-                  <li
-                    key={agent.agent_id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-4">
-                        <FleetTrustStatusBadge
-                          trustStatus={agent.trust_status}
-                        />
-                        <div>
-                          <span className="truncate font-mono font-semibold text-foreground">
-                            {agent.node?.name || 'Unbound agent'}
-                          </span>
-                          <CopyableUserId value={agent.agent_id} size="xs" />
+                  <li key={agent.agent_id} className="space-y-2 px-4 py-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-4">
+                          <FleetTrustStatusBadge
+                            trustStatus={agent.trust_status}
+                          />
+                          <div>
+                            <span className="truncate font-mono font-semibold text-foreground">
+                              {agent.node?.name || 'Unbound agent'}
+                            </span>
+                            <CopyableUserId value={agent.agent_id} size="xs" />
+                          </div>
                         </div>
+                      </div>
+
+                      <div className="shrink-0">
+                        {!rowState ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleCheckAgent(agent.agent_id)
+                            }
+                            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-3 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <ShieldCheck
+                              className="size-3.5 text-primary"
+                              aria-hidden="true"
+                            />
+                            <span>Check</span>
+                          </button>
+                        ) : rowState.status === 'pending' ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="inline-flex h-8 cursor-wait items-center gap-1.5 rounded-md border border-border bg-surface-2 px-3 text-xs font-medium text-muted-foreground"
+                          >
+                            <Loader2
+                              className="size-3.5 animate-spin"
+                              aria-hidden="true"
+                            />
+                            <span>Checking…</span>
+                          </button>
+                        ) : rowState.status === 'done' ? (
+                          <AgentCompatibilityHeaderBadge
+                            result={rowState.result}
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            title={rowState.error}
+                            onClick={() =>
+                              void handleCheckAgent(agent.agent_id)
+                            }
+                            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-critical/40 bg-critical/10 px-3 text-xs font-medium text-critical transition-colors hover:bg-critical/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <span>Retry</span>
+                          </button>
+                        )}
                       </div>
                     </div>
 
-                    <div className="shrink-0">
-                      {!rowState ? (
-                        <button
-                          type="button"
-                          onClick={() => void handleCheckAgent(agent.agent_id)}
-                          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-3 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <ShieldCheck
-                            className="size-3.5 text-primary"
-                            aria-hidden="true"
-                          />
-                          <span>Check</span>
-                        </button>
-                      ) : rowState.status === 'pending' ? (
-                        <button
-                          type="button"
-                          disabled
-                          className="inline-flex h-8 cursor-wait items-center gap-1.5 rounded-md border border-border bg-surface-2 px-3 text-xs font-medium text-muted-foreground"
-                        >
-                          <Loader2
-                            className="size-3.5 animate-spin"
-                            aria-hidden="true"
-                          />
-                          <span>Checking…</span>
-                        </button>
-                      ) : rowState.status === 'done' ? (
-                        <AgentCompatibilityHeaderBadge
-                          result={rowState.result}
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          title={rowState.error}
-                          onClick={() => void handleCheckAgent(agent.agent_id)}
-                          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-critical/40 bg-critical/10 px-3 text-xs font-medium text-critical transition-colors hover:bg-critical/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <span>Retry</span>
-                        </button>
-                      )}
-                    </div>
+                    {rowState?.status === 'done' &&
+                    (!rowState.result.compatible ||
+                      rowState.result.missing.length > 0 ||
+                      (rowState.result.missing_env_vars?.length ?? 0) > 0) ? (
+                      <div className="space-y-1.5 rounded-md border border-amber/35 bg-amber/10 px-3 py-2">
+                        {rowState.result.missing.length > 0 ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-medium text-amber">
+                              Missing components:
+                            </span>
+                            {rowState.result.missing.map((comp) => {
+                              const label = formatComponentRef(comp);
+                              return (
+                                <code
+                                  key={label}
+                                  className="rounded border border-amber/35 bg-background px-1.5 py-0.5 font-mono text-foreground"
+                                >
+                                  {label}
+                                </code>
+                              );
+                            })}
+                          </div>
+                        ) : null}
+                        {rowState.result.missing_env_vars &&
+                        rowState.result.missing_env_vars.length > 0 ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-medium text-critical">
+                              Missing env keys:
+                            </span>
+                            {rowState.result.missing_env_vars.map((envVar) => (
+                              <code
+                                key={envVar}
+                                className="rounded border border-critical/35 bg-background px-1.5 py-0.5 font-mono text-critical"
+                              >
+                                {`\${env:${envVar}}`}
+                              </code>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </li>
                 );
               })}

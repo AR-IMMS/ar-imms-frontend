@@ -144,6 +144,9 @@ export const FLEET_DEPLOYMENT_STATUS_STYLES: Record<
   IN_PROGRESS: 'border-amber/35 bg-amber/10 text-amber',
   COMPLETED: 'border-neon-green/35 bg-neon-green/10 text-neon-green',
   COMPLETED_WITH_FAILURES: 'border-critical/35 bg-critical/10 text-critical',
+  SCHEDULED: 'border-primary/35 bg-primary/10 text-primary',
+  PAUSED: 'border-amber/35 bg-amber/10 text-amber',
+  ROLLED_BACK: 'border-critical/35 bg-critical/10 text-critical',
   UNSPECIFIED: 'border-border bg-surface-2 text-muted-foreground',
 };
 
@@ -171,8 +174,11 @@ export const FLEET_DEPLOYMENT_STATUS_FILTER_OPTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { value: 'IN_PROGRESS', label: 'In Progress' },
+  { value: 'SCHEDULED', label: 'Scheduled' },
+  { value: 'PAUSED', label: 'Paused' },
   { value: 'COMPLETED', label: 'Completed' },
   { value: 'COMPLETED_WITH_FAILURES', label: 'Completed with Failures' },
+  { value: 'ROLLED_BACK', label: 'Rolled Back' },
 ];
 
 export const FLEET_DEPLOYMENT_TARGET_STATE_OPTIONS: ReadonlyArray<{
@@ -238,11 +244,11 @@ export function buildEnrollCliCommand(
 
   if (os === 'windows') {
     const scriptUrl = `${resolvedOrigin}${FLEET_BOOTSTRAP_ENDPOINTS.INSTALL_PS1}`;
-    return `$env:AR_IMMS_FLEET_INVITATION_TOKEN = "${cleanToken}"; iex (irm "${scriptUrl}")`;
+    return `$env:AR_IMMS_FLEET_INVITATION_TOKEN = "${cleanToken}"; irm "${scriptUrl}" | iex`;
   }
 
   const scriptUrl = `${resolvedOrigin}${FLEET_BOOTSTRAP_ENDPOINTS.INSTALL_SH}`;
-  return `curl -fsSL "${scriptUrl}" | AR_IMMS_FLEET_INVITATION_TOKEN="${cleanToken}" sh`;
+  return `export AR_IMMS_FLEET_INVITATION_TOKEN="${cleanToken}" && curl -fsSL "${scriptUrl}" | sudo -E bash`;
 }
 
 export function formatFleetTimestamp(value?: string | null): string {

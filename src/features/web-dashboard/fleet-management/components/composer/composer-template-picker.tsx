@@ -1,145 +1,272 @@
 'use client';
 
-import { useState } from 'react';
-import { LayoutTemplate } from 'lucide-react';
-import { useInstantiateFleetTemplateMutation } from '@/hooks/fleet/use-fleet-config-mutations';
+import { useMemo, useState } from 'react';
+import { Layers, X } from 'lucide-react';
+import {
+  useInstantiateFleetTemplateBundleMutation,
+  useInstantiateFleetTemplateMutation,
+} from '@/hooks/fleet/use-fleet-config-mutations';
 import { useFleetTemplateListQuery } from '@/hooks/fleet/use-fleet-config-queries';
-import { isApiError } from '@/lib/utils/parseProblemResponse';
 import type { FleetTemplateInstantiateResult } from '@/types/fleet-config';
 import { FLEET_TEMPLATES_PAGE_LIMIT } from '../../lib/fleet-constants';
 import {
-  FleetErrorState,
-  FleetTableSkeleton,
-} from '../shared/fleet-state-views';
-import { SchemaFields } from './composer-schema-fields';
+  FLEET_STACK_MAX_SELECTION,
+  groupTemplatesByStack,
+  matchesPlatformFilter,
+  type StackTargetOsFilter,
+} from '../../lib/fleet-stack-builder-utils';
+import { ComposerStackBuilderFooter } from './composer-stack-builder-footer';
+import { ComposerStackCard } from './composer-stack-card';
 
 interface ComposerTemplatePickerProps {
+  isOpen: boolean;
+  onClose: () => void;
   hasDraft: boolean;
+  targetOs?: StackTargetOsFilter;
+  onTargetOsChange?: (_os: StackTargetOsFilter) => void;
   onInstantiated: (_result: FleetTemplateInstantiateResult) => void;
 }
 
+const OS_TABS: ReadonlyArray<{ id: StackTargetOsFilter; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'linux', label: 'Linux' },
+  { id: 'windows', label: 'Windows' },
+];
+
 export function ComposerTemplatePicker({
+  isOpen,
+  onClose,
   hasDraft,
+  targetOs: controlledOs,
+  onTargetOsChange,
   onInstantiated,
 }: ComposerTemplatePickerProps) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [params, setParams] = useState<Record<string, unknown>>({});
-  const templatesQuery = useFleetTemplateListQuery({
-    limit: FLEET_TEMPLATES_PAGE_LIMIT,
-  });
-  const instantiate = useInstantiateFleetTemplateMutation();
+  const [localOs, setLocalOs] = useState<StackTargetOsFilter>('all');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [paramsById, setParamsById] = useState<
+    Record<string, Record<string, unknown>>
+  >({});
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [inheritLive, setInheritLive] = useState(false);
 
-  const templates = templatesQuery.data?.data ?? [];
-  const selected = templates.find((item) => item.template_id === selectedId);
+  const activeOs = controlledOs ?? localOs;
+  const setActiveOs = onTargetOsChange ?? setLocalOs;
 
-  function handleInstantiate() {
-    if (!selected) {
+  const templatesQuery = useFleetTemplateListQuery(
+    { limit: FLEET_TEMPLATES_PAGE_LIMIT },
+    isOpen
+  );
+  const singleInstantiate = useInstantiateFleetTemplateMutation();
+  const bundleInstantiate = useInstantiateFleetTemplateBundleMutation();
+
+  const filteredTemplates = useMemo(() => {
+    const items = templatesQuery.data?.data ?? [];
+    return items.filter((tpl) =>
+      matchesPlatformFilter(tpl.platforms, activeOs)
+    );
+  }, [activeOs, templatesQuery.data?.data]);
+  const stackGroups = useMemo(
+    () => groupTemplatesByStack(filteredTemplates),
+    [filteredTemplates]
+  );
+
+  if (!isOpen) {
+    return null;
+  }
+
+  const isPending = singleInstantiate.isPending || bundleInstantiate.isPending;
+  const activeError = singleInstantiate.error ?? bundleInstantiate.error;
+  const atLimit = selectedIds.length >= FLEET_STACK_MAX_SELECTION;
+
+  function toggleTemplate(templateId: string) {
+    singleInstantiate.reset();
+    bundleInstantiate.reset();
+    setSelectedIds((prev) => {
+      if (prev.includes(templateId)) {
+        return prev.filter((id) => id !== templateId);
+      }
+      if (prev.length >= FLEET_STACK_MAX_SELECTION) {
+        return prev;
+      }
+      return [...prev, templateId];
+    });
+  }
+
+  function handleBuildStack() {
+    if (selectedIds.length === 0) {
       return;
     }
-    instantiate.mutate(
+
+    if (selectedIds.length === 1) {
+      const id = selectedIds[0];
+      const params = paramsById[id];
+      singleInstantiate.mutate(
+        {
+          templateId: id,
+          payload: {
+            ...(params && Object.keys(params).length > 0 ? { params } : {}),
+            ...(inheritLive ? { inherit_live: true } : {}),
+          },
+        },
+        {
+          onSuccess: ({ data }) => {
+            onInstantiated(data);
+            onClose();
+          },
+        }
+      );
+      return;
+    }
+
+    bundleInstantiate.mutate(
       {
-        templateId: selected.template_id,
-        payload: Object.keys(params).length > 0 ? { params } : undefined,
+        items: selectedIds.map((id) => {
+          const params = paramsById[id];
+          return {
+            template_id: id,
+            ...(params && Object.keys(params).length > 0 ? { params } : {}),
+          };
+        }),
+        ...(inheritLive ? { inherit_live: true } : {}),
       },
-      { onSuccess: (result) => onInstantiated(result.data) }
+      {
+        onSuccess: ({ data }) => {
+          onInstantiated(data);
+          onClose();
+        },
+      }
     );
   }
 
-  const errorText = instantiate.isError
-    ? isApiError(instantiate.error)
-      ? instantiate.error.message
-      : 'Failed to instantiate template.'
-    : null;
+  if (!isOpen) {
+    return null;
+  }
 
   return (
-    <div className="absolute right-0 top-full z-30 mt-1.5 w-[min(480px,90vw)] space-y-3 rounded-lg border border-border bg-popover p-3.5 shadow-md">
-      <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-        <LayoutTemplate className="size-3.5 text-primary" aria-hidden="true" />
-        <span>Starter Templates</span>
-      </div>
-
-      {templatesQuery.isError ? (
-        <FleetErrorState
-          error={templatesQuery.error}
-          onRetry={() => void templatesQuery.refetch()}
-        />
-      ) : templatesQuery.isLoading ? (
-        <FleetTableSkeleton rows={3} />
-      ) : (
-        <div className="custom-scrollbar max-h-52 space-y-1.5 overflow-y-auto pr-1">
-          {templates.map((template) => (
-            <button
-              key={template.template_id}
-              type="button"
-              onClick={() => {
-                setSelectedId(template.template_id);
-                setParams({});
-                instantiate.reset();
-              }}
-              className={`w-full cursor-pointer space-y-1 rounded-md border p-2.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                selectedId === template.template_id
-                  ? 'border-primary/50 bg-primary/10'
-                  : 'border-border bg-background hover:bg-surface-2'
-              }`}
-            >
-              <div className="font-semibold text-foreground">
-                {template.name}
-              </div>
-              {template.description ? (
-                <div className="text-muted-foreground">
-                  {template.description}
-                </div>
-              ) : null}
-              {template.required_components?.length ? (
-                <div className="flex flex-wrap gap-1 pt-0.5">
-                  {template.required_components.map((item) => (
-                    <span
-                      key={`${item.kind}:${item.type}`}
-                      className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
-                    >
-                      {item.kind}/{item.type}
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {selected?.params_schema ? (
-        <div className="space-y-2 border-t border-border pt-3">
-          <div className="text-xs font-semibold text-foreground">
-            Parameters (optional)
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Stack Builder"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-4"
+    >
+      <div className="flex max-h-[86vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-border bg-surface-1">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <div className="flex items-center gap-2">
+            <Layers className="size-4 text-primary" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-foreground">
+              Stack Builder
+            </h3>
+            <span className="rounded border border-border bg-background px-2 py-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+              {selectedIds.length} / {FLEET_STACK_MAX_SELECTION} selected
+            </span>
           </div>
-          <SchemaFields
-            key={selected.template_id}
-            schema={selected.params_schema}
-            value={params}
-            onChange={setParams}
-          />
+          <button
+            type="button"
+            aria-label="Close Stack Builder"
+            onClick={onClose}
+            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
         </div>
-      ) : null}
 
-      {hasDraft && selected ? (
-        <p className="rounded-md border border-amber/40 bg-amber/10 px-2.5 py-1.5 text-xs text-amber">
-          Instantiating replaces the current draft graph.
-        </p>
-      ) : null}
-      {errorText ? (
-        <p role="alert" className="text-xs text-critical">
-          {errorText}
-        </p>
-      ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-2/40 px-4 py-2">
+          <div
+            role="tablist"
+            aria-label="Target Operating System"
+            className="inline-flex rounded-md border border-border bg-background p-0.5 text-xs"
+          >
+            {OS_TABS.map((tab) => {
+              const active = activeOs === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveOs(tab.id)}
+                  className={`h-7 cursor-pointer rounded px-2.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    active
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
 
-      <button
-        type="button"
-        onClick={handleInstantiate}
-        disabled={!selected || instantiate.isPending}
-        className="inline-flex h-8 w-full cursor-pointer items-center justify-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {instantiate.isPending ? 'Instantiating…' : 'Instantiate Draft'}
-      </button>
+          {atLimit ? (
+            <span className="font-mono text-xs text-amber">
+              Max {FLEET_STACK_MAX_SELECTION} templates per bundle
+            </span>
+          ) : null}
+        </div>
+
+        <div className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+          {templatesQuery.isLoading ? (
+            <p className="font-mono text-xs text-muted-foreground">
+              Loading starter templates…
+            </p>
+          ) : stackGroups.length === 0 ? (
+            <p className="font-mono text-xs text-muted-foreground">
+              No starter templates available for the selected OS filter.
+            </p>
+          ) : (
+            stackGroups.map((group) => (
+              <section key={group.stack} className="space-y-2">
+                <div className="flex items-center justify-between border-b border-border/60 pb-1">
+                  <h4 className="font-mono text-xs font-semibold text-foreground">
+                    {group.label}
+                  </h4>
+                  <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                    {group.items.length}
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {group.items.map((tpl) => {
+                    const selected = selectedIds.includes(tpl.template_id);
+                    return (
+                      <ComposerStackCard
+                        key={tpl.template_id}
+                        template={tpl}
+                        selected={selected}
+                        disabledSelection={atLimit}
+                        expanded={expandedId === tpl.template_id}
+                        params={paramsById[tpl.template_id] ?? {}}
+                        onToggleSelect={() => toggleTemplate(tpl.template_id)}
+                        onToggleExpand={() =>
+                          setExpandedId((cur) =>
+                            cur === tpl.template_id ? null : tpl.template_id
+                          )
+                        }
+                        onChangeParams={(next) =>
+                          setParamsById((prev) => ({
+                            ...prev,
+                            [tpl.template_id]: next,
+                          }))
+                        }
+                      />
+                    );
+                  })}
+                </div>
+              </section>
+            ))
+          )}
+        </div>
+
+        <ComposerStackBuilderFooter
+          selectedCount={selectedIds.length}
+          hasDraft={hasDraft}
+          inheritLive={inheritLive}
+          isPending={isPending}
+          error={activeError}
+          onInheritLiveChange={setInheritLive}
+          onCancel={onClose}
+          onBuild={handleBuildStack}
+        />
+      </div>
     </div>
   );
 }
