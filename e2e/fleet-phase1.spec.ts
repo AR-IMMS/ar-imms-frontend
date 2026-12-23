@@ -128,6 +128,7 @@ test('Phase 1 contract 9cb4565: summary KPIs, agent table, filters, bulk bar, an
             total_agents: 10,
             active_nodes: 9,
             recently_enrolled_24h: 2,
+            pending_invitations: 1,
             by_trust_status: { ACTIVE: 9, REVOKED: 1, UNKNOWN: 0 },
           },
           connectivity: {
@@ -164,6 +165,17 @@ test('Phase 1 contract 9cb4565: summary KPIs, agent table, filters, bulk bar, an
             {
               agent_id: '33333333-3333-4333-8333-333333333333',
               trust_status: 'ACTIVE',
+              hostname: 'edge-lin-02.dc1.local',
+              primary_ip: '10.0.1.15',
+              os: 'linux',
+              os_version: 'Ubuntu 22.04 LTS',
+              env: 'prod',
+              collector_version: '1.4.2',
+              connectivity: 'ONLINE',
+              last_seen_at: new Date().toISOString(),
+              config_state: 'CONVERGED',
+              managed_by: 'POLICY',
+              policy: { id: 'pol-1', name: 'Linux-Web' },
               node: {
                 id: '44444444-4444-4444-8444-444444444444',
                 name: 'edge-lin-02',
@@ -182,6 +194,17 @@ test('Phase 1 contract 9cb4565: summary KPIs, agent table, filters, bulk bar, an
             {
               agent_id: '11111111-1111-4111-8111-111111111111',
               trust_status: 'ACTIVE',
+              hostname: 'edge-lin-01.dc1.local',
+              primary_ip: '10.0.1.12',
+              os: 'linux',
+              os_version: 'Ubuntu 22.04 LTS',
+              env: 'prod',
+              collector_version: '1.4.2',
+              connectivity: 'ONLINE',
+              last_seen_at: new Date().toISOString(),
+              config_state: 'CONVERGED',
+              managed_by: 'POLICY',
+              policy: { id: 'pol-1', name: 'Linux-Web' },
               node: {
                 id: 'aaaa1111-1111-4111-8111-111111111111',
                 name: 'edge-lin-01',
@@ -193,14 +216,25 @@ test('Phase 1 contract 9cb4565: summary KPIs, agent table, filters, bulk bar, an
             },
             {
               agent_id: '22222222-2222-4222-8222-222222222222',
-              trust_status: 'REVOKED',
+              trust_status: 'ACTIVE',
+              hostname: 'laptop-it',
+              primary_ip: '192.168.1.10',
+              os: 'windows',
+              os_version: 'Windows 11 Pro',
+              env: 'dev',
+              collector_version: '1.4.1',
+              connectivity: 'OFFLINE',
+              last_seen_at: new Date(Date.now() - 4 * 60_000).toISOString(),
+              config_state: 'ERROR',
+              managed_by: 'MANUAL',
+              policy: null,
               node: {
                 id: 'bbbb2222-2222-4222-8222-222222222222',
                 name: 'win-box-01',
               },
               asset_association: {
                 asset_association_id: 'fleet:assoc-02',
-                association_status: 'REVOKED',
+                association_status: 'ACTIVE',
               },
             },
           ],
@@ -274,15 +308,34 @@ test('Phase 1 contract 9cb4565: summary KPIs, agent table, filters, bulk bar, an
     });
   });
 
-  await page.route('**/api/v1/fleet/invitations/*', async (route) => {
+  await page.route('**/api/v1/fleet/invitations*', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            {
+              invitation_id: 'inv-pending-01',
+              status: 'PENDING',
+              expires_at: '2026-12-10T18:10:00Z',
+              created_by: 'it-admin@example.test',
+              node: {
+                id: '550e8400-e29b-41d4-a716-446655440000',
+                name: 'edge-new-01',
+              },
+            },
+          ],
+          meta: { request_id: 'req_inv_list' },
+          pagination: { type: 'cursor', next_cursor: null },
+        }),
+      });
+      return;
+    }
     if (route.request().method() === 'DELETE') {
       await route.fulfill({ status: 204 });
       return;
     }
-    await route.continue();
-  });
-
-  await page.route('**/api/v1/fleet/invitations', async (route) => {
     invitationIdempotencyKey = route.request().headers()['idempotency-key'];
     capturedInvitationBody = JSON.parse(route.request().postData() ?? '{}');
     await route.fulfill({
@@ -308,37 +361,33 @@ test('Phase 1 contract 9cb4565: summary KPIs, agent table, filters, bulk bar, an
   await expect(page.getByText('Active Nodes')).toBeVisible();
   await expect(page.getByText('Stale (24h): 1')).toBeVisible();
   await expect(page.getByText('89%')).toBeVisible();
-  await expect(page.getByText('78%')).toBeVisible();
+  await expect(page.getByText('88%')).toBeVisible();
+  await expect(page.getByText('PENDING INVITES')).toBeVisible();
   await expect(page.getByText('Failed & drift tracked')).toHaveCount(0);
 
-  // Table rows from 9cb4565 FleetAgent shape
+  // Table rows from Layer 1 FleetAgent shape
   await expect(page.getByText('edge-lin-01')).toBeVisible();
   await expect(page.getByText('win-box-01')).toBeVisible();
-  await expect(page.getByText('fleet:assoc-01')).toBeVisible();
+  await expect(page.getByText('Auto (Policy: Linux-Web)')).toBeVisible();
+  await expect(page.getByText('Pinned (Manual)')).toBeVisible();
 
-  await page.getByLabel('Filter by trust status').click();
-  await page.getByRole('option', { name: 'Active', exact: true }).click();
+  await page.getByLabel('Filter by connectivity').click();
+  await page.getByRole('option', { name: 'Online', exact: true }).click();
   await expect
-    .poll(() => seenAgentUrls.some((s) => s.includes('trust_status=ACTIVE')))
+    .poll(() => seenAgentUrls.some((s) => s.includes('connectivity=ONLINE')))
     .toBe(true);
 
-  await page
-    .getByLabel('Search by node ID')
-    .fill('aaaa1111-1111-4111-8111-111111111111');
+  await page.getByLabel('Search by host, IP, or node').fill('edge-lin-01');
   await expect
-    .poll(() =>
-      seenAgentUrls.some((s) =>
-        s.includes('node_id=aaaa1111-1111-4111-8111-111111111111')
-      )
-    )
+    .poll(() => seenAgentUrls.some((s) => s.includes('search=edge-lin-01')))
     .toBe(true);
 
-  await page.getByRole('button', { name: 'Trust Status: Active' }).click();
-  await page
-    .getByRole('button', {
-      name: 'Node ID: aaaa1111-1111-4111-8111-111111111111',
-    })
-    .click();
+  await page.getByRole('button', { name: 'Connectivity: Online' }).click();
+  await page.getByRole('button', { name: 'Search: edge-lin-01' }).click();
+
+  await page.getByRole('tab', { name: /Pending Invitations/ }).click();
+  await expect(page.getByText('inv-pending-01')).toBeVisible();
+  await page.getByRole('tab', { name: /Active Agents/ }).click();
 
   await page.getByLabel('Select agent edge-lin-01').check();
   await expect(page.getByText('1 agent selected for rollout')).toBeVisible();

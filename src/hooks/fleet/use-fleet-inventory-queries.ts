@@ -13,6 +13,7 @@ import { fleetInventoryService } from '@/services/fleet-inventory/fleet-inventor
 import type {
   FleetAgentListParams,
   FleetAssetAssociationListParams,
+  FleetInvitationListParams,
 } from '@/types/fleet-inventory';
 
 export function useFleetAgentsSummaryQuery(
@@ -141,6 +142,21 @@ export function useFleetAssetAssociationQuery(
       fleetInventoryService.getAssetAssociation(normalizedAssociationId),
     enabled: Boolean(enabled && normalizedAssociationId),
     staleTime: FLEET_DEFAULT_STALE_TIME_MS,
+  });
+}
+
+export function useFleetInvitationListQuery(
+  params: FleetInvitationListParams = {},
+  enabled = true,
+  options?: { refetchInterval?: number | false }
+) {
+  return useQuery({
+    queryKey: queryKeys.fleetInventory.invitations.list(params),
+    queryFn: () => fleetInventoryService.listInvitations(params),
+    enabled,
+    staleTime: FLEET_DEFAULT_STALE_TIME_MS,
+    placeholderData: keepPreviousData,
+    refetchInterval: options?.refetchInterval,
   });
 }
 
