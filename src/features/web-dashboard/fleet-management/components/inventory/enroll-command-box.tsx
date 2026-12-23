@@ -2,60 +2,65 @@
 
 import { useState } from 'react';
 import { Check, Copy, Terminal } from 'lucide-react';
-import {
-  buildEnrollCliCommand,
-  FLEET_REENROLL_CLI_COMMAND,
-} from '../../lib/fleet-ui-constants';
+import { buildReEnrollCliCommand } from '../../lib/fleet-invitation-utils';
+import { buildEnrollCliCommand } from '../../lib/fleet-ui-constants';
 
-export type EnrollCommandTab = 'linux' | 'windows' | 'reenroll';
+export type EnrollCommandOsTab = 'linux' | 'windows';
 
 interface EnrollCommandBoxProps {
+  flow: 'enroll' | 're-enroll';
   token: string;
-  defaultTab: EnrollCommandTab;
   copiedField: 'token' | 'cli' | null;
   onCopy: (_field: 'token' | 'cli', _value: string) => void;
 }
 
-const COMMAND_TABS: ReadonlyArray<{ id: EnrollCommandTab; label: string }> = [
+const OS_TABS: ReadonlyArray<{ id: EnrollCommandOsTab; label: string }> = [
   { id: 'linux', label: 'Linux (bash)' },
   { id: 'windows', label: 'Windows (PS)' },
-  { id: 'reenroll', label: 'Re-enroll (agentctl)' },
 ];
 
 export function EnrollCommandBox({
+  flow,
   token,
-  defaultTab,
   copiedField,
   onCopy,
 }: EnrollCommandBoxProps) {
-  const [commandTab, setCommandTab] = useState<EnrollCommandTab>(defaultTab);
+  const [osTab, setOsTab] = useState<EnrollCommandOsTab>('linux');
   const commandText =
-    commandTab === 'reenroll'
-      ? FLEET_REENROLL_CLI_COMMAND
-      : buildEnrollCliCommand(commandTab, token);
+    flow === 're-enroll'
+      ? buildReEnrollCliCommand(osTab, token)
+      : buildEnrollCliCommand(osTab, token);
 
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
         <Terminal className="size-3.5 text-primary" aria-hidden="true" />
-        <span>Run on target host</span>
+        <span>
+          {flow === 're-enroll'
+            ? 'Run on existing host to re-enroll'
+            : 'Run on target host'}
+        </span>
       </div>
       <div className="overflow-hidden rounded-lg border border-border">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-2 px-3 py-1.5">
           <div
             role="tablist"
-            aria-label="Enrollment command mode"
+            aria-label={
+              flow === 're-enroll'
+                ? 'Re-enrollment command OS'
+                : 'Enrollment command OS'
+            }
             className="inline-flex flex-wrap items-center gap-1"
           >
-            {COMMAND_TABS.map((tab) => {
-              const active = commandTab === tab.id;
+            {OS_TABS.map((tab) => {
+              const active = osTab === tab.id;
               return (
                 <button
                   key={tab.id}
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setCommandTab(tab.id)}
+                  onClick={() => setOsTab(tab.id)}
                   className={`h-7 cursor-pointer rounded px-2.5 font-mono text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     active
                       ? 'bg-primary text-primary-foreground'
@@ -92,10 +97,14 @@ export function EnrollCommandBox({
           <pre className="custom-scrollbar overflow-x-auto whitespace-pre font-mono text-xs leading-relaxed text-foreground">
             {commandText}
           </pre>
-          {commandTab === 'reenroll' ? (
+          {flow === 're-enroll' ? (
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Run on the existing host and paste the token above in the
-              interactive wizard — no reinstall or local state purge required.
+              Run on the existing host to re-enroll without reinstalling, or run
+              interactive{' '}
+              <code className="rounded border border-border bg-surface-2 px-1 py-0.5 font-mono text-foreground">
+                agentctl enroll
+              </code>{' '}
+              and paste the token above.
             </p>
           ) : null}
         </div>

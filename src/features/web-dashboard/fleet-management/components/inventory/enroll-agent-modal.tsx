@@ -8,13 +8,21 @@ import {
 } from '@/hooks/asset/use-asset-queries';
 import { useCreateFleetInvitationMutation } from '@/hooks/fleet/use-fleet-inventory-mutations';
 import { isApiError } from '@/lib/utils/parseProblemResponse';
+import { useFleetStore } from '../../hooks/useFleetStore';
+import { useInvitationExpiryClock } from '../../hooks/useInvitationExpiryClock';
 import {
   type EnrollmentEligibilityResult,
   evaluateOrdinaryEnrollEligibility,
 } from '../../lib/fleet-enrollment-eligibility';
-import { FLEET_ASSET_NODES_PAGE_SIZE } from '../../lib/fleet-ui-constants';
+import {
+  filterInvitationsForNode,
+  findActivePendingInvitation,
+} from '../../lib/fleet-invitation-utils';
+import {
+  FLEET_ASSET_NODES_PAGE_SIZE,
+  formatFleetTimestamp,
+} from '../../lib/fleet-ui-constants';
 import { createFleetIdempotencyKey } from '../../lib/fleet-utils';
-import { useFleetStore } from '../../hooks/useFleetStore';
 import { EnrollConfirmStep } from './enroll-confirm-step';
 import { EnrollNodePicker } from './enroll-node-picker';
 import { EnrollTokenResult } from './enroll-token-result';
@@ -24,6 +32,7 @@ type EnrollStep = 'select' | 'confirm' | 'result';
 function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
   const sessionInvitations = useFleetStore((s) => s.sessionInvitations);
   const addSessionInvitation = useFleetStore((s) => s.addSessionInvitation);
+  const nowMs = useInvitationExpiryClock(sessionInvitations);
 
   const [step, setStep] = useState<EnrollStep>('select');
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -45,18 +54,26 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
     () => nodesQuery.data?.data ?? [],
     [nodesQuery.data?.data]
   );
-
-  const rackNameById = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const rack of racksQuery.data?.data ?? []) {
-      map.set(rack.id, rack.name);
-    }
-    return map;
-  }, [racksQuery.data?.data]);
-
+  const rackNameById = useMemo(
+    () =>
+      new Map(
+        (racksQuery.data?.data ?? []).map((rack) => [rack.id, rack.name])
+      ),
+    [racksQuery.data?.data]
+  );
   const selectedNode = useMemo(
     () => nodes.find((node) => node.id === selectedNodeId) ?? null,
     [nodes, selectedNodeId]
+  );
+  const selectedNodePending = useMemo(
+    () =>
+      selectedNode
+        ? findActivePendingInvitation(
+            filterInvitationsForNode(sessionInvitations, selectedNode.id),
+            nowMs
+          )
+        : null,
+    [nowMs, selectedNode, sessionInvitations]
   );
 
   const placementLabel = selectedNode?.current_placement
@@ -94,7 +111,7 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
   }
 
   function handleConfirmGenerate() {
-    if (!selectedNode) {
+    if (!selectedNode || selectedNodePending) {
       return;
     }
 
@@ -132,6 +149,11 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
     setStep('select');
   }
 
+  function handleViewPending(invitationId: string) {
+    setSelectedInvitationId(invitationId);
+    setStep('result');
+  }
+
   const mutationErrorMessage = createInvitation.isError
     ? isApiError(createInvitation.error)
       ? createInvitation.error.message
@@ -139,6 +161,9 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
     : null;
 
   const stepIndex = step === 'select' ? 1 : step === 'confirm' ? 2 : 3;
+  const pendingReason = selectedNodePending
+    ? 'An active pending token already exists for this node. Cancel it before generating a new one.'
+    : null;
 
   return (
     <ModalLayout
@@ -185,18 +210,45 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
         </ol>
 
         {step === 'select' ? (
-          <EnrollNodePicker
-            nodes={nodes}
-            rackNameById={rackNameById}
-            isLoading={nodesQuery.isLoading}
-            error={nodesQuery.error}
-            selectedNodeId={selectedNodeId}
-            eligibilityResult={eligibilityResult}
-            onSelectNode={handleSelectNode}
-            onRetry={() => void nodesQuery.refetch()}
-            onCancel={onClose}
-            onContinue={handleContinue}
-          />
+          <div className="space-y-3">
+            {selectedNode && selectedNodePending ? (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber/40 bg-amber/10 px-3.5 py-2.5 text-xs text-amber"
+              >
+                <span>
+                  Node{' '}
+                  <span className="font-semibold">{selectedNode.name}</span>{' '}
+                  already has an active pending token (expires{' '}
+                  <span className="font-mono tabular-nums">
+                    {formatFleetTimestamp(selectedNodePending.expires_at)}
+                  </span>
+                  ).
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleViewPending(selectedNodePending.invitation_id)
+                  }
+                  className="shrink-0 cursor-pointer rounded border border-amber/40 bg-surface-1 px-2.5 py-1 font-medium text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  View active pending token
+                </button>
+              </div>
+            ) : null}
+            <EnrollNodePicker
+              nodes={nodes}
+              rackNameById={rackNameById}
+              isLoading={nodesQuery.isLoading}
+              error={nodesQuery.error}
+              selectedNodeId={selectedNodeId}
+              eligibilityResult={eligibilityResult}
+              onSelectNode={handleSelectNode}
+              onRetry={() => void nodesQuery.refetch()}
+              onCancel={onClose}
+              onContinue={handleContinue}
+            />
+          </div>
         ) : step === 'confirm' && selectedNode ? (
           <EnrollConfirmStep
             mode="ordinary"
@@ -205,6 +257,12 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
             placementLabel={placementLabel}
             isPending={createInvitation.isPending}
             errorMessage={mutationErrorMessage}
+            confirmDisabledReason={pendingReason}
+            onViewActivePending={
+              selectedNodePending
+                ? () => handleViewPending(selectedNodePending.invitation_id)
+                : undefined
+            }
             backLabel="Back"
             confirmLabel="Generate Token"
             onBack={() => {
@@ -217,9 +275,12 @@ function EnrollAgentModalBody({ onClose }: { onClose: () => void }) {
           <EnrollTokenResult
             activeInvitation={activeInvitation}
             sessionInvitations={sessionInvitations}
-            defaultMode="install"
+            flow="enroll"
+            nowMs={nowMs}
+            alwaysShowHistory={sessionInvitations.length > 0}
             onSelectInvitation={setSelectedInvitationId}
-            onEnrollAnother={handleResetForAnother}
+            onGenerateNew={handleResetForAnother}
+            generateNewLabel="Enroll another"
             onDone={onClose}
           />
         ) : null}

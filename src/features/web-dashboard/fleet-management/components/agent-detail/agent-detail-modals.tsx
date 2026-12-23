@@ -38,6 +38,7 @@ interface AgentDetailModalsProps {
   onCloseUpgrade: () => void;
   onConfirmUpgrade: (_targetVersion: string) => void;
   onCloseUnlink: () => void;
+  onRevoked?: () => void;
   onCloseReEnroll: () => void;
 }
 
@@ -66,6 +67,7 @@ export function AgentDetailModals({
   onCloseUpgrade,
   onConfirmUpgrade,
   onCloseUnlink,
+  onRevoked,
   onCloseReEnroll,
 }: AgentDetailModalsProps) {
   return (
@@ -129,6 +131,7 @@ export function AgentDetailModals({
               ? (agent.node.name ?? nodeLookup.get(agent.node.id)?.name)
               : undefined
           }
+          onRevoked={onRevoked}
           onClose={onCloseUnlink}
         />
       ) : null}

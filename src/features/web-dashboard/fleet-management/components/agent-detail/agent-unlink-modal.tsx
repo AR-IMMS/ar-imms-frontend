@@ -18,12 +18,14 @@ import {
 interface AgentUnlinkModalProps {
   agent: FleetAgent;
   nodeName?: string;
+  onRevoked?: () => void;
   onClose: () => void;
 }
 
 export function AgentUnlinkModal({
   agent,
   nodeName,
+  onRevoked,
   onClose,
 }: AgentUnlinkModalProps) {
   const associationId = agent.asset_association?.asset_association_id ?? '';
@@ -53,6 +55,7 @@ export function AgentUnlinkModal({
     }
     unlinkMutation.mutate(effectiveAssocId, {
       onSuccess: () => {
+        onRevoked?.();
         toast.success('Agent revoked and unlinked from node.');
         onClose();
       },

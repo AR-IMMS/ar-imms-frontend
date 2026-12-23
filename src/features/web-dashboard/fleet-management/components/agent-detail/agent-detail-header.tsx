@@ -20,6 +20,7 @@ interface AgentDetailHeaderProps {
   hasAssignment: boolean;
   hasRollbackTarget: boolean;
   hasActiveAssociation: boolean;
+  isRevocationSyncing: boolean;
   canManageEnrollment: boolean;
   canExecuteRollout: boolean;
   canExecuteFleetOps: boolean;
@@ -39,6 +40,7 @@ export function AgentDetailHeader({
   hasAssignment,
   hasRollbackTarget,
   hasActiveAssociation,
+  isRevocationSyncing,
   canManageEnrollment,
   canExecuteRollout,
   canExecuteFleetOps,
@@ -98,14 +100,25 @@ export function AgentDetailHeader({
               </button>
             ) : null}
 
-            {canManageEnrollment && agent.trust_status === 'REVOKED' ? (
+            {canManageEnrollment &&
+            (agent.trust_status === 'REVOKED' || isRevocationSyncing) ? (
               <button
                 type="button"
+                disabled={agent.trust_status !== 'REVOKED'}
+                title={
+                  agent.trust_status !== 'REVOKED'
+                    ? 'Waiting for Fleet Manager to finish revoking credentials and disconnecting OpAMP'
+                    : undefined
+                }
                 onClick={onReEnroll}
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:bg-primary/10"
               >
                 <UserPlus className="size-3.5" aria-hidden="true" />
-                <span>Re-enroll</span>
+                <span>
+                  {agent.trust_status !== 'REVOKED'
+                    ? 'Syncing revoke…'
+                    : 'Re-enroll'}
+                </span>
               </button>
             ) : null}
 

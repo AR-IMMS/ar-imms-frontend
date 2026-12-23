@@ -209,3 +209,22 @@
   - Thêm `asset-maintenance-state-modal.tsx` (`DESIGN.md` Operate mode, hiển thị node/ID/chuyển trạng thái, notice audit & suppression, `Reason` bắt buộc, `Ticket ID` tùy chọn, inline error & toast).
   - Cập nhật `node-detail-actions.tsx` & `node-detail-panel.tsx`: hiển thị nút `Enter Maintenance` / `Unlock Maintenance` cho user có `maintenance:manage` trên node chưa `RETIRED`; hiển thị badge `MAINTENANCE` ở header khi `lifecycle_state !== 'ACTIVE'`.
 - **Tests:** Bổ sung unit test trong `tests/asset-topology-helpers.test.mjs` và E2E test cho `OPERATOR` có `maintenance:manage` (với mock JSON phẳng) trong `e2e/topology-search-and-permissions.spec.ts`.
+
+---
+
+### 13. Cải thiện luồng Revoke Sync, Session History, Auto-EXPIRED & tách bạch CLI Enroll / Re-enroll
+- **Revoke async NATS convergence (`AgentDetailPanel`):**
+  - `src/hooks/fleet/use-fleet-inventory-queries.ts`: mở rộng `useFleetAgentQuery` & `useFleetAgentRuntimeQuery` hỗ trợ `refetchInterval` callback có type an toàn (`FleetQueryRefetchInterval`).
+  - `src/features/web-dashboard/fleet-management/hooks/useAgentRevocationSync.ts` (mới): tự động poll `GET /agents/{id}` và `GET /agents/{id}/runtime` mỗi `2s` (tối đa `30s`) khi `association_status === 'REVOKED'` hoặc vừa kích hoạt `Confirm Revoke` mà `trust_status !== 'REVOKED'` hoặc `runtime.live === true`.
+  - `agent-detail-panel.tsx`, `agent-detail-header.tsx`, `agent-detail-modals.tsx`, `agent-unlink-modal.tsx`: thêm banner thông báo `Revocation syncing with Fleet Manager…` (kèm nút `Refresh` nếu quá `30s`), hiện nút `Re-enroll` ở trạng thái disabled (`Syncing revoke…`) cho đến khi `trust_status` chuyển sang `REVOKED` thì tự mở khóa.
+- **Auto-`EXPIRED`, scoped `Session history` & chặn tạo trùng `PENDING`:**
+  - `src/features/web-dashboard/fleet-management/lib/fleet-invitation-utils.ts` (mới, pure helpers không dùng `@/` runtime import): `resolveEffectiveInvitationStatus` (`PENDING` → `EXPIRED` khi `expires_at <= nowMs`), `isInvitationPending`, `getNextInvitationExpiryDelayMs`, `filterInvitationsForAgent`, `filterInvitationsForNode`, `findActivePendingInvitation`, `buildReEnrollCliCommand`.
+  - `src/features/web-dashboard/fleet-management/hooks/useInvitationExpiryClock.ts` (mới): hẹn 1 timer chính xác tới mốc `expires_at` sớm nhất.
+  - `enroll-session-history.tsx`, `enroll-token-result.tsx`, `enroll-confirm-step.tsx`: tự chuyển trạng thái hiển thị sang `EXPIRED` (màu amber), ẩn raw token & nút `Cancel token` khi không còn `PENDING`, mở khóa tạo token mới ngay khi cancel/expire.
+  - `agent-re-enroll-modal.tsx`: lọc `Session history` riêng theo agent/node hiện tại (giữ in-memory Zustand), mở lại modal vào thẳng màn kết quả + luôn mở `Session history` kể cả khi mới có 1 token, và disable `Generate New Token` khi còn token `PENDING` chưa hết hạn.
+  - `enroll-agent-modal.tsx`: cảnh báo và chặn tạo token trùng khi node đang chọn có token `PENDING` còn hạn trong phiên (kèm nút `View active pending token`).
+- **Tách bạch command line Enroll vs Re-enroll:**
+  - `enroll-command-box.tsx`: prop `flow: 'enroll' | 're-enroll'`; `enroll` chỉ hiện 2 tab cài mới (`install.sh` / `install.ps1`); `re-enroll` ẩn hẳn tab cài mới và chỉ hiện 2 tab `agentctl enroll --re-enroll` kèm env var token + ghi chú interactive wizard `agentctl enroll`.
+- **Tài liệu đề xuất BE:**
+  - `docs/handoffs/request-BE-update-fleet.md` (mới): ghi rõ 3 yêu cầu gửi team BE — (1) `GET /api/v1/fleet/invitations` & `GET /invitations/{id}` + server-side `409 ACTIVE_INVITATION_EXISTS`, (2) Command line / bootstrap riêng cho Re-enroll từ BE, (3) Đồng bộ trạng thái ngay sau `POST .../unlink`.
+- **Tests:** Mở rộng `tests/fleet-enrollment-eligibility.test.mjs` bao phủ expiry, scoping, pending guard và `buildReEnrollCliCommand`.

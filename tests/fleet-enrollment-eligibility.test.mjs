@@ -23,6 +23,17 @@ const {
   '../src/features/web-dashboard/fleet-management/lib/fleet-enrollment-eligibility.ts'
 );
 
+const {
+  buildReEnrollCliCommand,
+  filterInvitationsForAgent,
+  filterInvitationsForNode,
+  findActivePendingInvitation,
+  getNextInvitationExpiryDelayMs,
+  resolveEffectiveInvitationStatus,
+} = await import(
+  '../src/features/web-dashboard/fleet-management/lib/fleet-invitation-utils.ts'
+);
+
 test('evaluateOrdinaryEnrollEligibility validates node lifecycle, placement, and binding', () => {
   assert.equal(evaluateOrdinaryEnrollEligibility(null).eligible, false);
 
@@ -168,4 +179,136 @@ test('sortNodesForEnrollment puts eligible nodes first and sorts alphabetically'
     sorted.map((item) => item.name),
     ['alpha-ready', 'beta-ready', 'zeta-unplaced']
   );
+});
+
+test('resolveEffectiveInvitationStatus transitions PENDING to EXPIRED at expires_at', () => {
+  const now = Date.parse('2026-12-23T12:00:00.000Z');
+  assert.equal(
+    resolveEffectiveInvitationStatus(
+      { status: 'PENDING', expires_at: '2026-12-23T12:00:01.000Z' },
+      now
+    ),
+    'PENDING'
+  );
+  assert.equal(
+    resolveEffectiveInvitationStatus(
+      { status: 'PENDING', expires_at: '2026-12-23T12:00:00.000Z' },
+      now
+    ),
+    'EXPIRED'
+  );
+  assert.equal(
+    resolveEffectiveInvitationStatus(
+      { status: 'PENDING', expires_at: '2026-12-23T11:50:00.000Z' },
+      now
+    ),
+    'EXPIRED'
+  );
+  assert.equal(
+    resolveEffectiveInvitationStatus(
+      { status: 'CANCELLED', expires_at: '2026-12-23T11:50:00.000Z' },
+      now
+    ),
+    'CANCELLED'
+  );
+  assert.equal(
+    resolveEffectiveInvitationStatus(
+      { status: 'REDEEMED', expires_at: '2026-12-23T11:50:00.000Z' },
+      now
+    ),
+    'REDEEMED'
+  );
+});
+
+test('getNextInvitationExpiryDelayMs picks the earliest active PENDING expiry', () => {
+  const now = Date.parse('2026-12-23T12:00:00.000Z');
+  assert.equal(
+    getNextInvitationExpiryDelayMs(
+      [
+        { status: 'CANCELLED', expires_at: '2026-12-23T12:00:02.000Z' },
+        { status: 'PENDING', expires_at: '2026-12-23T11:59:00.000Z' },
+      ],
+      now
+    ),
+    null
+  );
+  assert.equal(
+    getNextInvitationExpiryDelayMs(
+      [
+        { status: 'PENDING', expires_at: '2026-12-23T12:01:00.000Z' },
+        { status: 'PENDING', expires_at: '2026-12-23T12:00:05.000Z' },
+      ],
+      now
+    ),
+    5_100
+  );
+});
+
+test('invitation scoping and active pending lookup work per agent and node', () => {
+  const now = Date.parse('2026-12-23T12:00:00.000Z');
+  const invitations = [
+    {
+      invitation_id: 'inv-other',
+      node_id: 'node-2',
+      target_agent_id: 'agent-2',
+      status: 'PENDING',
+      expires_at: '2026-12-23T12:10:00.000Z',
+    },
+    {
+      invitation_id: 'inv-expired',
+      node_id: 'node-1',
+      target_agent_id: 'agent-1',
+      status: 'PENDING',
+      expires_at: '2026-12-23T11:55:00.000Z',
+    },
+    {
+      invitation_id: 'inv-node-ordinary',
+      node_id: 'node-1',
+      status: 'PENDING',
+      expires_at: '2026-12-23T12:08:00.000Z',
+    },
+    {
+      invitation_id: 'inv-agent-case',
+      node_id: 'node-1',
+      target_agent_id: 'AGENT-1',
+      status: 'CANCELLED',
+      expires_at: '2026-12-23T12:10:00.000Z',
+    },
+  ];
+
+  const scopedForAgent = filterInvitationsForAgent(
+    invitations,
+    'agent-1',
+    'node-1'
+  );
+  assert.deepEqual(
+    scopedForAgent.map((item) => item.invitation_id),
+    ['inv-expired', 'inv-node-ordinary', 'inv-agent-case']
+  );
+  assert.equal(
+    findActivePendingInvitation(scopedForAgent, now)?.invitation_id,
+    'inv-node-ordinary'
+  );
+  assert.deepEqual(
+    filterInvitationsForNode(invitations, 'node-2').map(
+      (item) => item.invitation_id
+    ),
+    ['inv-other']
+  );
+});
+
+test('buildReEnrollCliCommand returns OS-specific re-enroll commands without install scripts', () => {
+  const linux = buildReEnrollCliCommand('linux', ' tok-123 ');
+  assert.equal(
+    linux,
+    'export AR_IMMS_FLEET_INVITATION_TOKEN="tok-123"\nsudo -E agentctl enroll --re-enroll'
+  );
+  assert.doesNotMatch(linux, /install\.sh/);
+
+  const windows = buildReEnrollCliCommand('windows', ' tok-123 ');
+  assert.equal(
+    windows,
+    '$env:AR_IMMS_FLEET_INVITATION_TOKEN = "tok-123"\nagentctl.exe enroll --re-enroll'
+  );
+  assert.doesNotMatch(windows, /install\.ps1/);
 });

@@ -9,10 +9,15 @@ import { useCreateFleetInvitationMutation } from '@/hooks/fleet/use-fleet-invent
 import { useFleetAssetAssociationListQuery } from '@/hooks/fleet/use-fleet-inventory-queries';
 import { isApiError } from '@/lib/utils/parseProblemResponse';
 import type { FleetAgent } from '@/types/fleet-inventory';
+import { useFleetStore } from '../../hooks/useFleetStore';
+import { useInvitationExpiryClock } from '../../hooks/useInvitationExpiryClock';
 import { evaluateTargetedReEnrollEligibility } from '../../lib/fleet-enrollment-eligibility';
+import {
+  filterInvitationsForAgent,
+  findActivePendingInvitation,
+} from '../../lib/fleet-invitation-utils';
 import { FLEET_ASSOCIATION_LIST_LIMIT } from '../../lib/fleet-ui-constants';
 import { createFleetIdempotencyKey } from '../../lib/fleet-utils';
-import { useFleetStore } from '../../hooks/useFleetStore';
 import { EnrollConfirmStep } from '../inventory/enroll-confirm-step';
 import type { MappedNodeInfo } from '../inventory/fleet-inventory-table';
 import { EnrollTokenResult } from '../inventory/enroll-token-result';
@@ -31,9 +36,10 @@ export function AgentReEnrollModal({
   const sessionInvitations = useFleetStore((s) => s.sessionInvitations);
   const addSessionInvitation = useFleetStore((s) => s.addSessionInvitation);
 
-  const [generatedInvitationId, setGeneratedInvitationId] = useState<
+  const [selectedInvitationId, setSelectedInvitationId] = useState<
     string | null
   >(null);
+  const [showConfirmStep, setShowConfirmStep] = useState(false);
 
   const associationsQuery = useFleetAssetAssociationListQuery(
     { agent_id: agent.agent_id, limit: FLEET_ASSOCIATION_LIST_LIMIT },
@@ -55,8 +61,22 @@ export function AgentReEnrollModal({
   const asset = assetQuery.data?.data ?? null;
   const rackId = asset?.current_placement?.rack_id ?? '';
   const rackQuery = useRackQuery(rackId, Boolean(rackId));
-
   const createInvitation = useCreateFleetInvitationMutation();
+
+  const agentInvitations = useMemo(
+    () =>
+      filterInvitationsForAgent(
+        sessionInvitations,
+        agent.agent_id,
+        resolvedNodeId
+      ),
+    [agent.agent_id, resolvedNodeId, sessionInvitations]
+  );
+  const nowMs = useInvitationExpiryClock(agentInvitations);
+  const activePendingInvitation = useMemo(
+    () => findActivePendingInvitation(agentInvitations, nowMs),
+    [agentInvitations, nowMs]
+  );
 
   const isChecking =
     (!agent.node?.id && associationsQuery.isLoading) ||
@@ -79,15 +99,18 @@ export function AgentReEnrollModal({
   );
 
   const activeInvitation = useMemo(() => {
-    if (!generatedInvitationId) {
-      return null;
+    if (selectedInvitationId) {
+      return (
+        agentInvitations.find(
+          (item) => item.invitation_id === selectedInvitationId
+        ) ??
+        activePendingInvitation ??
+        agentInvitations[0] ??
+        null
+      );
     }
-    return (
-      sessionInvitations.find(
-        (item) => item.invitation_id === generatedInvitationId
-      ) ?? null
-    );
-  }, [generatedInvitationId, sessionInvitations]);
+    return activePendingInvitation ?? agentInvitations[0] ?? null;
+  }, [activePendingInvitation, agentInvitations, selectedInvitationId]);
 
   const nodeName = asset?.name ?? agent.node?.name ?? nodeInfo?.name ?? 'Node';
   const placementLabel = asset?.current_placement
@@ -95,7 +118,7 @@ export function AgentReEnrollModal({
     : 'Unplaced';
 
   function handleConfirmGenerate() {
-    if (!resolvedNodeId || !eligibility.eligible) {
+    if (!resolvedNodeId || !eligibility.eligible || activePendingInvitation) {
       return;
     }
 
@@ -125,7 +148,8 @@ export function AgentReEnrollModal({
             ...(created.expires_at ? { expires_at: created.expires_at } : {}),
             created_at: new Date().toISOString(),
           });
-          setGeneratedInvitationId(created.invitation_id);
+          setSelectedInvitationId(created.invitation_id);
+          setShowConfirmStep(false);
         },
       }
     );
@@ -137,6 +161,12 @@ export function AgentReEnrollModal({
       : 'Failed to generate re-enrollment invitation.'
     : null;
 
+  const generateNewDisabledReason = activePendingInvitation
+    ? 'Cancel the active pending token before generating a new one.'
+    : !eligibility.eligible
+      ? eligibility.reasons[0]
+      : undefined;
+
   return (
     <ModalLayout
       title="Re-enroll Agent"
@@ -145,12 +175,26 @@ export function AgentReEnrollModal({
       onClose={onClose}
     >
       <div className="custom-scrollbar space-y-4 overflow-y-auto p-6">
-        {activeInvitation ? (
+        {activeInvitation && !showConfirmStep ? (
           <EnrollTokenResult
             activeInvitation={activeInvitation}
-            sessionInvitations={sessionInvitations}
-            defaultMode="re-enroll"
-            onSelectInvitation={setGeneratedInvitationId}
+            sessionInvitations={agentInvitations}
+            flow="re-enroll"
+            nowMs={nowMs}
+            alwaysShowHistory
+            defaultHistoryOpen
+            onSelectInvitation={setSelectedInvitationId}
+            onGenerateNew={() => {
+              createInvitation.reset();
+              setShowConfirmStep(true);
+            }}
+            generateNewLabel="Generate New Token"
+            generateNewDisabled={
+              Boolean(activePendingInvitation) ||
+              isChecking ||
+              !eligibility.eligible
+            }
+            generateNewDisabledReason={generateNewDisabledReason}
             onDone={onClose}
           />
         ) : isChecking ? (
@@ -191,7 +235,16 @@ export function AgentReEnrollModal({
               </div>
             </div>
 
-            <div className="flex justify-end border-t border-border pt-4">
+            <div className="flex justify-end gap-2 border-t border-border pt-4">
+              {agentInvitations.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmStep(false)}
+                  className="inline-flex h-9 cursor-pointer items-center rounded-md border border-border bg-surface-1 px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Back
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={onClose}
@@ -210,9 +263,28 @@ export function AgentReEnrollModal({
             targetAgentId={agent.agent_id.toLowerCase()}
             isPending={createInvitation.isPending}
             errorMessage={mutationErrorMessage}
-            backLabel="Cancel"
+            confirmDisabledReason={
+              activePendingInvitation
+                ? 'An active pending token already exists for this agent. Cancel it before generating a new one.'
+                : null
+            }
+            onViewActivePending={
+              activePendingInvitation
+                ? () => {
+                    setSelectedInvitationId(
+                      activePendingInvitation.invitation_id
+                    );
+                    setShowConfirmStep(false);
+                  }
+                : undefined
+            }
+            backLabel={agentInvitations.length > 0 ? 'Back' : 'Cancel'}
             confirmLabel="Confirm & Generate Token"
-            onBack={onClose}
+            onBack={() =>
+              agentInvitations.length > 0
+                ? setShowConfirmStep(false)
+                : onClose()
+            }
             onConfirm={handleConfirmGenerate}
           />
         ) : null}

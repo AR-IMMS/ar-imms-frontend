@@ -10,6 +10,8 @@ interface EnrollConfirmStepProps {
   targetAgentId?: string;
   isPending: boolean;
   errorMessage: string | null;
+  confirmDisabledReason?: string | null;
+  onViewActivePending?: () => void;
   backLabel: string;
   confirmLabel: string;
   onBack: () => void;
@@ -24,6 +26,8 @@ export function EnrollConfirmStep({
   targetAgentId,
   isPending,
   errorMessage,
+  confirmDisabledReason,
+  onViewActivePending,
   backLabel,
   confirmLabel,
   onBack,
@@ -78,6 +82,24 @@ export function EnrollConfirmStep({
         </div>
       </dl>
 
+      {confirmDisabledReason ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber/40 bg-amber/10 px-3 py-2 text-xs text-amber"
+        >
+          <span>{confirmDisabledReason}</span>
+          {onViewActivePending ? (
+            <button
+              type="button"
+              onClick={onViewActivePending}
+              className="shrink-0 cursor-pointer rounded border border-amber/40 bg-surface-1 px-2.5 py-1 font-medium text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              View active pending token
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       {errorMessage ? (
         <p
           role="alert"
@@ -99,7 +121,7 @@ export function EnrollConfirmStep({
         <button
           type="button"
           onClick={onConfirm}
-          disabled={isPending}
+          disabled={isPending || Boolean(confirmDisabledReason)}
           className="inline-flex h-9 cursor-pointer items-center rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isPending ? 'Generating…' : confirmLabel}

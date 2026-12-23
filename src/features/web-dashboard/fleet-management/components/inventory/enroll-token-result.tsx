@@ -5,6 +5,7 @@ import { Check, ChevronDown, Copy } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { useCancelFleetInvitationMutation } from '@/hooks/fleet/use-fleet-inventory-mutations';
 import { isApiError } from '@/lib/utils/parseProblemResponse';
+import { resolveEffectiveInvitationStatus } from '../../lib/fleet-invitation-utils';
 import { formatFleetTimestamp } from '../../lib/fleet-ui-constants';
 import {
   type SessionFleetInvitation,
@@ -17,23 +18,34 @@ import { EnrollSessionHistory } from './enroll-session-history';
 interface EnrollTokenResultProps {
   activeInvitation: SessionFleetInvitation;
   sessionInvitations: SessionFleetInvitation[];
-  defaultMode?: 'install' | 're-enroll';
+  flow: 'enroll' | 're-enroll';
+  nowMs: number;
+  alwaysShowHistory?: boolean;
+  defaultHistoryOpen?: boolean;
   onSelectInvitation: (_invitationId: string) => void;
-  onEnrollAnother?: () => void;
+  onGenerateNew?: () => void;
+  generateNewLabel?: string;
+  generateNewDisabled?: boolean;
+  generateNewDisabledReason?: string;
   onDone: () => void;
 }
 
 export function EnrollTokenResult({
   activeInvitation,
   sessionInvitations,
-  defaultMode = 'install',
+  flow,
+  nowMs,
+  alwaysShowHistory = false,
+  defaultHistoryOpen = false,
   onSelectInvitation,
-  onEnrollAnother,
+  onGenerateNew,
+  generateNewLabel,
+  generateNewDisabled = false,
+  generateNewDisabledReason,
   onDone,
 }: EnrollTokenResultProps) {
   const [copiedField, setCopiedField] = useState<'token' | 'cli' | null>(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
-
+  const [historyOpen, setHistoryOpen] = useState(defaultHistoryOpen);
   const updateSessionInvitationStatus = useFleetStore(
     (s) => s.updateSessionInvitationStatus
   );
@@ -55,10 +67,26 @@ export function EnrollTokenResult({
   }
 
   const token = activeInvitation.invitation_token ?? '';
-  const effectiveStatus = activeInvitation.status ?? 'PENDING';
+  const effectiveStatus = resolveEffectiveInvitationStatus(
+    activeInvitation,
+    nowMs
+  );
+  const isPending = effectiveStatus === 'PENDING';
+  const isExpired = effectiveStatus === 'EXPIRED';
   const isCancelled =
     effectiveStatus === 'REVOKED' || effectiveStatus === 'CANCELLED';
+  const statusTone = isCancelled
+    ? { text: 'text-critical', dot: 'bg-critical' }
+    : isExpired
+      ? { text: 'text-amber', dot: 'bg-amber' }
+      : { text: 'text-primary', dot: 'bg-primary' };
   const targetAgentId = activeInvitation.target_agent_id;
+  const showHistoryToggle = alwaysShowHistory
+    ? sessionInvitations.length > 0
+    : sessionInvitations.length > 1;
+  const resolvedGenerateLabel =
+    generateNewLabel ??
+    (flow === 're-enroll' ? 'Generate New Token' : 'Enroll another');
 
   return (
     <div className="space-y-5">
@@ -74,14 +102,10 @@ export function EnrollTokenResult({
                 : 'ORDINARY'}
             </span>
             <span
-              className={`inline-flex items-center gap-1.5 font-mono text-xs font-semibold ${
-                isCancelled ? 'text-critical' : 'text-primary'
-              }`}
+              className={`inline-flex items-center gap-1.5 font-mono text-xs font-semibold ${statusTone.text}`}
             >
               <span
-                className={`size-1.5 rounded-full ${
-                  isCancelled ? 'bg-critical' : 'bg-primary'
-                }`}
+                className={`size-1.5 rounded-full ${statusTone.dot}`}
                 aria-hidden="true"
               />
               {effectiveStatus}
@@ -95,9 +119,10 @@ export function EnrollTokenResult({
 
         <div className="flex shrink-0 items-center gap-2.5 text-xs">
           <span className="font-mono tabular-nums text-muted-foreground">
-            Expires {formatFleetTimestamp(activeInvitation.expires_at)}
+            {isExpired ? 'Expired' : 'Expires'}{' '}
+            {formatFleetTimestamp(activeInvitation.expires_at)}
           </span>
-          {!isCancelled ? (
+          {isPending ? (
             <button
               type="button"
               onClick={() =>
@@ -130,7 +155,7 @@ export function EnrollTokenResult({
         </p>
       ) : null}
 
-      {token && !isCancelled ? (
+      {token && isPending ? (
         <div className="space-y-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -173,8 +198,8 @@ export function EnrollTokenResult({
           </div>
 
           <EnrollCommandBox
+            flow={flow}
             token={token}
-            defaultTab={defaultMode === 're-enroll' ? 'reenroll' : 'linux'}
             copiedField={copiedField}
             onCopy={(field, value) => void handleCopy(field, value)}
           />
@@ -195,7 +220,7 @@ export function EnrollTokenResult({
       <div className="space-y-3 border-t border-border pt-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <EnrollCaSection />
-          {sessionInvitations.length > 1 ? (
+          {showHistoryToggle ? (
             <button
               type="button"
               aria-expanded={historyOpen}
@@ -213,22 +238,33 @@ export function EnrollTokenResult({
           ) : null}
         </div>
 
-        {historyOpen && sessionInvitations.length > 1 ? (
+        {historyOpen && showHistoryToggle ? (
           <EnrollSessionHistory
             activeInvitationId={activeInvitation.invitation_id}
             sessionInvitations={sessionInvitations}
+            nowMs={nowMs}
             onSelectInvitation={onSelectInvitation}
           />
         ) : null}
 
+        {generateNewDisabled && generateNewDisabledReason ? (
+          <p className="text-right text-xs text-amber">
+            {generateNewDisabledReason}
+          </p>
+        ) : null}
+
         <div className="flex items-center justify-end gap-2">
-          {onEnrollAnother ? (
+          {onGenerateNew ? (
             <button
               type="button"
-              onClick={onEnrollAnother}
-              className="inline-flex h-9 cursor-pointer items-center rounded-md border border-border bg-surface-1 px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              disabled={generateNewDisabled}
+              title={
+                generateNewDisabled ? generateNewDisabledReason : undefined
+              }
+              onClick={onGenerateNew}
+              className="inline-flex h-9 cursor-pointer items-center rounded-md border border-border bg-surface-1 px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-surface-1 disabled:hover:text-muted-foreground"
             >
-              Enroll another
+              {resolvedGenerateLabel}
             </button>
           ) : null}
           <button
