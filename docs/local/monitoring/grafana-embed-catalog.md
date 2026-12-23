@@ -119,14 +119,15 @@ Verbatim Share Embed pattern for Dashboard 3 panels:
 
 ---
 
-## 4. Future Backend Telemetry Contract Integration Guide
+## 4. Backend Telemetry Contract Integration (`asset-graph` `hostname` Binding)
 
-Backend telemetry-host resolution is decoupled into a single adapter:
-`src/features/web-dashboard/monitoring/lib/monitoring-target-resolver.ts`.
+Backend telemetry-host resolution is decoupled into two adapters:
+- `src/features/web-dashboard/monitoring/lib/asset-graph-host-matcher.ts` (`matchGraphNodeForAsset`)
+- `src/features/web-dashboard/monitoring/lib/monitoring-target-resolver.ts` (`resolveMonitoringBinding`)
 
-Currently, `resolveMonitoringBinding` falls back to `host: "$__all"` across Rack and Node views and sets `source: "default_fallback"` with a non-blocking status notice (`fallbackNotice`).
-
-When BE exposes the node/agent-to-telemetry-host mapping (for example on `AssetApiAsset`, `FleetAgentRuntime`, or a dedicated endpoint):
-1. Pass `beTelemetryHost` (and optional `beVariables`) into `resolveMonitoringBinding(...)` from `/monitoring/[rackId]/page.tsx` and `/monitoring/[rackId]/[nodeId]/page.tsx`.
-2. `resolveMonitoringBinding` automatically switches to `source: "be_contract"`, populates `var-host=<beTelemetryHost>`, clears `fallbackNotice`, and updates the toolbar badge to `Host · <beTelemetryHost>`.
-3. `mergeGrafanaVariables(tab, binding)` automatically injects `var-host` only into dashboards where `supportsHostVariable` is `true` (`host`, `containers`, `traces`) and keeps `pipeline` global (`interval=$__auto`).
+On `/monitoring/[rackId]/[nodeId]`:
+1. When the caller has `asset:read`, the page queries `GET /api/v1/asset-graph?site_id=...&room_id=...` (quietly suppressing error toasts) and matches the `GraphNode` by `asset_id` (falling back to `agent_id`, preferring `kind === 'NODE'`).
+2. When `matchedGraphNode.hostname` is populated, it is passed as `beTelemetryHost` into `resolveMonitoringBinding(...)`, switching `source` to `"be_contract"`, injecting `var-host=<hostname>`, updating the toolbar badge to `Host · <hostname>`, and clearing `fallbackNotice`.
+3. When `hostname` is `null`/absent or the caller lacks `asset:read`, `resolveMonitoringBinding` safely falls back to `host: "$__all"` (`source: "default_fallback"`).
+4. When `matchedGraphNode.asset_ref` is resolved and the caller has `monitoring:read`, the node context strip also queries firing alerts (`GET /api/v1/monitoring/alerts?asset_ref=...&status=firing`) and surfaces cross-links to `/incidents/alerts`, `/incidents`, and `/incidents/graph`.
+5. `mergeGrafanaVariables(tab, binding)` injects `var-host` only into dashboards where `supportsHostVariable` is `true` (`host`, `containers`, `traces`) and keeps `pipeline` global (`interval=$__auto`).

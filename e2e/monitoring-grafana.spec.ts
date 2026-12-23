@@ -383,4 +383,108 @@ test.describe('Grafana Embedded Infrastructure Monitoring', () => {
       page.getByRole('heading', { name: 'Running Containers per Host' })
     ).toHaveCount(0);
   });
+
+  test('Node view auto-binds Grafana var-host from Asset Graph hostname and renders firing alert cross-links', async ({
+    page,
+  }) => {
+    await setupMonitoringMocks(page);
+
+    await page.route('**/api/v1/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: {
+            ...PRINCIPAL,
+            effective_permissions: [
+              ...PRINCIPAL.effective_permissions,
+              'incident:read',
+            ],
+          },
+          meta: { request_id: 'mock-me-with-incident' },
+        }),
+      });
+    });
+
+    await page.route(/\/api\/v1\/asset-graph(?:\?.*)?$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: {
+            graph_version: 'abc123def456',
+            generated_at: '2026-12-19T08:00:00Z',
+            nodes: [
+              {
+                asset_ref: 'asset:node-01',
+                kind: 'NODE',
+                name: 'Compute Node 01',
+                site_id: SITE.id,
+                room_id: ROOM.id,
+                rack_id: RACK.id,
+                asset_id: NODE_ONE.id,
+                agent_id: NODE_ONE.agent_id,
+                hostname: 'srv-node-01',
+                lifecycle_state: 'ACTIVE',
+              },
+            ],
+            edges: [],
+          },
+          meta: { request_id: 'mock-graph' },
+        }),
+      });
+    });
+
+    await page.route(/\/api\/v1\/monitoring\/alerts(?:\?.*)?$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            {
+              alert_id: 'alt-1',
+              fingerprint: 'fp-1',
+              rule_uid: 'high_cpu',
+              signal_class: 'metric',
+              asset_ref: 'asset:node-01',
+              link_status: 'LINKED',
+              incident_id: 'inc-1',
+              severity: 'HIGH',
+              status: 'firing',
+              starts_at: '2026-12-19T07:55:00Z',
+              ends_at: null,
+              last_seen_at: '2026-12-19T08:00:00Z',
+              occurrence_count: 2,
+              labels: { host: 'srv-node-01' },
+            },
+          ],
+          pagination: { type: 'cursor', next_cursor: null },
+          meta: { request_id: 'mock-alerts' },
+        }),
+      });
+    });
+
+    await loginAsMonitoringUser(page);
+    await page.goto(`/monitoring/${RACK.id}/${NODE_ONE.id}`);
+
+    await expect(page.getByText('Host · srv-node-01')).toBeVisible();
+    const firstSrc = await page.locator('iframe').first().getAttribute('src');
+    expect(firstSrc).toContain('var-host=srv-node-01');
+
+    const nodeStrip = page.getByRole('region', { name: 'Node telemetry context' });
+    await expect(nodeStrip).toContainText('Host: srv-node-01');
+    await expect(nodeStrip).toContainText('Ref: asset:node-01');
+    await expect(nodeStrip.getByRole('link', { name: /1 firing/i })).toHaveAttribute(
+      'href',
+      '/incidents/alerts?asset_ref=asset%3Anode-01&status=firing'
+    );
+    await expect(nodeStrip.getByRole('link', { name: 'Incidents' })).toHaveAttribute(
+      'href',
+      '/incidents?asset_ref=asset%3Anode-01'
+    );
+    await expect(nodeStrip.getByRole('link', { name: 'Asset Graph' })).toHaveAttribute(
+      'href',
+      '/incidents/graph?root=asset%3Anode-01'
+    );
+  });
 });

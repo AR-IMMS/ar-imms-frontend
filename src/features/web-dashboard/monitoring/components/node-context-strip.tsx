@@ -6,9 +6,12 @@ import {
   Activity,
   AlertCircle,
   ArrowUpRight,
+  BellRing,
   Check,
   Copy,
   Cpu,
+  Network,
+  ShieldAlert,
 } from 'lucide-react';
 import { useFleetStore } from '@/features/web-dashboard/fleet-management/hooks/useFleetStore';
 import type { AssetApiReference } from '@/types/assets';
@@ -19,23 +22,36 @@ interface NodeContextStripProps {
   rackId: string;
   rackName?: string;
   roomName?: string;
+  hostname?: string | null;
+  assetRef?: string | null;
+  firingAlertCount?: number | null;
   agentRuntime?: FleetAgentRuntime;
   isLoadingRuntime?: boolean;
   canReadAssets: boolean;
   canReadFleet: boolean;
+  canReadAlerts?: boolean;
+  canReadIncidents?: boolean;
   fallbackNotice: string | null;
 }
 
-/** Compact horizontal Node, physical placement, and linked agent context strip. */
+const LINK_CHIP_CLASS =
+  'inline-flex items-center gap-1 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+/** Compact horizontal Node, physical placement, linked agent, and observability cross-link strip. */
 export function NodeContextStrip({
   asset,
   rackId,
   rackName,
   roomName,
+  hostname,
+  assetRef,
+  firingAlertCount,
   agentRuntime,
   isLoadingRuntime,
   canReadAssets,
   canReadFleet,
+  canReadAlerts = false,
+  canReadIncidents = false,
   fallbackNotice,
 }: NodeContextStripProps) {
   const [copiedField, setCopiedField] = useState<'node' | 'agent' | null>(null);
@@ -58,6 +74,7 @@ export function NodeContextStrip({
     rackName ?? rackId,
     typeof uPos === 'number' ? `U${uPos}` : undefined,
   ].filter(Boolean);
+  const encodedRef = assetRef ? encodeURIComponent(assetRef) : '';
 
   return (
     <section
@@ -89,6 +106,18 @@ export function NodeContextStrip({
             )}
           </button>
 
+          {hostname ? (
+            <span className="font-mono text-muted-foreground">
+              Host: <span className="text-foreground">{hostname}</span>
+            </span>
+          ) : null}
+
+          {assetRef ? (
+            <span className="font-mono text-muted-foreground">
+              Ref: <span className="text-foreground">{assetRef}</span>
+            </span>
+          ) : null}
+
           {asset.manufacturer_serial_number ? (
             <span className="font-mono text-muted-foreground">
               S/N:{' '}
@@ -116,7 +145,10 @@ export function NodeContextStrip({
                 {copiedField === 'agent' ? (
                   <Check className="size-3 text-success" aria-hidden="true" />
                 ) : (
-                  <Copy className="size-3 text-muted-foreground" aria-hidden="true" />
+                  <Copy
+                    className="size-3 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                 )}
               </button>
               {isLoadingRuntime ? (
@@ -126,7 +158,9 @@ export function NodeContextStrip({
                   <span
                     aria-hidden="true"
                     className={`size-2 rounded-full ${
-                      agentRuntime.live ? 'bg-success' : 'bg-muted-foreground/40'
+                      agentRuntime.live
+                        ? 'bg-success'
+                        : 'bg-muted-foreground/40'
                     }`}
                   />
                   {agentRuntime.live ? 'Live' : 'Offline'}
@@ -142,19 +176,54 @@ export function NodeContextStrip({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/monitoring?tab=pipeline"
-            className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
+          {canReadAlerts && assetRef ? (
+            <Link
+              href={`/incidents/alerts?asset_ref=${encodedRef}&status=firing`}
+              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 font-mono text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                (firingAlertCount ?? 0) > 0
+                  ? 'border-critical/45 bg-critical/10 text-critical hover:bg-critical/15'
+                  : 'border-border bg-surface-2 text-foreground hover:border-primary/50'
+              }`}
+            >
+              <BellRing className="size-3.5" aria-hidden="true" />
+              <span>
+                {firingAlertCount === null || firingAlertCount === undefined
+                  ? 'Alerts'
+                  : `${firingAlertCount} firing`}
+              </span>
+            </Link>
+          ) : null}
+
+          {canReadIncidents && assetRef ? (
+            <Link
+              href={`/incidents?asset_ref=${encodedRef}`}
+              className={LINK_CHIP_CLASS}
+            >
+              <ShieldAlert
+                className="size-3.5 text-primary"
+                aria-hidden="true"
+              />
+              <span>Incidents</span>
+            </Link>
+          ) : null}
+
+          {canReadAssets && assetRef ? (
+            <Link
+              href={`/incidents/graph?root=${encodedRef}`}
+              className={LINK_CHIP_CLASS}
+            >
+              <Network className="size-3.5 text-primary" aria-hidden="true" />
+              <span>Asset Graph</span>
+            </Link>
+          ) : null}
+
+          <Link href="/monitoring?tab=pipeline" className={LINK_CHIP_CLASS}>
             <Activity className="size-3.5 text-primary" aria-hidden="true" />
             Telemetry Pipeline
           </Link>
 
           {canReadAssets ? (
-            <Link
-              href="/assets"
-              className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
+            <Link href="/assets" className={LINK_CHIP_CLASS}>
               Assets
               <ArrowUpRight className="size-3.5" aria-hidden="true" />
             </Link>
@@ -168,7 +237,7 @@ export function NodeContextStrip({
                   .getState()
                   .setSelectedAgentId(asset.agent_id ?? null)
               }
-              className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={LINK_CHIP_CLASS}
             >
               Fleet Agent
               <ArrowUpRight className="size-3.5" aria-hidden="true" />
