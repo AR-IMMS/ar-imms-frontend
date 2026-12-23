@@ -41,6 +41,8 @@ export const ASSET_ENDPOINTS = {
     `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/retire`,
   UNRETIRE_ASSET: (assetId: string) =>
     `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/unretire`,
+  ASSET_MAINTENANCE_STATE: (assetId: string) =>
+    `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/maintenance-state`,
   ASSET_PLACEMENT: (assetId: string) =>
     `/api/v1/asset-topology/assets/${encodeURIComponent(assetId)}/placement`,
   ASSET_PLACEMENT_HISTORY: (assetId: string) =>
@@ -113,6 +115,10 @@ export const INCIDENT_ENDPOINTS = {
     `/api/v1/incidents/${encodeURIComponent(incidentId)}/dismiss`,
   SEVERITY: (incidentId: string) =>
     `/api/v1/incidents/${encodeURIComponent(incidentId)}/severity`,
+  INVESTIGATE: (incidentId: string) =>
+    `/api/v1/incidents/${encodeURIComponent(incidentId)}/investigate`,
+  FEEDBACK: (incidentId: string) =>
+    `/api/v1/incidents/${encodeURIComponent(incidentId)}/feedback`,
   TICKET_DRAFT: (incidentId: string) =>
     `/api/v1/incidents/${encodeURIComponent(incidentId)}/ticket-draft`,
   RESOLVE: (incidentId: string) =>
