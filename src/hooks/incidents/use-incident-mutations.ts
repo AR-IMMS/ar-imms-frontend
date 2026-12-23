@@ -34,8 +34,17 @@ export function useConfirmIncidentMutation() {
     }) => incidentService.confirmIncident(incidentId, payload, idempotencyKey),
     onSuccess: (detail) => {
       syncIncidentDetailCache(detail);
+      const investigationDispatched =
+        detail.status === 'INVESTIGATING' ||
+        Boolean(
+          detail.investigation_runs?.some(
+            (run) => run.status === 'REQUESTED' || run.status === 'RUNNING'
+          )
+        );
       toast.success(
-        `Incident ${detail.incident_id} confirmed — AI SRE investigation dispatched.`
+        investigationDispatched
+          ? `Incident ${detail.incident_id} confirmed — AI SRE investigation dispatched.`
+          : `Incident ${detail.incident_id} confirmed (OPEN).`
       );
     },
   });

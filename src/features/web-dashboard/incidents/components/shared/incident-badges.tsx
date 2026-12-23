@@ -8,6 +8,7 @@ import type {
   IncidentSeverity,
   IncidentStatus,
   IncidentStreamConnectionState,
+  InvestigationRunStatus,
   LinkStatus,
   SignalClass,
 } from '@/types/incident';
@@ -28,6 +29,7 @@ import {
 } from '../../lib/incident-constants';
 import {
   GRAPH_NODE_KIND_META,
+  INVESTIGATION_RUN_STATUS_META,
   MAINTENANCE_OUTCOME_META,
   MAINTENANCE_STATUS_META,
   MAINTENANCE_STEP_STATUS_META,
@@ -175,6 +177,17 @@ export function MaintenanceStepStatusBadge({
 
 export function GraphNodeKindBadge({ kind }: { kind: GraphNodeKind }) {
   const meta = GRAPH_NODE_KIND_META[kind];
+  return (
+    <span className={`${BASE_CHIP} ${meta.badgeClass}`}>{meta.label}</span>
+  );
+}
+
+export function InvestigationRunStatusBadge({
+  status,
+}: {
+  status: InvestigationRunStatus;
+}) {
+  const meta = INVESTIGATION_RUN_STATUS_META[status];
   return (
     <span className={`${BASE_CHIP} ${meta.badgeClass}`}>{meta.label}</span>
   );

@@ -6,6 +6,7 @@ import { ArrowUpRight, Play, Plus, Wrench } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { useStartMaintenanceActivityMutation } from '@/hooks/maintenance/use-maintenance-mutations';
 import {
+  isMaintenanceApiUnavailable,
   useMaintenanceActivitiesByIds,
   useMaintenanceActivitiesQuery,
 } from '@/hooks/maintenance/use-maintenance-queries';
@@ -19,8 +20,10 @@ import {
 } from '../shared/incident-badges';
 import {
   IncidentEmptyState,
+  IncidentErrorState,
   IncidentTableSkeleton,
 } from '../shared/incident-state-views';
+import { MaintenanceUnavailableNotice } from '../maintenance/maintenance-unavailable-notice';
 import { MaintenanceChecklistRunner } from '../maintenance/maintenance-checklist-runner';
 import type { MaintenanceActionModalRequest } from '../maintenance/maintenance-detail-drawer';
 import {
@@ -67,8 +70,11 @@ export function IncidentMaintenanceTab({
     return Array.from(map.values());
   }, [byIdQueries, listQuery.data?.data]);
 
+  const isBackendPending =
+    listQuery.isError && isMaintenanceApiUnavailable(listQuery.error);
   const isLoading =
-    listQuery.isLoading || byIdQueries.some((q) => q.isLoading);
+    listQuery.isLoading ||
+    (!isBackendPending && byIdQueries.some((q) => q.isLoading));
 
   const handleStart = (activityId: string) => {
     const idempotencyKey = getKeyFor(`warroom-start:${activityId}`);
@@ -90,7 +96,12 @@ export function IncidentMaintenanceTab({
         {canManageMaintenance ? (
           <button
             type="button"
-            disabled={!detail.ticket_id}
+            disabled={!detail.ticket_id || isBackendPending}
+            title={
+              isBackendPending
+                ? 'Maintenance Activities API pending backend (ISSUE-B3-05)'
+                : undefined
+            }
             onClick={onOpenCreateModal}
             className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
           >
@@ -100,7 +111,19 @@ export function IncidentMaintenanceTab({
         ) : null}
       </div>
 
-      {isLoading ? (
+      {isBackendPending ? (
+        <MaintenanceUnavailableNotice
+          onRetry={() => void listQuery.refetch()}
+          isRetrying={listQuery.isFetching}
+        />
+      ) : listQuery.isError ? (
+        <IncidentErrorState
+          error={listQuery.error}
+          fallbackMessage="Unable to load linked Maintenance Activities."
+          onRetry={() => void listQuery.refetch()}
+          isRetrying={listQuery.isFetching}
+        />
+      ) : isLoading ? (
         <IncidentTableSkeleton rows={3} />
       ) : activities.length === 0 ? (
         <IncidentEmptyState

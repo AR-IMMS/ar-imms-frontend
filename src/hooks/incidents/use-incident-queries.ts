@@ -41,7 +41,8 @@ export function useIncidentDetailQuery(
 export function useNormalizedAlertsQuery(
   params: ListNormalizedAlertsParams = {},
   enabled = true,
-  refetchInterval?: number | false
+  refetchInterval?: number | false,
+  suppressErrorToast = false
 ) {
   return useQuery({
     queryKey: queryKeys.monitoringAlerts.list(params),
@@ -49,5 +50,6 @@ export function useNormalizedAlertsQuery(
     enabled,
     staleTime: DEFAULT_INCIDENT_STALE_TIME,
     refetchInterval,
+    ...(suppressErrorToast ? { meta: { suppressErrorToast: true } } : {}),
   });
 }

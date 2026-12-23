@@ -8,6 +8,33 @@ import type {
   GraphEdgeKind,
   GraphNodeKind,
 } from '@/types/asset-graph';
+import type { InvestigationRunStatus } from '@/types/incident';
+
+export const INVESTIGATION_RUN_STATUS_META: Record<
+  InvestigationRunStatus,
+  { label: string; badgeClass: string }
+> = {
+  REQUESTED: {
+    label: 'Requested',
+    badgeClass: 'border-primary/40 bg-primary/10 text-primary',
+  },
+  RUNNING: {
+    label: 'Running',
+    badgeClass: 'border-amber/40 bg-amber/12 text-amber',
+  },
+  COMPLETED: {
+    label: 'Completed',
+    badgeClass: 'border-neon-green/40 bg-neon-green/12 text-neon-green',
+  },
+  FAILED: {
+    label: 'Failed',
+    badgeClass: 'border-critical/40 bg-critical/12 text-critical',
+  },
+  TIMED_OUT: {
+    label: 'Timed Out',
+    badgeClass: 'border-critical/40 bg-critical/12 text-critical',
+  },
+};
 
 export const MAINTENANCE_STATUS_META: Record<
   MaintenanceStatus,

@@ -11,7 +11,12 @@ export const INCIDENT_STATUSES = [
 
 export type IncidentStatus = (typeof INCIDENT_STATUSES)[number];
 
-export const INCIDENT_SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
+export const INCIDENT_SEVERITIES = [
+  'CRITICAL',
+  'HIGH',
+  'MEDIUM',
+  'LOW',
+] as const;
 
 export type IncidentSeverity = (typeof INCIDENT_SEVERITIES)[number];
 
@@ -45,6 +50,25 @@ export type CoverageStatus = (typeof COVERAGE_STATUSES)[number];
 export const CHECKLIST_RISK_LEVELS = ['LOW', 'MEDIUM', 'HIGH'] as const;
 
 export type ChecklistRisk = (typeof CHECKLIST_RISK_LEVELS)[number];
+
+export const INVESTIGATION_RUN_STATUSES = [
+  'REQUESTED',
+  'RUNNING',
+  'COMPLETED',
+  'FAILED',
+  'TIMED_OUT',
+] as const;
+
+export type InvestigationRunStatus =
+  (typeof INVESTIGATION_RUN_STATUSES)[number];
+
+export interface InvestigationRun {
+  investigation_id: string;
+  status: InvestigationRunStatus;
+  requested_at: string;
+  completed_at?: string | null;
+  failure_code?: string | null;
+}
 
 export const AI_SRE_GUARDRAILS = {
   READ_ONLY: true,
@@ -131,6 +155,7 @@ export interface IncidentDetail extends IncidentSummary {
   alerts: NormalizedAlert[];
   blast_radius_asset_refs: string[];
   investigations: InvestigationReport[];
+  investigation_runs?: InvestigationRun[];
   maintenance_activity_ids: string[];
 }
 
@@ -190,10 +215,15 @@ export interface CloseIncidentRequest {
   closure_note?: string;
 }
 
+export const INCIDENT_SSE_HEARTBEAT_EVENT = 'heartbeat' as const;
+
 export const INCIDENT_SSE_EVENT_TYPES = [
   'incident.candidate_created',
   'incident.status_changed',
+  'incident.investigation_requested',
+  'incident.investigation_started',
   'incident.investigation_ready',
+  'incident.investigation_failed',
   'incident.recovery_observed',
 ] as const;
 
@@ -201,8 +231,11 @@ export type IncidentSseEventType = (typeof INCIDENT_SSE_EVENT_TYPES)[number];
 
 export interface IncidentSseEvent {
   id: string | null;
-  event: IncidentSseEventType | string;
+  event: IncidentSseEventType | typeof INCIDENT_SSE_HEARTBEAT_EVENT | string;
+  event_id?: string;
   incident_id: string | null;
+  investigation_id?: string;
+  failure_code?: string;
   status?: IncidentStatus | string;
   severity?: IncidentSeverity | string;
   occurred_at?: string;
@@ -211,8 +244,4 @@ export interface IncidentSseEvent {
 }
 
 export type IncidentStreamConnectionState =
-  | 'connecting'
-  | 'live'
-  | 'reconnecting'
-  | 'fallback'
-  | 'closed';
+  'connecting' | 'live' | 'reconnecting' | 'fallback' | 'closed';

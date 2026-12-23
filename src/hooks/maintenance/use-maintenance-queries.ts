@@ -1,9 +1,15 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/react-query/query-keys';
+import { isApiError } from '@/lib/utils/parseProblemResponse';
 import { maintenanceService } from '@/services/maintenance/maintenance-service';
 import type { ListMaintenanceActivitiesParams } from '@/types/maintenance';
 
 const DEFAULT_MAINTENANCE_STALE_TIME = 10_000;
+
+/** Returns true when core-backend has not implemented /api/v1/maintenance-activities* yet (404/501). */
+export function isMaintenanceApiUnavailable(error: unknown): boolean {
+  return isApiError(error) && (error.status === 404 || error.status === 501);
+}
 
 export function useMaintenanceActivitiesQuery(
   params: ListMaintenanceActivitiesParams = {},
@@ -14,6 +20,7 @@ export function useMaintenanceActivitiesQuery(
     queryFn: () => maintenanceService.listActivities(params),
     enabled,
     staleTime: DEFAULT_MAINTENANCE_STALE_TIME,
+    meta: { suppressErrorToast: true },
   });
 }
 
@@ -28,6 +35,7 @@ export function useMaintenanceActivityDetailQuery(
     queryFn: () => maintenanceService.getActivity(normalizedId),
     enabled: enabled && normalizedId.length > 0,
     staleTime: DEFAULT_MAINTENANCE_STALE_TIME,
+    meta: { suppressErrorToast: true },
   });
 }
 
@@ -45,6 +53,7 @@ export function useMaintenanceActivitiesByIds(
       queryFn: () => maintenanceService.getActivity(activityId),
       enabled,
       staleTime: DEFAULT_MAINTENANCE_STALE_TIME,
+      meta: { suppressErrorToast: true },
     })),
   });
 }

@@ -1,28 +1,29 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { ArrowLeft, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import CopyableUserId from '@/components/common/copyable-user-id';
+import { ArrowLeft, Plus, RefreshCw } from 'lucide-react';
+import {
+  useDefaultDataCenterQuery,
+  useRoomsQuery,
+  useSitesQuery,
+} from '@/hooks/asset/use-asset-topology-queries';
 import { useDeleteAssetGraphRelationMutation } from '@/hooks/asset-graph/use-asset-graph-mutations';
 import { useAssetGraphSnapshotQuery } from '@/hooks/asset-graph/use-asset-graph-queries';
 import { useIncidentPermissions } from '@/hooks/incidents/use-incident-permissions';
 import type { GraphEdge, GraphNode } from '@/types/asset-graph';
 import { INCIDENT_ROUTES } from '../../lib/incident-constants';
 import {
-  GRAPH_EDGE_EVIDENCE_LABEL,
-  GRAPH_EDGE_KIND_LABEL,
-} from '../../lib/incident-domain-constants';
-import {
   formatUtcTimestamp,
   shortDigest,
   toUtcIsoFromLocalDatetime,
 } from '../../lib/incident-formatters';
-import { GraphNodeKindBadge } from '../shared/incident-badges';
 import {
   IncidentErrorState,
   IncidentTableSkeleton,
 } from '../shared/incident-state-views';
+import { AssetGraphSnapshotTables } from './asset-graph-snapshot-tables';
 import { BlastRadiusExplorer } from './blast-radius-explorer';
 import { CreateAssetRelationModal } from './create-relation-modal';
 
@@ -30,12 +31,29 @@ const EMPTY_NODES: GraphNode[] = [];
 const EMPTY_EDGES: GraphEdge[] = [];
 
 export default function AssetGraphWorkspaceView() {
+  const searchParams = useSearchParams();
   const permissions = useIncidentPermissions();
-  const [siteId, setSiteId] = useState('');
-  const [roomId, setRoomId] = useState('');
+  const [siteId, setSiteId] = useState(() => searchParams.get('site_id') ?? '');
+  const [roomId, setRoomId] = useState(() => searchParams.get('room_id') ?? '');
   const [atLocal, setAtLocal] = useState('');
-  const [selectedRootRef, setSelectedRootRef] = useState<string | null>(null);
+  const [selectedRootRef, setSelectedRootRef] = useState<string | null>(
+    () => searchParams.get('root') || null
+  );
   const [createOpen, setCreateOpen] = useState(false);
+
+  const dcQuery = useDefaultDataCenterQuery(permissions.canReadAssetGraph);
+  const dcId = dcQuery.data?.data?.id ?? '';
+  const sitesQuery = useSitesQuery(dcId, undefined, Boolean(dcId));
+  const roomsQuery = useRoomsQuery(siteId, undefined, Boolean(siteId));
+
+  const siteOptions = useMemo(
+    () => sitesQuery.data?.data ?? [],
+    [sitesQuery.data?.data]
+  );
+  const roomOptions = useMemo(
+    () => roomsQuery.data?.data ?? [],
+    [roomsQuery.data?.data]
+  );
 
   const snapshotParams = useMemo(() => {
     const atIso = toUtcIsoFromLocalDatetime(atLocal);
@@ -108,22 +126,59 @@ export default function AssetGraphWorkspaceView() {
 
       <div className="custom-scrollbar flex-1 space-y-5 overflow-y-auto p-5">
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="text"
-            aria-label="Filter graph by site_id"
-            value={siteId}
-            onChange={(e) => setSiteId(e.target.value)}
-            placeholder="site_id…"
-            className="h-9 w-40 rounded-md border border-input bg-surface-1 px-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground"
-          />
-          <input
-            type="text"
-            aria-label="Filter graph by room_id"
-            value={roomId}
-            onChange={(e) => setRoomId(e.target.value)}
-            placeholder="room_id…"
-            className="h-9 w-40 rounded-md border border-input bg-surface-1 px-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground"
-          />
+          {siteOptions.length > 0 ? (
+            <select
+              aria-label="Filter graph by site"
+              value={siteId}
+              onChange={(e) => {
+                setSiteId(e.target.value);
+                setRoomId('');
+              }}
+              className="h-9 rounded-md border border-input bg-surface-1 px-2.5 text-xs text-foreground"
+            >
+              <option value="">Site: All</option>
+              {siteOptions.map((site) => (
+                <option key={site.id} value={site.id}>
+                  {site.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="text"
+              aria-label="Filter graph by site_id"
+              value={siteId}
+              onChange={(e) => setSiteId(e.target.value)}
+              placeholder="site_id…"
+              className="h-9 w-40 rounded-md border border-input bg-surface-1 px-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground"
+            />
+          )}
+
+          {roomOptions.length > 0 ? (
+            <select
+              aria-label="Filter graph by room"
+              value={roomId}
+              onChange={(e) => setRoomId(e.target.value)}
+              className="h-9 rounded-md border border-input bg-surface-1 px-2.5 text-xs text-foreground"
+            >
+              <option value="">Room: All</option>
+              {roomOptions.map((room) => (
+                <option key={room.id} value={room.id}>
+                  {room.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="text"
+              aria-label="Filter graph by room_id"
+              value={roomId}
+              onChange={(e) => setRoomId(e.target.value)}
+              placeholder="room_id…"
+              className="h-9 w-40 rounded-md border border-input bg-surface-1 px-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground"
+            />
+          )}
+
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <span>Snapshot at (Local → UTC):</span>
             <input
@@ -164,83 +219,16 @@ export default function AssetGraphWorkspaceView() {
               onSelectAssetRef={setSelectedRootRef}
             />
 
-            <section className="overflow-hidden rounded-lg border border-border bg-surface-1">
-              <header className="flex items-center justify-between border-b border-border bg-surface-2 px-4 py-2.5">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-                  Snapshot Nodes ({nodes.length}) & Edges ({edges.length})
-                </h2>
-              </header>
-              <div className="custom-scrollbar max-h-72 overflow-auto">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead className="sticky top-0 bg-surface-2 font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    <tr className="border-b border-border">
-                      <th className="px-3 py-2">Source</th>
-                      <th className="px-3 py-2">Relation</th>
-                      <th className="px-3 py-2">Target</th>
-                      <th className="px-3 py-2">Evidence</th>
-                      <th className="px-3 py-2 text-right">Weight</th>
-                      <th className="px-3 py-2 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border font-mono">
-                    {edges.map((edge) => {
-                      const srcNode = nodes.find(
-                        (n) => n.asset_ref === edge.src_asset_ref
-                      );
-                      return (
-                        <tr key={edge.edge_id} className="hover:bg-surface-2/50">
-                          <td className="px-3 py-2 text-foreground">
-                            <div className="flex items-center gap-2">
-                              {srcNode ? (
-                                <GraphNodeKindBadge kind={srcNode.kind} />
-                              ) : null}
-                              <span>{edge.src_asset_ref}</span>
-                            </div>
-                          </td>
-                          <td className="px-3 py-2 text-primary">
-                            {GRAPH_EDGE_KIND_LABEL[edge.kind]}
-                          </td>
-                          <td className="px-3 py-2 text-foreground">
-                            {edge.dst_asset_ref}
-                          </td>
-                          <td className="px-3 py-2 text-muted-foreground">
-                            {GRAPH_EDGE_EVIDENCE_LABEL[edge.evidence]}
-                          </td>
-                          <td className="px-3 py-2 text-right tabular-nums text-foreground">
-                            {edge.weight}
-                          </td>
-                          <td className="px-3 py-2 text-right">
-                            {permissions.canManageAssetGraph &&
-                            edge.relation_id ? (
-                              <button
-                                type="button"
-                                disabled={deleteRelationMutation.isPending}
-                                onClick={() =>
-                                  deleteRelationMutation.mutate(
-                                    edge.relation_id!
-                                  )
-                                }
-                                aria-label={`Delete relation ${edge.relation_id}`}
-                                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded border border-critical/35 bg-critical/10 px-2 text-xs text-critical hover:bg-critical/15 disabled:opacity-50"
-                              >
-                                <Trash2 className="size-3" />
-                                <span>Delete</span>
-                              </button>
-                            ) : (
-                              <CopyableUserId
-                                value={edge.edge_id}
-                                size="xs"
-                                className="justify-end"
-                              />
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </section>
+            <AssetGraphSnapshotTables
+              nodes={nodes}
+              edges={edges}
+              canManageAssetGraph={permissions.canManageAssetGraph}
+              isDeleting={deleteRelationMutation.isPending}
+              onDeleteRelation={(relationId) =>
+                deleteRelationMutation.mutate(relationId)
+              }
+              onSelectRootRef={setSelectedRootRef}
+            />
           </>
         )}
       </div>

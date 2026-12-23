@@ -48,6 +48,7 @@ export interface IncidentMockState {
   role: IamRoleCode;
   permissions: IamPermissionCode[];
   injectIncidentsError: number | null;
+  injectMaintenanceError: number | null;
   incidents: Record<string, IncidentDetail>;
   alerts: NormalizedAlert[];
   maintenance: Record<string, MaintenanceActivity>;
@@ -221,6 +222,15 @@ export function createInitialIncidentMockState(): IncidentMockState {
         },
       },
     ],
+    investigation_runs: [
+      {
+        investigation_id: 'inv_01J9M0K9R1',
+        status: 'COMPLETED',
+        requested_at: '2026-12-12T10:05:15Z',
+        completed_at: '2026-12-12T10:05:30Z',
+        failure_code: null,
+      },
+    ],
     maintenance_activity_ids: ['maint_01J9M0P5X1'],
   };
 
@@ -242,6 +252,15 @@ export function createInitialIncidentMockState(): IncidentMockState {
     alerts: [],
     blast_radius_asset_refs: ['workload:srv-db-01:postgres', 'asset:srv-db-01'],
     investigations: [],
+    investigation_runs: [
+      {
+        investigation_id: 'inv_01J9M0FAIL1',
+        status: 'FAILED',
+        requested_at: '2026-12-12T09:31:00Z',
+        completed_at: '2026-12-12T09:32:00Z',
+        failure_code: 'UPSTREAM_TIMEOUT',
+      },
+    ],
     maintenance_activity_ids: ['maint_01J9M0P5X1'],
   };
 
@@ -414,6 +433,7 @@ export function createInitialIncidentMockState(): IncidentMockState {
     role: 'OPERATOR',
     permissions: [...FULL_INCIDENT_PERMISSIONS],
     injectIncidentsError: null,
+    injectMaintenanceError: null,
     incidents: {
       [inc1.incident_id]: inc1,
       [inc2.incident_id]: inc2,
@@ -573,8 +593,11 @@ export async function installIncidentMocks(
           start(controller) {
             const payload =
               'id: evt_01\n' +
+              'event: heartbeat\n' +
+              'data: {"ts":"2026-12-12T10:12:00Z"}\n\n' +
+              'id: evt_02\n' +
               'event: incident.investigation_ready\n' +
-              'data: {"incident_id":"inc_01J9M0K2A1","status":"INVESTIGATING","severity":"HIGH","occurred_at":"2026-12-12T10:12:00Z"}\n\n';
+              'data: {"event_id":"evt_02","incident_id":"inc_01J9M0K2A1","investigation_id":"inv_01J9M0K9R1","status":"INVESTIGATING","severity":"HIGH","occurred_at":"2026-12-12T10:12:00Z"}\n\n';
             controller.enqueue(encoder.encode(payload));
             init?.signal?.addEventListener('abort', () => {
               try {
@@ -864,6 +887,23 @@ export async function installIncidentMocks(
     const method = req.method();
 
     if (pathname === '/api/v1/maintenance-activities' && method === 'GET') {
+      if (state.injectMaintenanceError) {
+        const status = state.injectMaintenanceError;
+        await route.fulfill({
+          status,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({
+            type: 'about:blank',
+            title: status === 501 ? 'Not Implemented' : 'Not Found',
+            status,
+            detail: 'Maintenance Activities controller not yet implemented (ISSUE-B3-05).',
+            instance: pathname,
+            code: status === 501 ? 'NOT_IMPLEMENTED' : 'RESOURCE_NOT_FOUND',
+            request_id: 'req-maint-unimpl',
+          }),
+        });
+        return;
+      }
       const statusParam = url.searchParams.get('status');
       const incParam = url.searchParams.get('incident_id');
       const ticketParam = url.searchParams.get('ticket_id');

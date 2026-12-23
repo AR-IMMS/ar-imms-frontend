@@ -1,11 +1,11 @@
 import { handleAuthError } from '@/lib/auth/auth-handlers';
 import { INCIDENT_ENDPOINTS } from '@/lib/react-query/api-endpoint';
-import { isRecord } from '@/lib/utils/parseProblemResponse';
 import { useAuthStore } from '@/stores/auth-store';
 import type {
   IncidentSseEvent,
   IncidentStreamConnectionState,
 } from '@/types/incident';
+import { parseSseBlock } from './incident-stream-parser';
 
 const RECONNECT_DELAYS_MS = [1_000, 2_000, 5_000, 15_000, 30_000] as const;
 
@@ -35,69 +35,6 @@ function resolveStreamUrl(): string {
     : INCIDENT_ENDPOINTS.STREAM;
 }
 
-function parseSseBlock(block: string): IncidentSseEvent | null {
-  const lines = block.split(/\r?\n/);
-  let id: string | null = null;
-  let eventName = 'message';
-  const dataLines: string[] = [];
-
-  for (const rawLine of lines) {
-    if (!rawLine || rawLine.startsWith(':')) {
-      continue;
-    }
-    const colonIndex = rawLine.indexOf(':');
-    const field = colonIndex === -1 ? rawLine : rawLine.slice(0, colonIndex);
-    const rawValue =
-      colonIndex === -1 ? '' : rawLine.slice(colonIndex + 1).replace(/^ /, '');
-
-    if (field === 'id') {
-      id = rawValue;
-    } else if (field === 'event') {
-      eventName = rawValue || 'message';
-    } else if (field === 'data') {
-      dataLines.push(rawValue);
-    }
-  }
-
-  if (dataLines.length === 0 && !id && eventName === 'message') {
-    return null;
-  }
-
-  const rawData = dataLines.join('\n');
-  let parsed: Record<string, unknown> | null = null;
-  if (rawData) {
-    try {
-      const candidate: unknown = JSON.parse(rawData);
-      if (isRecord(candidate)) {
-        parsed = candidate;
-      }
-    } catch {
-      parsed = null;
-    }
-  }
-
-  return {
-    id,
-    event: eventName,
-    incident_id:
-      parsed && typeof parsed.incident_id === 'string'
-        ? parsed.incident_id
-        : null,
-    status:
-      parsed && typeof parsed.status === 'string' ? parsed.status : undefined,
-    severity:
-      parsed && typeof parsed.severity === 'string'
-        ? parsed.severity
-        : undefined,
-    occurred_at:
-      parsed && typeof parsed.occurred_at === 'string'
-        ? parsed.occurred_at
-        : undefined,
-    rawData,
-    receivedAt: new Date().toISOString(),
-  };
-}
-
 export function subscribeIncidentStream({
   lastEventId: initialLastEventId = null,
   onEvent,
@@ -108,6 +45,15 @@ export function subscribeIncidentStream({
   let attempt = 0;
   let lastEventId = initialLastEventId;
   let reconnectTimer: number | null = null;
+
+  const stopStream = () => {
+    stopped = true;
+    if (reconnectTimer !== null) {
+      window.clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    onStateChange?.('closed');
+  };
 
   const scheduleReconnect = () => {
     if (stopped) return;
@@ -145,12 +91,26 @@ export function subscribeIncidentStream({
         signal: abortController.signal,
       });
 
-      if (response.status === 401 && allowAuthRetry) {
-        await handleAuthError({
-          status: 401,
-          code: 'UNAUTHORIZED',
-          message: 'Session expired while listening to incident stream.',
-        });
+      if (response.status === 403) {
+        stopStream();
+        return;
+      }
+
+      if (response.status === 401) {
+        if (!allowAuthRetry) {
+          stopStream();
+          return;
+        }
+        try {
+          await handleAuthError({
+            status: 401,
+            code: 'UNAUTHORIZED',
+            message: 'Session expired while listening to incident stream.',
+          });
+        } catch {
+          stopStream();
+          return;
+        }
         if (!stopped) {
           await connect(false);
         }
@@ -205,11 +165,7 @@ export function subscribeIncidentStream({
   void connect();
 
   return () => {
-    stopped = true;
-    if (reconnectTimer !== null) {
-      window.clearTimeout(reconnectTimer);
-    }
+    stopStream();
     abortController.abort();
-    onStateChange?.('closed');
   };
 }

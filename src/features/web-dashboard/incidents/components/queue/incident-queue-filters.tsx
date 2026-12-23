@@ -34,6 +34,27 @@ export const INITIAL_INCIDENT_FILTERS: IncidentQueueFiltersValue = {
   search: '',
 };
 
+export function parseInitialIncidentFilters(
+  searchParams: URLSearchParams
+): IncidentQueueFiltersValue {
+  const rawStatus = searchParams.get('status');
+  const rawSeverity = searchParams.get('severity');
+  return {
+    ...INITIAL_INCIDENT_FILTERS,
+    status:
+      rawStatus && (INCIDENT_STATUSES as readonly string[]).includes(rawStatus)
+        ? (rawStatus as IncidentStatus)
+        : 'ALL',
+    severity:
+      rawSeverity &&
+      (INCIDENT_SEVERITIES as readonly string[]).includes(rawSeverity)
+        ? (rawSeverity as IncidentSeverity)
+        : 'ALL',
+    siteId: searchParams.get('site_id') ?? '',
+    assetRef: searchParams.get('asset_ref') ?? '',
+  };
+}
+
 export function toListIncidentsParams(
   filters: IncidentQueueFiltersValue
 ): Omit<ListIncidentsParams, 'cursor' | 'page_size'> {

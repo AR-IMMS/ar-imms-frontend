@@ -1,11 +1,15 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { GitFork } from 'lucide-react';
+import { ArrowUpRight, GitFork } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { useAssetBlastRadiusQuery } from '@/hooks/asset-graph/use-asset-graph-queries';
 import type { GraphNode } from '@/types/asset-graph';
-import { GRAPH_EDGE_EVIDENCE_LABEL, GRAPH_EDGE_KIND_LABEL } from '../../lib/incident-domain-constants';
+import {
+  GRAPH_EDGE_EVIDENCE_LABEL,
+  GRAPH_EDGE_KIND_LABEL,
+} from '../../lib/incident-domain-constants';
 import { shortDigest } from '../../lib/incident-formatters';
 import { GraphNodeKindBadge } from '../shared/incident-badges';
 import {
@@ -30,8 +34,13 @@ export function BlastRadiusExplorer({
   const [depth, setDepth] = useState<number>(2);
   const [localSelectedRef, setLocalSelectedRef] = useState<string | null>(null);
 
-  const selectedRef = focusedAssetRef ?? localSelectedRef ?? rootAssetRef ?? null;
-  const query = useAssetBlastRadiusQuery(rootAssetRef, depth, Boolean(rootAssetRef));
+  const selectedRef =
+    focusedAssetRef ?? localSelectedRef ?? rootAssetRef ?? null;
+  const query = useAssetBlastRadiusQuery(
+    rootAssetRef,
+    depth,
+    Boolean(rootAssetRef)
+  );
 
   const hopMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -152,7 +161,18 @@ export function BlastRadiusExplorer({
                     {selectedNode.name}
                   </span>
                 </div>
-                <CopyableUserId value={selectedNode.asset_ref} size="xs" />
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedNode.rack_id && selectedNode.asset_id ? (
+                    <Link
+                      href={`/monitoring/${encodeURIComponent(selectedNode.rack_id)}/${encodeURIComponent(selectedNode.asset_id)}`}
+                      className="inline-flex items-center gap-1 rounded border border-border bg-surface-2 px-2 py-0.5 text-xs font-medium text-primary hover:border-primary/50"
+                    >
+                      <span>Open Monitoring</span>
+                      <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                    </Link>
+                  ) : null}
+                  <CopyableUserId value={selectedNode.asset_ref} size="xs" />
+                </div>
               </div>
               <dl className="mt-2.5 grid grid-cols-2 gap-3 sm:grid-cols-4 font-mono">
                 <div>
@@ -182,6 +202,20 @@ export function BlastRadiusExplorer({
                   </dd>
                 </div>
               </dl>
+              {selectedNode.labels &&
+              Object.keys(selectedNode.labels).length > 0 ? (
+                <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-border pt-2.5">
+                  {Object.entries(selectedNode.labels).map(([key, value]) => (
+                    <span
+                      key={key}
+                      className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-foreground"
+                    >
+                      <span className="text-muted-foreground">{key}=</span>
+                      {value}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
             </div>
           ) : null}
 

@@ -1,13 +1,22 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { useCursorPagination } from '@/features/web-dashboard/fleet-management/hooks/useCursorPagination';
 import { useIncidentPermissions } from '@/hooks/incidents/use-incident-permissions';
 import { useNormalizedAlertsQuery } from '@/hooks/incidents/use-incident-queries';
 import { useIncidentEventStream } from '@/hooks/incidents/use-incident-stream';
-import type { NormalizedAlert } from '@/types/incident';
+import {
+  ALERT_STATUSES,
+  LINK_STATUSES,
+  SIGNAL_CLASSES,
+  type AlertStatus,
+  type LinkStatus,
+  type NormalizedAlert,
+  type SignalClass,
+} from '@/types/incident';
 import {
   INCIDENT_FALLBACK_POLL_MS,
   INCIDENT_PAGE_SIZE,
@@ -26,10 +35,32 @@ import { NormalizedAlertsTable } from './normalized-alerts-table';
 const EMPTY_ALERTS: NormalizedAlert[] = [];
 
 export default function NormalizedAlertsView() {
+  const searchParams = useSearchParams();
   const permissions = useIncidentPermissions();
-  const [filters, setFilters] = useState<NormalizedAlertsFiltersValue>(
-    INITIAL_ALERT_FILTERS
-  );
+  const [filters, setFilters] = useState<NormalizedAlertsFiltersValue>(() => {
+    const rawStatus = searchParams.get('status');
+    const rawLinkStatus = searchParams.get('link_status');
+    const rawSignalClass = searchParams.get('signal_class');
+    return {
+      ...INITIAL_ALERT_FILTERS,
+      status:
+        rawStatus && (ALERT_STATUSES as readonly string[]).includes(rawStatus)
+          ? (rawStatus as AlertStatus)
+          : 'ALL',
+      linkStatus:
+        rawLinkStatus &&
+        (LINK_STATUSES as readonly string[]).includes(rawLinkStatus)
+          ? (rawLinkStatus as LinkStatus)
+          : 'ALL',
+      signalClass:
+        rawSignalClass &&
+        (SIGNAL_CLASSES as readonly string[]).includes(rawSignalClass)
+          ? (rawSignalClass as SignalClass)
+          : 'ALL',
+      assetRef: searchParams.get('asset_ref') ?? '',
+      incidentId: searchParams.get('incident_id') ?? '',
+    };
+  });
   const pagination = useCursorPagination();
   const stream = useIncidentEventStream(permissions.canReadIncidents);
 
@@ -79,7 +110,13 @@ export default function NormalizedAlertsView() {
           <h1 className="text-base font-semibold tracking-tight text-foreground text-balance">
             Normalized Alerts
           </h1>
-          <SseStatusPill state={stream.connectionState} />
+          {permissions.canReadIncidents ? (
+            <SseStatusPill state={stream.connectionState} />
+          ) : (
+            <span className="inline-flex items-center rounded border border-border bg-surface-2 px-2 py-0.5 font-mono text-xs text-muted-foreground">
+              Manual Refresh
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-4">
@@ -87,7 +124,9 @@ export default function NormalizedAlertsView() {
             <span>
               Firing:{' '}
               <strong
-                className={firingCount > 0 ? 'text-critical' : 'text-foreground'}
+                className={
+                  firingCount > 0 ? 'text-critical' : 'text-foreground'
+                }
               >
                 {firingCount}
               </strong>

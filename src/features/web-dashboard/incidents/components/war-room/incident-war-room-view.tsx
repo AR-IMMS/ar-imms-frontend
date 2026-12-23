@@ -4,6 +4,10 @@ import { useState } from 'react';
 import { useIncidentPermissions } from '@/hooks/incidents/use-incident-permissions';
 import { useIncidentDetailQuery } from '@/hooks/incidents/use-incident-queries';
 import { useIncidentEventStream } from '@/hooks/incidents/use-incident-stream';
+import {
+  isMaintenanceApiUnavailable,
+  useMaintenanceActivitiesQuery,
+} from '@/hooks/maintenance/use-maintenance-queries';
 import type {
   IncidentTicketDraft,
   InvestigationChecklistDraftItem,
@@ -38,7 +42,10 @@ import {
 
 type WarRoomModal =
   | WarRoomHeaderModalAction
-  | { type: 'create-maintenance'; draftSteps?: InvestigationChecklistDraftItem[] };
+  | {
+      type: 'create-maintenance';
+      draftSteps?: InvestigationChecklistDraftItem[];
+    };
 
 export default function IncidentWarRoomView({
   incidentId,
@@ -70,6 +77,13 @@ export default function IncidentWarRoomView({
   );
 
   const detail = detailQuery.data;
+  const maintenanceProbeQuery = useMaintenanceActivitiesQuery(
+    { incident_id: detail?.incident_id },
+    Boolean(detail && permissions.canReadMaintenance)
+  );
+  const maintenanceUnavailable =
+    maintenanceProbeQuery.isError &&
+    isMaintenanceApiUnavailable(maintenanceProbeQuery.error);
   const actions = detail
     ? getAllowedIncidentActions(detail.status, permissions.canManageIncidents)
     : null;
@@ -143,6 +157,7 @@ export default function IncidentWarRoomView({
                   <AiInvestigationTab
                     detail={detail}
                     canManageMaintenance={permissions.canManageMaintenance}
+                    maintenanceUnavailable={maintenanceUnavailable}
                     onJumpToAsset={jumpToBlastRadiusNode}
                     onCreateMaintenanceFromDraft={(draftSteps) =>
                       setModal({ type: 'create-maintenance', draftSteps })
@@ -180,7 +195,9 @@ export default function IncidentWarRoomView({
                 canReadTickets={permissions.canReadTickets}
                 canCreateTickets={permissions.canCreateTickets}
                 canPrepareTicketDraft={Boolean(actions?.canPrepareTicketDraft)}
-                onOpenTicketDraftModal={() => setModal({ type: 'ticket-draft' })}
+                onOpenTicketDraftModal={() =>
+                  setModal({ type: 'ticket-draft' })
+                }
               />
             </div>
           </>

@@ -45,10 +45,26 @@ test('Incidents full E2E lifecycle: Queue -> War Room -> AI SRE -> Blast Radius 
   await page.waitForURL('**/incidents/inc_01J9M0K2A1');
 
   await expect(page.getByText('READ-ONLY PROVENANCE')).toBeVisible();
+  await expect(page.getByText('AI SRE Investigation Runs')).toBeVisible();
   await expect(page.getByText(/Staleness > 90s is NOT Healthy/i)).toBeVisible();
   await expect(page.getByText('pdu:pdu-a1 · power_draw_watts')).toBeVisible();
   await expect(page.getByText('89%')).toBeVisible();
+  await expect(page.getByText('heartbeat')).toHaveCount(0);
 
+  // Dismiss any overlapping top-right toast before clicking header action buttons.
+  const dismissToasts = async () => {
+    const closeBtns = page.locator('[data-sonner-toast] [data-close-button]');
+    while ((await closeBtns.count()) > 0) {
+      await closeBtns.first().click({ force: true }).catch(() => {});
+      break;
+    }
+    const toastItem = page.locator('[data-sonner-toast]').first();
+    if (await toastItem.isVisible().catch(() => false)) {
+      await toastItem.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
+    }
+  };
+
+  await dismissToasts();
   await page.getByRole('button', { name: 'Override Severity' }).click();
   await page.getByLabel('New Effective Severity *').selectOption('CRITICAL');
   await page
@@ -92,6 +108,13 @@ test('Incidents full E2E lifecycle: Queue -> War Room -> AI SRE -> Blast Radius 
     .getByRole('button', { name: 'Declare Relation' })
     .click();
   await expect(page.getByText('Relation depends_on declared')).toBeVisible();
+  await page.getByRole('tab', { name: /Nodes \(/i }).click();
+  await expect(page.getByText('srv-win-01.lab.local')).toBeVisible();
+  await page.getByRole('tab', { name: /Edges \(/i }).click();
+  const deleteBtn = page.getByRole('button', { name: /Delete relation rel_pdu_01/i });
+  await deleteBtn.click();
+  await expect(page.getByRole('button', { name: 'Confirm Delete' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
 
   await page.goto('/maintenance');
   await expect(
@@ -175,4 +198,28 @@ test('Incidents RBAC & 503 resilience: read-only Technician hides manage mutatio
   await expect(
     page.getByRole('button', { name: 'Override Severity' })
   ).toHaveCount(0);
+});
+
+test('Incidents alignment: FAILED investigation_run shows failure_code and Maintenance 404 shows ISSUE-B3-05 pending notice', async ({
+  page,
+}) => {
+  const state = createInitialIncidentMockState();
+  state.injectMaintenanceError = 404;
+  await installIncidentMocks(page, state);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signInWithMock(page);
+
+  await page.goto('/incidents/inc_01J9M0J8B4');
+  await expect(page.getByText('AI SRE Investigation Failed')).toBeVisible();
+  await expect(
+    page.getByText('failure_code: UPSTREAM_TIMEOUT').first()
+  ).toBeVisible();
+
+  await page.goto('/maintenance');
+  await expect(
+    page.getByText('Maintenance Activities API Pending Backend (ISSUE-B3-05)')
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Create Activity' })
+  ).toBeDisabled();
 });

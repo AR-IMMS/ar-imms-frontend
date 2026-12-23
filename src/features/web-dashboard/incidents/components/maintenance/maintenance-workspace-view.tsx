@@ -5,7 +5,10 @@ import { useSearchParams } from 'next/navigation';
 import { Plus, RefreshCw, X } from 'lucide-react';
 import { useCursorPagination } from '@/features/web-dashboard/fleet-management/hooks/useCursorPagination';
 import { useIncidentPermissions } from '@/hooks/incidents/use-incident-permissions';
-import { useMaintenanceActivitiesQuery } from '@/hooks/maintenance/use-maintenance-queries';
+import {
+  isMaintenanceApiUnavailable,
+  useMaintenanceActivitiesQuery,
+} from '@/hooks/maintenance/use-maintenance-queries';
 import {
   MAINTENANCE_STATUSES,
   type MaintenanceActivity,
@@ -22,6 +25,7 @@ import {
   type MaintenanceActionModalRequest,
 } from './maintenance-detail-drawer';
 import { MaintenanceActivityTable } from './maintenance-table';
+import { MaintenanceUnavailableNotice } from './maintenance-unavailable-notice';
 
 const EMPTY_ACTIVITIES: MaintenanceActivity[] = [];
 
@@ -66,6 +70,8 @@ export default function MaintenanceWorkspaceView() {
     permissions.canReadMaintenance
   );
   const activities = listQuery.data?.data ?? EMPTY_ACTIVITIES;
+  const isBackendPending =
+    listQuery.isError && isMaintenanceApiUnavailable(listQuery.error);
   const hasFilter =
     statusFilter !== 'ALL' ||
     ticketIdFilter.trim().length > 0 ||
@@ -82,8 +88,14 @@ export default function MaintenanceWorkspaceView() {
           {permissions.canManageMaintenance ? (
             <button
               type="button"
+              disabled={isBackendPending}
+              title={
+                isBackendPending
+                  ? 'Maintenance Activities API pending backend (ISSUE-B3-05)'
+                  : undefined
+              }
               onClick={() => setCreateOpen(true)}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90"
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Plus className="size-3.5" aria-hidden="true" />
               <span>Create Activity</span>
@@ -165,16 +177,23 @@ export default function MaintenanceWorkspaceView() {
           ) : null}
         </div>
 
-        <MaintenanceActivityTable
-          activities={activities}
-          selectedActivityId={selectedActivityId}
-          isLoading={listQuery.isLoading}
-          isError={listQuery.isError}
-          error={listQuery.error}
-          isFetching={listQuery.isFetching}
-          onRetry={() => void listQuery.refetch()}
-          onSelect={setSelectedActivityId}
-        />
+        {isBackendPending ? (
+          <MaintenanceUnavailableNotice
+            onRetry={() => void listQuery.refetch()}
+            isRetrying={listQuery.isFetching}
+          />
+        ) : (
+          <MaintenanceActivityTable
+            activities={activities}
+            selectedActivityId={selectedActivityId}
+            isLoading={listQuery.isLoading}
+            isError={listQuery.isError}
+            error={listQuery.error}
+            isFetching={listQuery.isFetching}
+            onRetry={() => void listQuery.refetch()}
+            onSelect={setSelectedActivityId}
+          />
+        )}
 
         <div className="shrink-0">
           <IncidentCursorPagination

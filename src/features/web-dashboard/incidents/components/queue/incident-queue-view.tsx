@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { BellRing, Network, RefreshCw } from 'lucide-react';
 import { useCursorPagination } from '@/features/web-dashboard/fleet-management/hooks/useCursorPagination';
@@ -18,14 +19,13 @@ import {
 import { useIncidentStore } from '../../hooks/useIncidentStore';
 import { SseStatusPill } from '../shared/incident-badges';
 import { IncidentCursorPagination } from '../shared/incident-state-views';
-import {
-  ConfirmDismissIncidentModal,
-} from '../modals/confirm-dismiss-modal';
+import { ConfirmDismissIncidentModal } from '../modals/confirm-dismiss-modal';
 import { OverrideIncidentSeverityModal } from '../modals/override-severity-modal';
 import { ResolveCloseIncidentModal } from '../modals/resolve-close-modal';
 import {
   INITIAL_INCIDENT_FILTERS,
   IncidentQueueFilters,
+  parseInitialIncidentFilters,
   toListIncidentsParams,
   type IncidentQueueFiltersValue,
 } from './incident-queue-filters';
@@ -38,10 +38,11 @@ import {
 const EMPTY_INCIDENTS: IncidentSummary[] = [];
 
 export default function IncidentQueueView() {
+  const searchParams = useSearchParams();
   const permissions = useIncidentPermissions();
   const [bucket, setBucket] = useState<IncidentQueueBucket>('all');
-  const [filters, setFilters] = useState<IncidentQueueFiltersValue>(
-    INITIAL_INCIDENT_FILTERS
+  const [filters, setFilters] = useState<IncidentQueueFiltersValue>(() =>
+    parseInitialIncidentFilters(searchParams)
   );
   const [activeModal, setActiveModal] =
     useState<QuickDrawerModalRequest | null>(null);
@@ -53,14 +54,23 @@ export default function IncidentQueueView() {
 
   const pagination = useCursorPagination();
   const stream = useIncidentEventStream(permissions.canReadIncidents);
+  const bucketDef = INCIDENT_QUEUE_BUCKET_OPTIONS.find(
+    (opt) => opt.key === bucket
+  );
+
+  const serverBucketStatus =
+    filters.status === 'ALL' && bucketDef?.statuses?.length === 1
+      ? bucketDef.statuses[0]
+      : undefined;
 
   const queryParams = useMemo(
     () => ({
       page_size: INCIDENT_PAGE_SIZE,
       ...(pagination.cursor ? { cursor: pagination.cursor } : {}),
       ...toListIncidentsParams(filters),
+      ...(serverBucketStatus ? { status: serverBucketStatus } : {}),
     }),
-    [filters, pagination.cursor]
+    [filters, pagination.cursor, serverBucketStatus]
   );
 
   const incidentsQuery = useIncidentsQuery(
@@ -70,9 +80,6 @@ export default function IncidentQueueView() {
   );
 
   const rawIncidents = incidentsQuery.data?.data ?? EMPTY_INCIDENTS;
-  const bucketDef = INCIDENT_QUEUE_BUCKET_OPTIONS.find(
-    (opt) => opt.key === bucket
-  );
 
   const visibleIncidents = useMemo(() => {
     const allowedStatuses = bucketDef?.statuses ?? null;
@@ -172,7 +179,11 @@ export default function IncidentQueueView() {
                 key={option.key}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setBucket(option.key)}
+                onClick={() => {
+                  setBucket(option.key);
+                  pagination.reset();
+                  setSelectedIncidentId(null);
+                }}
                 className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   active
                     ? 'bg-surface-1 text-foreground shadow-xs'

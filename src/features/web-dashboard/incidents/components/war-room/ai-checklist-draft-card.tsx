@@ -9,11 +9,13 @@ export function AiChecklistDraftCard({
   items,
   hasTicket,
   canManageMaintenance,
+  maintenanceUnavailable = false,
   onCreateFromDraft,
 }: {
   items: InvestigationChecklistDraftItem[];
   hasTicket: boolean;
   canManageMaintenance: boolean;
+  maintenanceUnavailable?: boolean;
   onCreateFromDraft?: (_items: InvestigationChecklistDraftItem[]) => void;
 }) {
   return (
@@ -25,12 +27,14 @@ export function AiChecklistDraftCard({
         canManageMaintenance && items.length > 0 && onCreateFromDraft ? (
           <button
             type="button"
-            disabled={!hasTicket}
+            disabled={!hasTicket || maintenanceUnavailable}
             onClick={() => onCreateFromDraft(items)}
             title={
-              hasTicket
-                ? 'Review & customize AI steps into a Maintenance Activity (BR-04)'
-                : 'Link or promote a Flow 04 Ticket before creating Maintenance (BR-01)'
+              maintenanceUnavailable
+                ? 'Maintenance Activities API pending backend (ISSUE-B3-05)'
+                : hasTicket
+                  ? 'Review & customize AI steps into a Maintenance Activity (BR-04)'
+                  : 'Link or promote a Flow 04 Ticket before creating Maintenance (BR-01)'
             }
             className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded border border-primary/40 bg-primary/10 px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-45"
           >

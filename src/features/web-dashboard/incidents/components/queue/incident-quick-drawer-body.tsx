@@ -7,10 +7,22 @@ import {
   formatConfidencePercent,
   formatUtcTimestamp,
 } from '../../lib/incident-formatters';
-import { AlertStatusBadge, LinkStatusBadge } from '../shared/incident-badges';
+import {
+  AlertStatusBadge,
+  InvestigationRunStatusBadge,
+  LinkStatusBadge,
+} from '../shared/incident-badges';
 
-export function IncidentQuickDrawerBody({ detail }: { detail: IncidentDetail }) {
+export function IncidentQuickDrawerBody({
+  detail,
+}: {
+  detail: IncidentDetail;
+}) {
   const latestReport = detail.investigations.at(-1) ?? null;
+  const latestRun =
+    [...(detail.investigation_runs ?? [])].sort((a, b) =>
+      b.requested_at.localeCompare(a.requested_at)
+    )[0] ?? null;
   const topHypothesis = latestReport?.hypotheses[0] ?? null;
   const unresolvedCount = detail.alerts.filter(
     (a) => a.link_status === 'UNRESOLVED'
@@ -58,10 +70,32 @@ export function IncidentQuickDrawerBody({ detail }: { detail: IncidentDetail }) 
         count={detail.investigations.length}
       >
         {!latestReport ? (
-          <p className="p-3.5 text-xs text-muted-foreground">
-            No investigation report recorded yet. Confirm candidate to dispatch
-            read-only AI SRE triage.
-          </p>
+          latestRun ? (
+            <div className="space-y-2 p-3.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <InvestigationRunStatusBadge status={latestRun.status} />
+                <span className="font-mono tabular-nums text-muted-foreground">
+                  {formatUtcTimestamp(latestRun.requested_at)}
+                </span>
+              </div>
+              {latestRun.failure_code ? (
+                <div className="rounded border border-critical/35 bg-critical/10 px-2.5 py-1.5 font-mono text-xs text-critical">
+                  failure_code: {latestRun.failure_code}
+                </div>
+              ) : (
+                <p className="text-muted-foreground">
+                  No completed report yet. Open War Room to monitor
+                  investigation run status over SSE.
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="p-3.5 text-xs text-muted-foreground">
+              {detail.status === 'OPEN'
+                ? 'Incident confirmed (OPEN). Waiting for asynchronous AI SRE dispatch when auto-investigation is enabled.'
+                : 'No investigation report recorded yet. Confirm candidate to dispatch read-only AI SRE triage.'}
+            </p>
+          )
         ) : (
           <div className="space-y-3 p-3.5 text-xs">
             {latestReport.missing_data.length > 0 ? (

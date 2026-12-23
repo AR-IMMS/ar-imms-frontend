@@ -4,6 +4,10 @@ import { useEffect, useState } from 'react';
 import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';
 import { subscribeIncidentStream } from '@/services/incidents/incident-stream';
+import {
+  isHeartbeatSseEvent,
+  shouldInvalidateAlertsForSseEvent,
+} from '@/services/incidents/incident-stream-parser';
 import type {
   IncidentSseEvent,
   IncidentStreamConnectionState,
@@ -16,10 +20,9 @@ export function useIncidentEventStream(
   filterIncidentId?: string | null
 ) {
   const [connectionState, setConnectionState] =
-    useState<IncidentStreamConnectionState>(
-      enabled ? 'connecting' : 'closed'
-    );
+    useState<IncidentStreamConnectionState>(enabled ? 'connecting' : 'closed');
   const [lastEventAt, setLastEventAt] = useState<string | null>(null);
+  const [lastHeartbeatAt, setLastHeartbeatAt] = useState<string | null>(null);
   const [recentEvents, setRecentEvents] = useState<IncidentSseEvent[]>([]);
 
   useEffect(() => {
@@ -30,6 +33,11 @@ export function useIncidentEventStream(
     const unsubscribe = subscribeIncidentStream({
       onStateChange: setConnectionState,
       onEvent: (event) => {
+        if (isHeartbeatSseEvent(event)) {
+          setLastHeartbeatAt(event.receivedAt);
+          return;
+        }
+
         setLastEventAt(event.receivedAt);
         if (!filterIncidentId || event.incident_id === filterIncidentId) {
           setRecentEvents((prev) =>
@@ -45,9 +53,11 @@ export function useIncidentEventStream(
             queryKey: queryKeys.incidents.detail(event.incident_id),
           });
         }
-        void queryClient.invalidateQueries({
-          queryKey: queryKeys.monitoringAlerts.all,
-        });
+        if (shouldInvalidateAlertsForSseEvent(event.event)) {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.monitoringAlerts.all,
+          });
+        }
       },
     });
 
@@ -67,6 +77,7 @@ export function useIncidentEventStream(
       (effectiveConnectionState === 'fallback' ||
         effectiveConnectionState === 'reconnecting'),
     lastEventAt,
+    lastHeartbeatAt,
     recentEvents,
   };
 }

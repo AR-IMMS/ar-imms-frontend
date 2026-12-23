@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Cpu, GitFork, Lock, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Cpu, GitFork, ShieldCheck } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { DetailSection } from '@/components/common/detail-section';
 import {
@@ -17,15 +17,21 @@ import {
   shortDigest,
 } from '../../lib/incident-formatters';
 import { AiChecklistDraftCard } from './ai-checklist-draft-card';
+import {
+  AiInvestigationRunsPanel,
+  EmptyInvestigationState,
+} from './ai-investigation-runs-panel';
 
 export function AiInvestigationTab({
   detail,
   canManageMaintenance,
+  maintenanceUnavailable = false,
   onJumpToAsset,
   onCreateMaintenanceFromDraft,
 }: {
   detail: IncidentDetail;
   canManageMaintenance: boolean;
+  maintenanceUnavailable?: boolean;
   onJumpToAsset: (_assetRef: string) => void;
   onCreateMaintenanceFromDraft?: (
     _items: InvestigationChecklistDraftItem[]
@@ -35,6 +41,13 @@ export function AiInvestigationTab({
     () => [...detail.investigations].reverse(),
     [detail.investigations]
   );
+  const runs = useMemo(
+    () =>
+      [...(detail.investigation_runs ?? [])].sort((a, b) =>
+        b.requested_at.localeCompare(a.requested_at)
+      ),
+    [detail.investigation_runs]
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const activeReport =
@@ -43,35 +56,10 @@ export function AiInvestigationTab({
     null;
 
   if (!activeReport) {
-    const waiting =
-      detail.status === 'OPEN' || detail.status === 'INVESTIGATING';
     return (
-      <div className="rounded-lg border border-border bg-surface-1 p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <Cpu className="size-4 text-primary" aria-hidden="true" />
-            <span>
-              {waiting
-                ? 'Read-Only AI SRE Investigation Dispatched'
-                : 'No Investigation Report Recorded'}
-            </span>
-          </div>
-          <span className="inline-flex items-center gap-1 rounded border border-border bg-surface-2 px-2 py-0.5 font-mono text-xs text-muted-foreground">
-            <Lock className="size-3" aria-hidden="true" />
-            READ-ONLY
-          </span>
-        </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          {waiting
-            ? 'sre-agent is querying Prometheus, Loki, Tempo, and Asset Graph under bounded read-only limits (max 12 tool calls, 60s). Listening for investigation_ready over SSE…'
-            : 'AI SRE investigation runs automatically once an Incident Candidate is confirmed by an operator (F3-BR-05).'}
-        </p>
-        {waiting ? (
-          <div className="space-y-2 pt-1" aria-busy="true">
-            <div className="h-10 animate-pulse rounded border border-border bg-surface-2" />
-            <div className="h-24 animate-pulse rounded border border-border bg-surface-2" />
-          </div>
-        ) : null}
+      <div className="space-y-4">
+        <EmptyInvestigationState detail={detail} latestRun={runs[0] ?? null} />
+        <AiInvestigationRunsPanel runs={runs} />
       </div>
     );
   }
@@ -92,7 +80,7 @@ export function AiInvestigationTab({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-border bg-surface-1 p-4 space-y-3">
+      <div className="space-y-3 rounded-lg border border-border bg-surface-1 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded border border-neon-green/35 bg-neon-green/10 px-2 py-0.5 font-mono text-xs font-semibold text-neon-green">
@@ -118,7 +106,10 @@ export function AiInvestigationTab({
                 className="h-8 rounded-md border border-input bg-background px-2 font-mono text-xs text-foreground"
               >
                 {reports.map((rep, idx) => (
-                  <option key={rep.investigation_id} value={rep.investigation_id}>
+                  <option
+                    key={rep.investigation_id}
+                    value={rep.investigation_id}
+                  >
                     Run #{reports.length - idx} · {rep.investigation_id}
                   </option>
                 ))}
@@ -129,7 +120,7 @@ export function AiInvestigationTab({
           </div>
         </div>
 
-        <div className="grid gap-3 border-t border-border pt-3 sm:grid-cols-3 text-xs">
+        <div className="grid gap-3 border-t border-border pt-3 text-xs sm:grid-cols-3">
           <div className="space-y-1">
             <div className="flex justify-between font-mono tabular-nums">
               <span className="text-muted-foreground">Tool calls</span>
@@ -145,7 +136,6 @@ export function AiInvestigationTab({
               />
             </div>
           </div>
-
           <div className="space-y-1">
             <div className="flex justify-between font-mono tabular-nums">
               <span className="text-muted-foreground">Wall clock</span>
@@ -161,7 +151,6 @@ export function AiInvestigationTab({
               />
             </div>
           </div>
-
           <div className="flex flex-col justify-between font-mono tabular-nums">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Tokens (in/out)</span>
@@ -240,7 +229,6 @@ export function AiInvestigationTab({
                     <GitFork className="size-3" aria-hidden="true" />
                     <span>{hyp.root_asset_ref}</span>
                   </button>
-
                   <div className="flex items-center gap-2 font-mono tabular-nums">
                     <div className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2">
                       <div
@@ -255,9 +243,7 @@ export function AiInvestigationTab({
                     </span>
                   </div>
                 </div>
-
                 <p className="leading-relaxed text-foreground">{hyp.summary}</p>
-
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-muted-foreground">Evidence:</span>
                   {hyp.evidence_refs.map((ev) => (
@@ -279,8 +265,11 @@ export function AiInvestigationTab({
         items={activeReport.checklist_draft}
         hasTicket={Boolean(detail.ticket_id)}
         canManageMaintenance={canManageMaintenance}
+        maintenanceUnavailable={maintenanceUnavailable}
         onCreateFromDraft={onCreateMaintenanceFromDraft}
       />
+
+      <AiInvestigationRunsPanel runs={runs} />
     </div>
   );
 }
