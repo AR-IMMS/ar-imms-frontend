@@ -677,10 +677,9 @@ test('Permission-based ProtectedRoute, redirects, and TicketNotificationCenter',
 
   await signInMock(page);
   await expect(page).toHaveURL(/\/assets$/);
-  await expect(page.getByRole('link', { name: 'Alerts & Tickets' })).toHaveAttribute(
-    'href',
-    '/tickets/me'
-  );
+  await expect(
+    page.getByRole('link', { name: 'Tickets', exact: true })
+  ).toHaveAttribute('href', '/tickets/me');
 
   const bell = page.locator('summary[title="Ticket notifications"]');
   await expect(bell).toBeVisible();
@@ -738,9 +737,9 @@ test('Permission-based ProtectedRoute, redirects, and TicketNotificationCenter',
   await expect(
     page.locator('summary[title="Ticket notifications"]')
   ).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Alerts & Tickets' })).toHaveCount(
-    0
-  );
+  await expect(
+    page.getByRole('link', { name: 'Tickets', exact: true })
+  ).toHaveCount(0);
 
   for (const blockedPath of ['/tickets', '/tickets/me', '/tickets/42']) {
     await page.goto(blockedPath);
@@ -771,4 +770,195 @@ test('Permission-based ProtectedRoute, redirects, and TicketNotificationCenter',
   await expect(page).toHaveURL(/\/403$/);
   await page.getByRole('link', { name: 'Return to home' }).click();
   await expect(page).toHaveURL(/\/monitoring$/);
+});
+
+test('OPERATOR with maintenance:manage can manually lock and unlock asset maintenance state', async ({
+  page,
+}) => {
+  const assetState = new Map([
+    [PLACED_NODE.id, { ...PLACED_NODE }],
+    [UNPLACED_NODE.id, { ...UNPLACED_NODE }],
+  ]);
+  const recordedPosts: Array<{ assetId: string; body: Record<string, unknown> }> =
+    [];
+
+  await setupApiMocks(
+    page,
+    {
+      user_id: 'op-maint',
+      username: 'op-maint',
+      email: 'op-maint@example.test',
+      display_name: 'Operator Maintenance',
+      role: 'OPERATOR',
+      status: 'ACTIVE',
+      effective_permissions: ['asset:read', 'maintenance:manage'],
+      must_change_password: false,
+      presence_status: 'ONLINE',
+      presence_preference: 'AUTOMATIC',
+    },
+    {
+      extraHandler: async (route, url) => {
+        const request = route.request();
+        const pathname = url.pathname;
+
+        if (
+          request.method() === 'GET' &&
+          pathname === '/api/v1/asset-topology/assets'
+        ) {
+          const search = url.searchParams.get('search')?.toLowerCase() ?? '';
+          const isPlacedParam = url.searchParams.get('is_placed');
+          const rackIdParam = url.searchParams.get('rack_id');
+
+          let items = Array.from(assetState.values());
+          if (isPlacedParam === 'true') {
+            items = items.filter((item) => item.current_placement !== null);
+          } else if (isPlacedParam === 'false') {
+            items = items.filter((item) => item.current_placement === null);
+          }
+          if (rackIdParam) {
+            items = items.filter(
+              (item) => item.current_placement?.rack_id === rackIdParam
+            );
+          }
+          if (search) {
+            items = items.filter((item) =>
+              item.name.toLowerCase().includes(search)
+            );
+          }
+
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              data: items,
+              pagination: { type: 'cursor', next_cursor: null },
+              meta: { request_id: 'mock-assets-stateful' },
+            }),
+          });
+          return true;
+        }
+
+        const maintenanceMatch = pathname.match(
+          /^\/api\/v1\/asset-topology\/assets\/([^/]+)\/maintenance-state$/
+        );
+        if (request.method() === 'POST' && maintenanceMatch) {
+          const assetId = decodeURIComponent(maintenanceMatch[1]);
+          const body = request.postDataJSON() as {
+            target_state: 'ACTIVE' | 'MAINTENANCE';
+            reason: string;
+            ticket_id?: string;
+          };
+          recordedPosts.push({ assetId, body });
+
+          const current = assetState.get(assetId);
+          if (!current) {
+            await route.fulfill({ status: 404 });
+            return true;
+          }
+
+          const updated = { ...current, lifecycle_state: body.target_state };
+          assetState.set(assetId, updated);
+
+          // Return flat OpenAPI 200 JSON (no { data, meta } wrapper)
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              id: updated.id,
+              name: updated.name,
+              lifecycle_state: updated.lifecycle_state,
+              reason: body.reason,
+              ticket_id: body.ticket_id ?? null,
+            }),
+          });
+          return true;
+        }
+
+        if (
+          request.method() === 'GET' &&
+          pathname.startsWith('/api/v1/asset-topology/assets/') &&
+          !pathname.endsWith('/placement-history')
+        ) {
+          const assetId = decodeURIComponent(pathname.split('/')[5]);
+          const match = assetState.get(assetId) ?? PLACED_NODE;
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              data: match,
+              meta: { request_id: 'mock-asset-detail-stateful' },
+            }),
+          });
+          return true;
+        }
+
+        return false;
+      },
+    }
+  );
+
+  await signInMock(page);
+  await expect(page).toHaveURL(/\/assets$/);
+
+  const searchInput = page.getByRole('searchbox', { name: 'Search topology' });
+  await searchInput.fill('Node');
+
+  await page.getByRole('button', { name: /Node Alpha/i }).click();
+  const nodePanel = page.getByRole('complementary', { name: 'Node details' });
+  await expect(nodePanel).toBeVisible();
+
+  await expect(nodePanel.getByRole('button', { name: 'Edit node' })).toHaveCount(0);
+  await expect(
+    nodePanel.getByRole('button', { name: 'Delete node' })
+  ).toHaveCount(0);
+  await expect(
+    nodePanel.getByRole('button', { name: 'Retire node' })
+  ).toHaveCount(0);
+
+  await nodePanel.getByRole('button', { name: 'Enter Maintenance' }).click();
+  const lockDialog = page.getByRole('dialog', { name: 'Enter Maintenance' });
+  await expect(lockDialog).toBeVisible();
+  await lockDialog.getByLabel(/Reason/i).fill('Scheduled PSU swap');
+  await lockDialog.getByLabel(/Ticket ID/i).fill('TK-88');
+  await lockDialog
+    .getByRole('button', { name: 'Confirm Maintenance Lock' })
+    .click();
+
+  await expect(lockDialog).toBeHidden();
+  await expect(
+    nodePanel.getByRole('button', { name: 'Unlock Maintenance' })
+  ).toBeVisible();
+  await expect(nodePanel.getByText('MAINTENANCE').first()).toBeVisible();
+  expect(recordedPosts[0]).toEqual({
+    assetId: PLACED_NODE.id,
+    body: {
+      target_state: 'MAINTENANCE',
+      reason: 'Scheduled PSU swap',
+      ticket_id: 'TK-88',
+    },
+  });
+
+  await page.getByRole('button', { name: /Node Spare/i }).click();
+  await expect(
+    nodePanel.getByRole('button', { name: 'Unlock Maintenance' })
+  ).toBeVisible();
+
+  await nodePanel.getByRole('button', { name: 'Unlock Maintenance' }).click();
+  const unlockDialog = page.getByRole('dialog', { name: 'Unlock Maintenance' });
+  await expect(unlockDialog).toBeVisible();
+  await unlockDialog.getByLabel(/Reason/i).fill('Abort cleared manually');
+  await unlockDialog.getByRole('button', { name: 'Confirm Unlock' }).click();
+
+  await expect(unlockDialog).toBeHidden();
+  await expect(
+    nodePanel.getByRole('button', { name: 'Enter Maintenance' })
+  ).toBeVisible();
+  expect(recordedPosts[1]).toEqual({
+    assetId: UNPLACED_NODE.id,
+    body: {
+      target_state: 'ACTIVE',
+      reason: 'Abort cleared manually',
+    },
+  });
+  expect('ticket_id' in recordedPosts[1].body).toBe(false);
 });

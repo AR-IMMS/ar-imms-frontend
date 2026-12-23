@@ -14,6 +14,7 @@ import { useActiveQrMapping } from '../../hooks/useActiveQrMapping';
 import { useAssetPermissions } from '../../hooks/useAssetPermissions';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { ASSET_LIFECYCLE_COLOR, ASSET_PAGE_SIZE_MAX } from '../../lib/constant';
+import AssetMaintenanceStateModal from '../modal/asset-maintenance-state-modal';
 import AssetQrModal from '../modal/asset-qr-modal';
 import { NodeDetailActions } from './node-detail-actions';
 import { NodeHardwareSection } from './node-hardware-section';
@@ -26,10 +27,11 @@ interface NodeDetailPanelProps {
 
 export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
   const [isQrOpen, setIsQrOpen] = useState(false);
+  const [isMaintenanceModalOpen, setIsMaintenanceModalOpen] = useState(false);
 
   const selectedAssetId = useAssetStore((s) => s.selectedAssetId);
   const selectedNodeCode = useAssetStore((s) => s.selectedNodeCode);
-  const { canManageAssets } = useAssetPermissions();
+  const { canManageAssets, canManageMaintenanceState } = useAssetPermissions();
   const setAssetModalState = useAssetStore((s) => s.setAssetModalState);
   const setAssignNodeModalState = useAssetStore(
     (s) => s.setAssignNodeModalState
@@ -96,7 +98,7 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
                     <h2 className="truncate text-base font-semibold text-foreground text-balance">
                       {asset.name}
                     </h2>
-                    {isRetired && (
+                    {asset.lifecycle_state !== 'ACTIVE' && (
                       <span
                         className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-medium ${ASSET_LIFECYCLE_COLOR[asset.lifecycle_state]}`}
                       >
@@ -128,12 +130,15 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
           </div>
 
           {/* Action Strip */}
-          {canManageAssets && (
+          {(canManageAssets || (canManageMaintenanceState && !isRetired)) && (
             <NodeDetailActions
               asset={asset}
+              canManageAssets={canManageAssets}
+              canManageMaintenanceState={canManageMaintenanceState}
               isPlaced={isPlaced}
               isRetired={isRetired}
               onOpenQr={() => setIsQrOpen(true)}
+              onOpenMaintenanceState={() => setIsMaintenanceModalOpen(true)}
               onEdit={() =>
                 asset &&
                 setAssetModalState({
@@ -254,6 +259,16 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
           onClose={() => setIsQrOpen(false)}
         />
       )}
+
+      {canManageMaintenanceState &&
+        isMaintenanceModalOpen &&
+        asset &&
+        !isRetired && (
+          <AssetMaintenanceStateModal
+            asset={asset}
+            onClose={() => setIsMaintenanceModalOpen(false)}
+          />
+        )}
     </>
   );
 }

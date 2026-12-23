@@ -5,6 +5,7 @@ import { queryKeys } from '@/lib/react-query/query-keys';
 import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
 import { isConflictError } from '@/features/web-dashboard/asset-management/lib/utils/etag';
 import type {
+  AssetApiMaintenanceStateRequest,
   AssetApiPlacementRequest,
   AssetApiRegisterRequest,
   AssetApiUpdateRequest,
@@ -72,6 +73,33 @@ export function useUnretireAssetMutation() {
     onError: (error, { assetId }) => {
       if (isConflictError(error)) {
         invalidateAssetPlacement(assetId);
+      }
+    },
+  });
+}
+
+export function useUpdateAssetMaintenanceStateMutation() {
+  return useMutation({
+    mutationFn: ({
+      assetId,
+      payload,
+    }: {
+      assetId: string;
+      payload: AssetApiMaintenanceStateRequest;
+    }) => assetService.updateAssetMaintenanceState(assetId, payload),
+    onSuccess: (_, { assetId }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.asset.assets.all });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.assets.detail(assetId),
+      });
+      queryClient.invalidateQueries({ queryKey: queryKeys.asset.racks.all });
+    },
+    onError: (error, { assetId }) => {
+      if (isConflictError(error)) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.asset.assets.all });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.asset.assets.detail(assetId),
+        });
       }
     },
   });

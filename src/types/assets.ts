@@ -7,6 +7,7 @@ import type {
 
 export type AssetApiType = 'NODE' | 'PDU' | 'COOLING';
 export type AssetApiLifecycleState = 'ACTIVE' | 'MAINTENANCE' | 'RETIRED';
+export type AssetMaintenanceTargetState = 'ACTIVE' | 'MAINTENANCE';
 export type AssetQrTargetType = 'asset' | 'rack';
 export type LabelFormat = 'pdf' | 'svg';
 export type RackRotation = 0 | 90 | 180 | 270;
@@ -85,6 +86,20 @@ export interface AssetApiUpdateRequest {
   name?: string;
   model_id?: string | null;
   manufacturer_serial_number?: string | null;
+}
+
+export interface AssetApiMaintenanceStateRequest {
+  target_state: AssetMaintenanceTargetState;
+  reason: string;
+  ticket_id?: string;
+}
+
+export interface AssetApiMaintenanceStateResponse {
+  id: string;
+  name: string;
+  lifecycle_state: AssetApiLifecycleState;
+  reason: string;
+  ticket_id: string | null;
 }
 
 export interface AssetApiListParams {

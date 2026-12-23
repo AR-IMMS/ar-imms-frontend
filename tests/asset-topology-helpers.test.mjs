@@ -24,6 +24,15 @@ const { getLifecycleCopy } = await import(
 const { unmapAllAssetsInRack, unplaceAllRacksInRoom } = await import(
   '../src/features/web-dashboard/asset-management/lib/utils/batch-topology-detach.ts'
 );
+const {
+  buildMaintenanceStatePayload,
+  getNextMaintenanceTargetState,
+  MAINTENANCE_REASON_MAX_LENGTH,
+  MAINTENANCE_TICKET_ID_MAX_LENGTH,
+  parseMaintenanceStateResponse,
+} = await import(
+  '../src/features/web-dashboard/asset-management/lib/utils/maintenance-state.ts'
+);
 
 test('buildPurgeActionPlan classifies hard blockers and auto-detach plans accurately', () => {
   const siteBlocked = buildPurgeActionPlan({
@@ -186,4 +195,107 @@ test('unmapAllAssetsInRack unmaps mounted assets sequentially with progress upda
   assert.equal(count, 2);
   assert.deepEqual(order, ['n-1', 'n-2']);
   assert.deepEqual(progress, ['Unmapping node 1/2…', 'Unmapping node 2/2…']);
+});
+
+test('maintenance-state helpers validate payloads and parse flat or wrapped responses', () => {
+  assert.equal(getNextMaintenanceTargetState('ACTIVE'), 'MAINTENANCE');
+  assert.equal(getNextMaintenanceTargetState('MAINTENANCE'), 'ACTIVE');
+  assert.equal(getNextMaintenanceTargetState('RETIRED'), null);
+
+  const lockPayload = buildMaintenanceStatePayload({
+    currentState: 'ACTIVE',
+    reason: '  Replace PSU fan  ',
+    ticketId: '  TK-88  ',
+  });
+  assert.equal(lockPayload.error, null);
+  assert.deepEqual(lockPayload.payload, {
+    target_state: 'MAINTENANCE',
+    reason: 'Replace PSU fan',
+    ticket_id: 'TK-88',
+  });
+
+  const unlockWithoutTicket = buildMaintenanceStatePayload({
+    currentState: 'MAINTENANCE',
+    reason: '  Cleared after abort  ',
+    ticketId: '   ',
+  });
+  assert.equal(unlockWithoutTicket.error, null);
+  assert.deepEqual(unlockWithoutTicket.payload, {
+    target_state: 'ACTIVE',
+    reason: 'Cleared after abort',
+  });
+  assert.equal('ticket_id' in unlockWithoutTicket.payload, false);
+
+  assert.equal(
+    buildMaintenanceStatePayload({ currentState: 'ACTIVE', reason: '   ' })
+      .payload,
+    null
+  );
+  assert.equal(
+    buildMaintenanceStatePayload({ currentState: 'RETIRED', reason: 'ok' })
+      .payload,
+    null
+  );
+  assert.equal(
+    buildMaintenanceStatePayload({
+      currentState: 'ACTIVE',
+      reason: 'x'.repeat(MAINTENANCE_REASON_MAX_LENGTH + 1),
+    }).payload,
+    null
+  );
+  assert.equal(
+    buildMaintenanceStatePayload({
+      currentState: 'ACTIVE',
+      reason: 'ok',
+      ticketId: 't'.repeat(MAINTENANCE_TICKET_ID_MAX_LENGTH + 1),
+    }).payload,
+    null
+  );
+
+  assert.deepEqual(
+    parseMaintenanceStateResponse({
+      id: 'node-1',
+      name: 'Node 1',
+      lifecycle_state: 'MAINTENANCE',
+      reason: 'Replace fan',
+      ticket_id: 'TK-88',
+    }),
+    {
+      id: 'node-1',
+      name: 'Node 1',
+      lifecycle_state: 'MAINTENANCE',
+      reason: 'Replace fan',
+      ticket_id: 'TK-88',
+    }
+  );
+
+  assert.deepEqual(
+    parseMaintenanceStateResponse({
+      data: {
+        id: 'node-2',
+        name: 'Node 2',
+        lifecycle_state: 'ACTIVE',
+        reason: 'Unlocked',
+      },
+      meta: { request_id: 'req-1' },
+    }),
+    {
+      id: 'node-2',
+      name: 'Node 2',
+      lifecycle_state: 'ACTIVE',
+      reason: 'Unlocked',
+      ticket_id: null,
+    }
+  );
+
+  assert.equal(parseMaintenanceStateResponse({ id: 'node-1' }), null);
+  assert.equal(
+    parseMaintenanceStateResponse({
+      id: 'node-1',
+      name: 'Node 1',
+      lifecycle_state: 'UNKNOWN',
+      reason: 'Bad state',
+    }),
+    null
+  );
 });

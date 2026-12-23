@@ -8,6 +8,8 @@ export function useAssetPermissions() {
   const canReadAssets = hasPermission(user, 'asset:read');
   const canManageAssets =
     canReadAssets && hasPermission(user, 'asset:manage') && isAdminUser(user);
+  const canManageMaintenanceState =
+    canReadAssets && hasPermission(user, 'maintenance:manage');
 
-  return { canReadAssets, canManageAssets };
+  return { canReadAssets, canManageAssets, canManageMaintenanceState };
 }

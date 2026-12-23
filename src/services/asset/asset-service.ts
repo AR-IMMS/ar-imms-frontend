@@ -6,17 +6,22 @@ import {
   httpRequestSingle,
   httpRequestSingleWithHeaders,
 } from '@/lib/http/http-methods';
+import { requestRawResponse } from '@/lib/http/http-wrapper';
+import { parseMaintenanceStateResponse } from '@/features/web-dashboard/asset-management/lib/utils/maintenance-state';
 import {
   ASSET_ENDPOINTS,
   ASSET_TOPOLOGY_ENDPOINTS,
 } from '@/lib/react-query/api-endpoint';
 import buildQueryString from '@/lib/utils/buildQueryString';
+import type { ApiError } from '@/types/api';
 import type {
   AssetApiAsset,
   AssetApiCreateRackRequest,
   AssetApiCursorListResponse,
   AssetApiListParams,
   AssetApiListResponse,
+  AssetApiMaintenanceStateRequest,
+  AssetApiMaintenanceStateResponse,
   AssetApiModel,
   AssetApiModelListParams,
   AssetApiMoveRackRequest,
@@ -93,6 +98,42 @@ export const assetService = {
       ASSET_ENDPOINTS.UNRETIRE_ASSET(assetId),
       ASSET_REQUEST_OPTIONS
     ),
+
+  updateAssetMaintenanceState: async (
+    assetId: string,
+    payload: AssetApiMaintenanceStateRequest
+  ): Promise<AssetApiMaintenanceStateResponse> => {
+    const response = await requestRawResponse(
+      ASSET_ENDPOINTS.ASSET_MAINTENANCE_STATE(assetId),
+      {
+        ...ASSET_REQUEST_OPTIONS,
+        method: 'POST',
+        json: payload,
+      }
+    );
+
+    let json: unknown;
+    try {
+      json = await response.json();
+    } catch {
+      throw {
+        status: response.status,
+        code: 'INVALID_RESPONSE',
+        message: 'The API returned an invalid maintenance-state response.',
+      } satisfies ApiError;
+    }
+
+    const parsed = parseMaintenanceStateResponse(json);
+    if (!parsed) {
+      throw {
+        status: response.status,
+        code: 'INVALID_RESPONSE',
+        message: 'The API returned an invalid maintenance-state response.',
+      } satisfies ApiError;
+    }
+
+    return parsed;
+  },
 
   purgeAsset: (assetId: string): Promise<void> =>
     httpDeleteNoContent(
