@@ -232,6 +232,8 @@ export const FLEET_CAPABILITY_LABELS: Record<string, string> = {
   ReportsStatus: 'Status Reporting',
 };
 
+export const FLEET_REENROLL_CLI_COMMAND = 'agentctl enroll';
+
 export function buildEnrollCliCommand(
   os: FleetAgentOs,
   token: string,
@@ -244,11 +246,11 @@ export function buildEnrollCliCommand(
 
   if (os === 'windows') {
     const scriptUrl = `${resolvedOrigin}${FLEET_BOOTSTRAP_ENDPOINTS.INSTALL_PS1}`;
-    return `$env:AR_IMMS_FLEET_INVITATION_TOKEN = "${cleanToken}"; irm "${scriptUrl}" | iex`;
+    return `$env:AR_IMMS_FLEET_INVITATION_TOKEN = "${cleanToken}"\nirm "${scriptUrl}" | iex`;
   }
 
   const scriptUrl = `${resolvedOrigin}${FLEET_BOOTSTRAP_ENDPOINTS.INSTALL_SH}`;
-  return `export AR_IMMS_FLEET_INVITATION_TOKEN="${cleanToken}" && curl -fsSL "${scriptUrl}" | sudo -E bash`;
+  return `export AR_IMMS_FLEET_INVITATION_TOKEN="${cleanToken}"\ncurl -fsSL "${scriptUrl}" | sudo -E bash`;
 }
 
 export function formatFleetTimestamp(value?: string | null): string {

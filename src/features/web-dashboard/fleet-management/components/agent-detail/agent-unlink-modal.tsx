@@ -53,7 +53,7 @@ export function AgentUnlinkModal({
     }
     unlinkMutation.mutate(effectiveAssocId, {
       onSuccess: () => {
-        toast.success('Agent unlinked from asset.');
+        toast.success('Agent revoked and unlinked from node.');
         onClose();
       },
     });
@@ -62,12 +62,12 @@ export function AgentUnlinkModal({
   const errorMessage = unlinkMutation.isError
     ? isApiError(unlinkMutation.error)
       ? unlinkMutation.error.message
-      : 'Failed to submit unlink operation.'
+      : 'Failed to revoke agent.'
     : null;
 
   return (
     <ModalLayout
-      title="Unlink Agent from Asset"
+      title="Revoke Agent"
       maxWidth="max-w-lg"
       isPending={unlinkMutation.isPending}
       onClose={onClose}
@@ -80,8 +80,11 @@ export function AgentUnlinkModal({
             aria-hidden="true"
           />
           <p className="leading-relaxed">
-            Unlinking revokes this asset association, closes the live OpAMP
-            session, and invalidates the agent credential for the bound node.
+            Revoking permanently invalidates this agent&apos;s active enrollment
+            generation and scoped OpAMP/OTLP credentials, clears the bound agent
+            from the node, and disconnects its live OpAMP session. Host binaries
+            are not uninstalled — re-enroll on the same node to resume
+            monitoring.
           </p>
         </div>
 
@@ -174,7 +177,7 @@ export function AgentUnlinkModal({
           >
             <Unlink className="size-3.5" aria-hidden="true" />
             <span>
-              {unlinkMutation.isPending ? 'Unlinking…' : 'Confirm Unlink'}
+              {unlinkMutation.isPending ? 'Revoking…' : 'Confirm Revoke'}
             </span>
           </button>
         </div>

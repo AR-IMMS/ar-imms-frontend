@@ -8,6 +8,7 @@ import type { MappedNodeInfo } from '../inventory/fleet-inventory-table';
 import { FleetConfirmDialog } from '../shared/fleet-confirm-dialog';
 import { AgentAssignModal } from './agent-assign-modal';
 import { AgentBinaryUpgradeModal } from './agent-binary-upgrade-modal';
+import { AgentReEnrollModal } from './agent-re-enroll-modal';
 import { AgentRollbackModal } from './agent-rollback-modal';
 import { AgentUnlinkModal } from './agent-unlink-modal';
 import { LivePreviewModal } from './live-preview-modal';
@@ -26,6 +27,7 @@ interface AgentDetailModalsProps {
   confirmRestartOpen: boolean;
   upgradeModalOpen: boolean;
   unlinkModalOpen: boolean;
+  reEnrollModalOpen: boolean;
   restartPending: boolean;
   restartError: unknown;
   onCloseAssign: () => void;
@@ -36,6 +38,7 @@ interface AgentDetailModalsProps {
   onCloseUpgrade: () => void;
   onConfirmUpgrade: (_targetVersion: string) => void;
   onCloseUnlink: () => void;
+  onCloseReEnroll: () => void;
 }
 
 export function AgentDetailModals({
@@ -52,6 +55,7 @@ export function AgentDetailModals({
   confirmRestartOpen,
   upgradeModalOpen,
   unlinkModalOpen,
+  reEnrollModalOpen,
   restartPending,
   restartError,
   onCloseAssign,
@@ -62,6 +66,7 @@ export function AgentDetailModals({
   onCloseUpgrade,
   onConfirmUpgrade,
   onCloseUnlink,
+  onCloseReEnroll,
 }: AgentDetailModalsProps) {
   return (
     <>
@@ -125,6 +130,14 @@ export function AgentDetailModals({
               : undefined
           }
           onClose={onCloseUnlink}
+        />
+      ) : null}
+
+      {reEnrollModalOpen && agent ? (
+        <AgentReEnrollModal
+          agent={agent}
+          nodeInfo={agent.node?.id ? nodeLookup.get(agent.node.id) : undefined}
+          onClose={onCloseReEnroll}
         />
       ) : null}
     </>

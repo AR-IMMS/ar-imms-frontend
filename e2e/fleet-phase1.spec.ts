@@ -215,6 +215,65 @@ test('Phase 1 contract 9cb4565: summary KPIs, agent table, filters, bulk bar, an
     });
   });
 
+  await page.route('**/api/v1/asset-topology/assets*', async (route) => {
+    const reqUrl = new URL(route.request().url());
+    if (reqUrl.pathname !== '/api/v1/asset-topology/assets') {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        data: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655440000',
+            name: 'edge-new-01',
+            asset_type: 'NODE',
+            lifecycle_state: 'ACTIVE',
+            agent_id: null,
+            current_placement: {
+              rack_id: 'rck-e2e-001',
+              u_position: 4,
+            },
+          },
+        ],
+        meta: { request_id: 'req_assets' },
+        pagination: { type: 'cursor', next_cursor: null },
+      }),
+    });
+  });
+
+  await page.route('**/api/v1/asset-topology/racks*', async (route) => {
+    const reqUrl = new URL(route.request().url());
+    if (reqUrl.pathname !== '/api/v1/asset-topology/racks') {
+      await route.continue();
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        data: [
+          {
+            id: 'rck-e2e-001',
+            name: 'Rack-A01',
+            u_capacity: 42,
+            status: 'ACTIVE',
+            location_label: 'C1·R1',
+            current_location: {
+              room_id: 'room-e2e-001',
+              column: 1,
+              row: 1,
+              rotation: 0,
+            },
+          },
+        ],
+        meta: { request_id: 'req_racks' },
+      }),
+    });
+  });
+
   await page.route('**/api/v1/fleet/invitations/*', async (route) => {
     if (route.request().method() === 'DELETE') {
       await route.fulfill({ status: 204 });
@@ -292,17 +351,15 @@ test('Phase 1 contract 9cb4565: summary KPIs, agent table, filters, bulk bar, an
   await page.getByRole('button', { name: 'Previous', exact: true }).click();
   await expect(page.getByText('edge-lin-01')).toBeVisible();
 
-  // Manual-only Enroll Agent modal + Check Status (SYNC_PENDING) + Sync Now
+  // Single-select Node picker -> Confirm -> Token Result + CLI + Cancel
   await page.getByRole('button', { name: 'Enroll Agent', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('Enroll Agent')).toBeVisible();
 
-  await dialog
-    .locator('#manual-node-id')
-    .fill('550e8400-e29b-41d4-a716-446655440000');
-  await dialog
-    .getByRole('button', { name: 'Generate Enrollment Token' })
-    .click();
+  await dialog.getByRole('radio', { name: /edge-new-01/ }).click();
+  await dialog.getByRole('button', { name: 'Continue' }).click();
+  await expect(dialog.getByText('Invitation Scope')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Generate Token' }).click();
 
   expect((invitationIdempotencyKey ?? '').length).toBeGreaterThanOrEqual(16);
   expect(capturedInvitationBody).toEqual({
@@ -312,19 +369,23 @@ test('Phase 1 contract 9cb4565: summary KPIs, agent table, filters, bulk bar, an
     dialog.getByLabel('Generated invitation token')
   ).toHaveValue('tok_live_e2e_single_use_value');
   await expect(
-    dialog.getByText(/export AR_IMMS_FLEET_INVITATION_TOKEN=.*sudo -E bash/)
+    dialog.getByText(/export AR_IMMS_FLEET_INVITATION_TOKEN=[\s\S]*sudo -E bash/)
   ).toBeVisible();
-  await expect(dialog.getByText('Bootstrap CA Certificates')).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'fleet.crt' })).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'ingress.crt' })).toBeVisible();
 
   await dialog.getByRole('tab', { name: 'Windows (PS)' }).click();
   await expect(
-    dialog.getByText(/\$env:AR_IMMS_FLEET_INVITATION_TOKEN = .*irm .* \| iex/)
+    dialog.getByText(/\$env:AR_IMMS_FLEET_INVITATION_TOKEN = [\s\S]*irm .* \| iex/)
   ).toBeVisible();
 
-  await dialog.getByRole('button', { name: 'Cancel Invitation' }).click();
+  await dialog.getByRole('tab', { name: 'Re-enroll (agentctl)' }).click();
+  await expect(dialog.getByText('agentctl enroll', { exact: true })).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Cancel token' }).click();
   await expect(dialog.getByText('CANCELLED')).toBeVisible();
 
-  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 
   await page.evaluate(() => document.documentElement.classList.add('light'));

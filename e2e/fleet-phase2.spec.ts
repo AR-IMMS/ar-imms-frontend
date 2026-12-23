@@ -559,15 +559,15 @@ test('Phase 2 contract 9cb4565: Agent Detail 45%, Runtime, Compatibility, Assign
     timeout: 15_000,
   });
 
-  // Unlink with Asset button in header -> modal with target asset details -> 204 unlink
-  await drawer.getByRole('button', { name: 'Unlink with Asset' }).click();
+  // Revoke Agent button in header -> modal with target asset details -> 204 unlink
+  await drawer.getByRole('button', { name: 'Revoke Agent' }).click();
   const unlinkModal = page.getByRole('dialog', {
-    name: 'Unlink Agent from Asset',
+    name: 'Revoke Agent',
   });
   await expect(unlinkModal).toBeVisible();
   await expect(unlinkModal.getByText('edge-lin-01')).toBeVisible();
   await expect(unlinkModal.getByText(ASSOC_ID)).toBeVisible();
-  await unlinkModal.getByRole('button', { name: 'Confirm Unlink' }).click();
+  await unlinkModal.getByRole('button', { name: 'Confirm Revoke' }).click();
   await expect(unlinkModal).toHaveCount(0);
 
   await page.evaluate(() => document.documentElement.classList.add('light'));

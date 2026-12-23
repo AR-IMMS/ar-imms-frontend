@@ -156,7 +156,7 @@ export function AgentDetailHeader({
                 className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-critical/40 bg-critical/10 px-3 text-xs font-medium text-critical transition-colors hover:bg-critical/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Unlink className="size-3.5" aria-hidden="true" />
-                <span>Unlink with Asset</span>
+                <span>Revoke Agent</span>
               </button>
             ) : null}
           </div>

@@ -6,8 +6,6 @@ import type { FleetPreservedRawBlocks } from '../lib/fleet-composer-yaml-sync';
 
 export interface EnrollModalState {
   isOpen: boolean;
-  prefillNodeId?: string;
-  targetAgentId?: string;
 }
 
 export interface RawYamlModalState {
@@ -54,10 +52,7 @@ interface FleetStoreState {
   clearBulkAgentIds: () => void;
 
   enrollModalState: EnrollModalState;
-  openEnrollModal: (_opts?: {
-    prefillNodeId?: string;
-    targetAgentId?: string;
-  }) => void;
+  openEnrollModal: () => void;
   closeEnrollModal: () => void;
 
   sessionInvitations: SessionFleetInvitation[];
@@ -115,14 +110,7 @@ export const useFleetStore = create<FleetStoreState>((set) => ({
   clearBulkAgentIds: () => set({ selectedBulkAgentIds: [] }),
 
   enrollModalState: { isOpen: false },
-  openEnrollModal: (opts) =>
-    set({
-      enrollModalState: {
-        isOpen: true,
-        ...(opts?.prefillNodeId ? { prefillNodeId: opts.prefillNodeId } : {}),
-        ...(opts?.targetAgentId ? { targetAgentId: opts.targetAgentId } : {}),
-      },
-    }),
+  openEnrollModal: () => set({ enrollModalState: { isOpen: true } }),
   closeEnrollModal: () => set({ enrollModalState: { isOpen: false } }),
 
   sessionInvitations: [],

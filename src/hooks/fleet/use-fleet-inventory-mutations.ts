@@ -65,6 +65,12 @@ export function useUnlinkFleetAssetAssociationMutation() {
         queryKey: queryKeys.fleetInventory.agents.all,
       });
       queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetInventory.agents.summary,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.assets.all,
+      });
+      queryClient.invalidateQueries({
         queryKey: queryKeys.fleetConfig.audit.all,
       });
     },

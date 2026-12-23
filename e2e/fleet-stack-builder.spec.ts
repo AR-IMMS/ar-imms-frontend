@@ -611,11 +611,9 @@ test('Đợt 2 Stack Builder, Egress Lock, SecretGuard Fallback, Env Readiness &
 
   await page.getByRole('button', { name: 'Enroll Agent' }).click();
   const enrollModal = page.getByRole('dialog', { name: 'Enroll Agent' });
-  await expect(enrollModal.getByText('Bootstrap CA Certificates')).toBeVisible();
-  await enrollModal.getByText('Bootstrap CA Certificates').click();
   await expect(enrollModal.getByRole('link', { name: 'fleet.crt' })).toBeVisible();
   await expect(enrollModal.getByRole('link', { name: 'ingress.crt' })).toBeVisible();
-  await enrollModal.getByRole('button', { name: 'Close', exact: true }).click();
+  await enrollModal.getByRole('button', { name: 'Cancel', exact: true }).click();
 
   // 1. Visual Composer: Stack Builder + Egress Lock + Env Vars list
   await page.goto('/fleet/configurations');

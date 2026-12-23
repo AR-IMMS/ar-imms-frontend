@@ -47,17 +47,17 @@ export function AgentDetailPanel({
   const [rollbackModalOpen, setRollbackModalOpen] = useState(false);
   const [rollbackTargetRevisionId, setRollbackTargetRevisionId] = useState<
     string | undefined
-  >(undefined);
+  >();
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [confirmRestartOpen, setConfirmRestartOpen] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [unlinkModalOpen, setUnlinkModalOpen] = useState(false);
+  const [reEnrollModalOpen, setReEnrollModalOpen] = useState(false);
 
   const { canManageEnrollment, canExecuteRollout, canExecuteFleetOps } =
     useFleetPermissions();
   const activeOperation = useFleetStore((s) => s.activeOperation);
   const setActiveOperation = useFleetStore((s) => s.setActiveOperation);
-  const openEnrollModal = useFleetStore((s) => s.openEnrollModal);
 
   const agentQuery = useFleetAgentQuery(agentId, true);
   const runtimeQuery = useFleetAgentRuntimeQuery(agentId, true);
@@ -88,7 +88,8 @@ export function AgentDetailPanel({
     previewModalOpen ||
     confirmRestartOpen ||
     upgradeModalOpen ||
-    unlinkModalOpen;
+    unlinkModalOpen ||
+    reEnrollModalOpen;
 
   useEffect(() => {
     if (hasOpenModal || restartMutation.isPending) {
@@ -188,14 +189,7 @@ export function AgentDetailPanel({
             setUpgradeModalOpen(true);
           }}
           onUnlink={() => setUnlinkModalOpen(true)}
-          onReEnroll={() => {
-            if (agent) {
-              openEnrollModal({
-                ...(agent.node?.id ? { prefillNodeId: agent.node.id } : {}),
-                targetAgentId: agent.agent_id,
-              });
-            }
-          }}
+          onReEnroll={() => setReEnrollModalOpen(true)}
         />
 
         {activeOperation?.agentId === agentId ? (
@@ -291,6 +285,7 @@ export function AgentDetailPanel({
         confirmRestartOpen={confirmRestartOpen}
         upgradeModalOpen={upgradeModalOpen}
         unlinkModalOpen={unlinkModalOpen}
+        reEnrollModalOpen={reEnrollModalOpen}
         restartPending={restartMutation.isPending}
         restartError={restartMutation.isError ? restartMutation.error : null}
         onCloseAssign={() => setAssignModalOpen(false)}
@@ -304,6 +299,7 @@ export function AgentDetailPanel({
         onCloseUpgrade={() => setUpgradeModalOpen(false)}
         onConfirmUpgrade={handleConfirmUpgrade}
         onCloseUnlink={() => setUnlinkModalOpen(false)}
+        onCloseReEnroll={() => setReEnrollModalOpen(false)}
       />
     </>
   );
