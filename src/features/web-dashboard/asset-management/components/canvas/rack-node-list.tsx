@@ -72,7 +72,7 @@ export function RackNodeList({
                 onSelectNode(node.id, isSelected);
               }
             }}
-            className={`draggable-node flex w-full cursor-pointer items-center gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            className={`draggable-node flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               isSelected
                 ? 'border-primary bg-primary/15 font-medium text-foreground'
                 : `${borderClass} bg-surface-2/70 text-foreground hover:bg-surface-2`

@@ -119,7 +119,6 @@ export function useUnmapAssetMutation() {
       assetService.unmapAsset(assetId),
     onSuccess: (_, { assetId }) => {
       invalidateAssetPlacement(assetId);
-      invalidateFleetBindings();
     },
     onError: (error, { assetId }) => {
       if (isConflictError(error)) {

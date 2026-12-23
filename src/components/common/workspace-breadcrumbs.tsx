@@ -227,7 +227,7 @@ export function WorkspaceBreadcrumbs({
     <nav
       aria-label="Workspace location"
       className={cn(
-        'flex h-9 min-w-0 shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface-1 px-3 text-xs select-none',
+        'flex h-9 min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-md border border-border bg-surface-1 px-3 text-xs select-none',
         className
       )}
     >
@@ -276,5 +276,13 @@ export function WorkspaceBreadcrumbs({
         );
       })}
     </nav>
+  );
+}
+
+export function WorkspaceBreadcrumbBar() {
+  return (
+    <div className="flex min-w-0 shrink-0 items-center border-b border-border bg-surface-1/70 px-4 py-1.5">
+      <WorkspaceBreadcrumbs className="max-w-full border-0 bg-transparent px-0 shadow-none" />
+    </div>
   );
 }

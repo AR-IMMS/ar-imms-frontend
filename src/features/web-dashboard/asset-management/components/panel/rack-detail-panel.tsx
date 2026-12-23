@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Cpu, CpuIcon, Server, StoreIcon, X } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
+import { SpecRow } from '@/components/common/spec-row';
 import Stat from '@/components/common/stat';
 import {
   useAssetListQuery,
@@ -10,12 +11,13 @@ import {
   useRackQuery,
 } from '@/hooks/asset/use-asset-queries';
 import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
+import { useActiveQrMapping } from '../../hooks/useActiveQrMapping';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { useAssetPermissions } from '../../hooks/useAssetPermissions';
 import {
   ASSET_PAGE_SIZE_MAX,
   RACK_ROTATION_LABEL,
-  RACK_STATUS_COLOR,
+  RACK_STATUS_LABEL,
 } from '../../lib/constant';
 import { formatCellLabel } from '../../lib/utils/room-grid';
 import AssetQrModal from '../modal/asset-qr-modal';
@@ -54,6 +56,10 @@ export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
     !!rackId
   );
   const historyQuery = useRackLocationHistoryQuery(rackId, !!rackId);
+  const { mapping: qrMapping, isLoading: isQrLoading } = useActiveQrMapping(
+    'rack',
+    rackId
+  );
 
   const sortedNodes = useMemo(() => {
     const items = assetsQuery.data?.data ?? [];
@@ -74,17 +80,14 @@ export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
     ? Math.max(0, rack.u_capacity - sortedNodes.length)
     : 0;
   const locationText = rack?.current_location
-    ? `${roomQuery.data?.data.name ?? 'Room'} · ${formatCellLabel(
-        rack.current_location.column,
-        rack.current_location.row
-      )} · ${RACK_ROTATION_LABEL[rack.current_location.rotation]}`
+    ? `${roomQuery.data?.data.name ?? 'Room'} · ${formatCellLabel(rack.current_location.column, rack.current_location.row)} · ${RACK_ROTATION_LABEL[rack.current_location.rotation]}`
     : 'N/A';
 
   return (
     <>
       <aside
         aria-label="Rack details"
-        className="fixed inset-y-0 right-0 z-30 flex h-full w-full max-w-[380px] flex-col overflow-hidden border-l border-border bg-background shadow-xl xl:static xl:z-auto xl:w-[380px] xl:shrink-0 xl:shadow-none"
+        className="absolute inset-y-0 right-0 z-30 flex h-full w-full max-w-[380px] flex-col overflow-hidden border-l border-border bg-background shadow-xl xl:static xl:z-auto xl:w-[380px] xl:shrink-0 xl:shadow-none"
       >
         {/* Sticky Entity Header */}
         <div className="shrink-0 space-y-3.5 border-b border-border bg-surface-1 px-5 py-4">
@@ -100,11 +103,6 @@ export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
                     <h2 className="truncate text-base font-semibold text-foreground text-balance">
                       {rack.name}
                     </h2>
-                    <span
-                      className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-medium ${RACK_STATUS_COLOR[rack.status]}`}
-                    >
-                      {rack.status}
-                    </span>
                   </div>
                   <div className="mt-1 flex items-center gap-1.5">
                     <span className="text-xs text-muted-foreground">ID</span>
@@ -181,6 +179,7 @@ export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
                   entityType: 'rack',
                   entityId: rack.id,
                   displayName: rack.name,
+                  roomId: rack.current_location?.room_id ?? null,
                   isPlaced: Boolean(rack.current_location),
                   placedNodeCount: sortedNodes.length,
                 })
@@ -205,7 +204,7 @@ export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
           )}
 
           {/* Stats */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2 mb-2">
             <Stat
               icon={<Cpu className="size-3.5 text-entity-node" />}
               label="Nodes"
@@ -223,23 +222,43 @@ export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
             />
           </div>
 
+          <div className="grid grid-cols-2 gap-2">
+            <Stat
+              label="Rack Status"
+              value={rack?.status ?? 'UNKNOWN'}
+              mono
+              tone={
+                rack ? RACK_STATUS_LABEL[rack.status] : 'text-muted-foreground'
+              }
+            />
+            <Stat
+              label="QR mapping"
+              value={isQrLoading ? '…' : qrMapping ? 'ACTIVE' : 'UNMAPPED'}
+              mono
+              tone={qrMapping ? 'text-neon-green' : 'text-muted-foreground'}
+            />
+          </div>
+
           {/* Physical Information Module */}
           <DetailSection title="Physical information">
             <dl className="divide-y divide-border">
-              <InfoRow label="Location" value={locationText} />
-              <InfoRow
+              <SpecRow label="Location" value={locationText} mono wrap />
+              <SpecRow
                 label="Location label"
                 value={rack?.location_label ?? 'Archived'}
+                mono
               />
-              <InfoRow
+              <SpecRow
                 label="U Capacity"
                 value={rack ? `${rack.u_capacity}U` : '–'}
+                mono
               />
-              <InfoRow
+              <SpecRow
                 label="Occupied"
                 value={
                   rack ? `${sortedNodes.length} / ${rack.u_capacity}U` : '–'
                 }
+                mono
               />
             </dl>
           </DetailSection>
@@ -274,16 +293,5 @@ export function RackDetailPanel({ onClose }: RackDetailPanelProps) {
         />
       )}
     </>
-  );
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-4 px-3.5 py-2.5 text-xs">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="truncate text-right font-mono font-medium tabular-nums text-foreground">
-        {value}
-      </dd>
-    </div>
   );
 }

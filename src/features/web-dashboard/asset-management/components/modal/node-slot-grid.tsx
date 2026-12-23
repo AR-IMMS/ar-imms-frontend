@@ -35,7 +35,7 @@ export function NodeSlotGrid({
             disabled={disabled || isOccupied}
             title={
               disabled
-                ? 'Resolve pending Fleet gate operation first'
+                ? 'Slot selection unavailable'
                 : isSelf
                   ? 'Current slot'
                   : occupant

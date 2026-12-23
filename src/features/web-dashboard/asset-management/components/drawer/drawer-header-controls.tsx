@@ -121,23 +121,24 @@ export function DrawerHeaderControls({
         </div>
       )}
 
-      {showAssetFilters && (
-        <div className="grid grid-cols-2 gap-1.5">
-          <select
-            aria-label="Filter by asset type"
-            value={assetTypeFilter}
-            onChange={(e) =>
-              onChangeAssetTypeFilter(e.target.value as AssetApiType | 'ALL')
-            }
-            className="h-8 rounded-md border border-border bg-surface-1 px-2 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="ALL">All types</option>
-            {ASSET_TYPES.map((typeOpt) => (
-              <option key={typeOpt} value={typeOpt}>
-                {typeOpt}
-              </option>
-            ))}
-          </select>
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-pressed={showRetired}
+          onClick={onToggleShowRetired}
+          className={`flex w-full cursor-pointer items-center justify-between rounded-md border px-2.5 py-1.5 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+            showRetired
+              ? 'border-critical/40 bg-critical/10 text-critical'
+              : 'border-border bg-surface-1 text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Archive className="size-3.5" aria-hidden="true" />
+            <span>{showRetired ? 'Showing retired' : 'Show retired'}</span>
+          </span>
+        </button>
+
+        {showAssetFilters && (
           <select
             aria-label="Filter by Fleet agent binding"
             value={agentFilter}
@@ -150,24 +151,8 @@ export function DrawerHeaderControls({
             <option value="WITH_AGENT">Agent bound</option>
             <option value="WITHOUT_AGENT">No agent</option>
           </select>
-        </div>
-      )}
-
-      <button
-        type="button"
-        aria-pressed={showRetired}
-        onClick={onToggleShowRetired}
-        className={`flex w-full cursor-pointer items-center justify-between rounded-md border px-2.5 py-1.5 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-          showRetired
-            ? 'border-critical/40 bg-critical/10 text-critical'
-            : 'border-border bg-surface-1 text-muted-foreground hover:text-foreground'
-        }`}
-      >
-        <span className="inline-flex items-center gap-1.5">
-          <Archive className="size-3.5" aria-hidden="true" />
-          <span>{showRetired ? 'Showing retired only' : 'Show retired'}</span>
-        </span>
-      </button>
+        )}
+      </div>
     </div>
   );
 }

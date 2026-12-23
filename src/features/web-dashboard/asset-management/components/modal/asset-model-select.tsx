@@ -64,12 +64,6 @@ export function AssetModelSelect({
         )}
       </select>
 
-      {!isLoading && !isError && models.length === 0 && (
-        <p className="font-mono text-xs leading-relaxed text-muted-foreground">
-          No {assetType} models provisioned in catalog yet (optional).
-        </p>
-      )}
-
       {isError && (
         <div className="flex items-center justify-between gap-2 font-mono text-xs text-critical">
           <span>Could not load asset model catalog.</span>

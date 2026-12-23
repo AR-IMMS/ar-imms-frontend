@@ -10,6 +10,7 @@ import {
   useRackQuery,
 } from '@/hooks/asset/use-asset-queries';
 import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
+import { useActiveQrMapping } from '../../hooks/useActiveQrMapping';
 import { useAssetPermissions } from '../../hooks/useAssetPermissions';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { ASSET_LIFECYCLE_COLOR, ASSET_PAGE_SIZE_MAX } from '../../lib/constant';
@@ -43,6 +44,10 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
     !!assetId
   );
   const historyQuery = useAssetPlacementHistoryQuery(assetId, !!assetId);
+  const { mapping: qrMapping, isLoading: isQrLoading } = useActiveQrMapping(
+    'asset',
+    assetId
+  );
 
   const asset = assetQuery.data?.data;
   const fullAsset = listQuery.data?.data.find((item) => item.id === assetId);
@@ -65,6 +70,7 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
 
   const isRetired = asset?.lifecycle_state === 'RETIRED';
   const isPlaced = !!currentPlacement;
+  const hasBoundAgent = Boolean(asset?.agent_id ?? fullAsset?.agent_id);
   const locationSummary = currentPlacement
     ? `${roomQuery.data?.data.name ?? 'Room'} · ${rack?.name ?? rackId} · U${currentPlacement.u_position}`
     : 'N/A';
@@ -73,7 +79,7 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
     <>
       <aside
         aria-label="Node details"
-        className="fixed inset-y-0 right-0 z-30 flex h-full w-full max-w-[380px] flex-col overflow-hidden border-l border-border bg-background shadow-xl xl:static xl:z-auto xl:w-[380px] xl:shrink-0 xl:shadow-none"
+        className="absolute inset-y-0 right-0 z-30 flex h-full w-full max-w-[380px] flex-col overflow-hidden border-l border-border bg-background shadow-xl xl:static xl:z-auto xl:w-[380px] xl:shrink-0 xl:shadow-none"
       >
         {/* Sticky Entity Header */}
         <div className="shrink-0 space-y-3.5 border-b border-border bg-surface-1 px-5 py-4">
@@ -168,6 +174,7 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
                   action: 'retire-node',
                   displayName: asset.name,
                   isPlaced,
+                  hasBoundAgent,
                 })
               }
               onRestore={() =>
@@ -186,6 +193,7 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
                   entityId: asset.id,
                   displayName: asset.name,
                   isPlaced,
+                  hasBoundAgent,
                   isMaintenance: asset.lifecycle_state === 'MAINTENANCE',
                 })
               }
@@ -210,11 +218,12 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
 
           <NodeOverviewSection
             rackId={rackId}
-            assetType={asset?.asset_type ?? 'NODE'}
             agentId={asset?.agent_id ?? fullAsset?.agent_id ?? null}
             locationSummary={locationSummary}
             lifecycleState={asset?.lifecycle_state ?? null}
             isPlaced={isPlaced}
+            hasActiveQr={Boolean(qrMapping)}
+            isQrLoading={isQrLoading}
           />
 
           <NodeHardwareSection

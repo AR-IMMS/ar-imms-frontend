@@ -70,6 +70,7 @@ export type LifecycleModalState = {
   displayName: string;
   isPlaced?: boolean;
   placedNodeCount?: number;
+  hasBoundAgent?: boolean;
   roomId?: string | null;
   siteId?: string | null;
 } | null;
@@ -81,9 +82,11 @@ export type PurgeModalState = {
   entityId: string;
   displayName: string;
   siteId?: string | null;
+  roomId?: string | null;
   activeRackCount?: number;
   isPlaced?: boolean;
   placedNodeCount?: number;
+  hasBoundAgent?: boolean;
   isMaintenance?: boolean;
 } | null;
 

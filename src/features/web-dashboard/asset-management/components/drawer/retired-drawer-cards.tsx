@@ -133,7 +133,7 @@ export function RetiredRackCard({
           RETIRED
         </span>
       </div>
-      <div className="space-y-1 text-xs text-muted-foreground">
+      {/* <div className="space-y-1 text-xs text-muted-foreground">
         <div className="flex items-center justify-between gap-2">
           <span>Capacity</span>
           <span className="font-mono font-medium tabular-nums text-foreground">
@@ -146,7 +146,7 @@ export function RetiredRackCard({
             {rack.id}
           </span>
         </div>
-      </div>
+      </div> */}
     </div>
   );
 }

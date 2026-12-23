@@ -6,7 +6,6 @@ import { Cpu, Plus, QrCode, ScanLine } from 'lucide-react';
 import { ReactNode, useEffect, useState } from 'react';
 import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
 import { useAssetPermissions } from '@/features/web-dashboard/asset-management/hooks/useAssetPermissions';
-import { WorkspaceBreadcrumbs } from '@/components/common/workspace-breadcrumbs';
 
 export default function AssetManagementLayout({
   children,
@@ -101,9 +100,6 @@ export default function AssetManagementLayout({
         <AssetLeftRail />
 
         <div className="relative flex flex-1 min-w-0 flex-col overflow-hidden">
-          <div className="flex shrink-0 items-center border-b border-border bg-surface-1/70 px-4 py-1.5">
-            <WorkspaceBreadcrumbs className="max-w-full border-0 bg-transparent px-0 shadow-none" />
-          </div>
           {children}
         </div>
       </div>

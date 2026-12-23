@@ -33,7 +33,7 @@ export const PURGE_ENTITY_META: Record<PurgeEntityType, PurgeEntityMeta> = {
     label: 'node',
     uppercaseLabel: 'NODE',
     warningText:
-      'This node record will be permanently deleted while retaining audit facts, QR history, and placement history. Cannot be undone.',
+      'This node record will be permanently deleted while retaining audit facts, QR history, and placement history. Any active Fleet Agent binding or pending enrollment invitations will also be revoked. Cannot be undone.',
     successLabel: 'Node',
   },
 };
@@ -46,64 +46,123 @@ export interface PurgeBlockerInput {
   isPlaced?: boolean;
   placedNodeCount?: number;
   hasActiveQr?: boolean;
+  hasBoundAgent?: boolean;
   isMaintenance?: boolean;
 }
 
-export function buildPurgeBlockers(input: PurgeBlockerInput): string[] {
-  const blockers: string[] = [];
+export interface PurgeActionPlan {
+  hardBlockers: string[];
+  autoDetachReasons: string[];
+  needsUnplaceRoomRacks: boolean;
+  needsUnmapRackNodes: boolean;
+  needsUnplaceSelf: boolean;
+  needsDeactivateQr: boolean;
+  confirmLabel: string;
+}
+
+export function buildPurgeActionPlan(
+  input: PurgeBlockerInput
+): PurgeActionPlan {
+  const hardBlockers: string[] = [];
+  const autoDetachReasons: string[] = [];
+  let needsUnplaceRoomRacks = false;
+  let needsUnmapRackNodes = false;
+  let needsUnplaceSelf = false;
+  let needsDeactivateQr = false;
+  let confirmLabel = 'Delete permanently';
 
   if (input.entityType === 'site') {
     const active = input.activeRoomCount ?? 0;
     const retired = input.retiredRoomCount ?? 0;
     if (active > 0) {
-      blockers.push(
+      hardBlockers.push(
         `${active} active room${active === 1 ? ' remains' : 's remain'} in this site. Delete ${active === 1 ? 'it' : 'them'} first.`
       );
     }
     if (retired > 0) {
-      blockers.push(
+      hardBlockers.push(
         `${retired} retired room${retired === 1 ? ' remains' : 's remain'} in this site. Delete ${retired === 1 ? 'it' : 'them'} from Show retired first.`
       );
     }
   } else if (input.entityType === 'room') {
     const activeRacks = input.activeRackCount ?? 0;
     if (activeRacks > 0) {
-      blockers.push(
-        `${activeRacks} active rack placement${activeRacks === 1 ? ' remains' : 's remain'} in this room. Unplace or move ${activeRacks === 1 ? 'it' : 'all racks'} first.`
+      needsUnplaceRoomRacks = true;
+      autoDetachReasons.push(
+        `${activeRacks} rack${activeRacks === 1 ? '' : 's'} will be unplaced to Archived Store (not deleted) before deleting this room.`
       );
+      confirmLabel = 'Unplace all & Delete permanently';
     }
   } else if (input.entityType === 'rack') {
     const nodes = input.placedNodeCount ?? 0;
     if (nodes > 0) {
-      blockers.push(
-        `${nodes} node${nodes === 1 ? ' is' : 's are'} mounted in this rack. Unmap ${nodes === 1 ? 'it' : 'all nodes'} first.`
+      needsUnmapRackNodes = true;
+      autoDetachReasons.push(
+        `${nodes} mounted node${nodes === 1 ? '' : 's'} will be unmapped to Archived Store (not deleted).`
       );
     }
     if (input.isPlaced) {
-      blockers.push(
-        'Rack is currently placed in a room. Unplace it before deleting.'
-      );
+      needsUnplaceSelf = true;
+      autoDetachReasons.push('Rack will be unplaced from its current room.');
     }
     if (input.hasActiveQr) {
-      blockers.push(
-        'Rack has an active QR mapping. Deactivate its QR code first.'
-      );
+      needsDeactivateQr = true;
+      autoDetachReasons.push('Rack active QR mapping will be deactivated.');
+    }
+
+    const hasPlacementWork = needsUnmapRackNodes || needsUnplaceSelf;
+    if (hasPlacementWork && needsDeactivateQr) {
+      confirmLabel = 'Unplace, Deactivate & Delete';
+    } else if (needsDeactivateQr) {
+      confirmLabel = 'Deactivate & Delete permanently';
+    } else if (needsUnmapRackNodes) {
+      confirmLabel = 'Unplace all & Delete permanently';
+    } else if (needsUnplaceSelf) {
+      confirmLabel = 'Unplace & Delete permanently';
     }
   } else if (input.entityType === 'node') {
     if (input.isMaintenance) {
-      blockers.push('Node is currently in maintenance and cannot be deleted.');
+      hardBlockers.push(
+        'Node is currently in maintenance and cannot be deleted.'
+      );
     }
     if (input.isPlaced) {
-      blockers.push(
-        'Node is currently placed in a rack. Unmap it before deleting.'
-      );
+      needsUnplaceSelf = true;
+      autoDetachReasons.push('Node will be unmapped from its current rack.');
     }
     if (input.hasActiveQr) {
-      blockers.push(
-        'Node has an active QR mapping. Deactivate its QR code first.'
+      needsDeactivateQr = true;
+      autoDetachReasons.push('Node active QR mapping will be deactivated.');
+    }
+    if (input.hasBoundAgent) {
+      autoDetachReasons.push(
+        'Bound Fleet Agent will be permanently revoked and disconnected.'
       );
+    }
+
+    if (hardBlockers.length === 0) {
+      if (needsUnplaceSelf && needsDeactivateQr) {
+        confirmLabel = 'Unmap, Deactivate & Delete';
+      } else if (needsDeactivateQr) {
+        confirmLabel = 'Deactivate & Delete permanently';
+      } else if (needsUnplaceSelf) {
+        confirmLabel = 'Unmap & Delete permanently';
+      }
     }
   }
 
-  return blockers;
+  return {
+    hardBlockers,
+    autoDetachReasons,
+    needsUnplaceRoomRacks,
+    needsUnmapRackNodes,
+    needsUnplaceSelf,
+    needsDeactivateQr,
+    confirmLabel,
+  };
+}
+
+export function buildPurgeBlockers(input: PurgeBlockerInput): string[] {
+  const plan = buildPurgeActionPlan(input);
+  return [...plan.hardBlockers, ...plan.autoDetachReasons];
 }

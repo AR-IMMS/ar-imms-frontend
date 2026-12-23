@@ -6,6 +6,7 @@ import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
 import { useAssetStore } from './hooks/useAssetStore';
 import { useAssetPermissions } from './hooks/useAssetPermissions';
 import { useCanvasDropHandlers } from './hooks/useCanvasDropHandlers';
+import { WorkspaceBreadcrumbBar } from '@/components/common/workspace-breadcrumbs';
 import { useRoomMapWithEtag } from './hooks/useRoomMapWithEtag';
 import { CANVAS_ZOOM_CONFIG } from './lib/constant';
 import { toggleWalkwayCell } from './lib/utils/room-grid';
@@ -186,48 +187,51 @@ export function TopologyPage() {
         onDrop={handleCanvasRoomDrop}
         className="relative flex flex-1 min-w-0 flex-col overflow-hidden"
       >
-        {isRoomDragOver && (
-          <div className="pointer-events-none absolute inset-4 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-primary/10 backdrop-blur-[2px]">
-            <span className="rounded-lg border border-primary/40 bg-background/95 px-4 py-2 text-xs font-semibold text-primary shadow-sm">
-              Drop to restore room &ldquo;{draggedAsset?.roomName ?? 'Room'}
-              &rdquo;
-            </span>
-          </div>
-        )}
-        <RoomCanvasViewport
-          transformRef={transformComponentRef}
-          selectedSiteId={selectedSiteId}
-          selectedRoomId={selectedRoomId}
-          roomName={roomName}
-          roomMap={roomMap}
-          isMapLoading={isMapLoading}
-          isMapError={isMapError}
-          activeWalkwayCells={activeWalkwayCells}
-          isWalkwayEditMode={isWalkwayEditMode}
-          canManageAssets={canManageAssets}
-          canDropRack={canManageAssets && draggedAsset?.type === 'rack'}
-          dragOverGridCell={dragOverGridCell}
-          onRetryMap={() => refetchMap()}
-          onEditRoomDimensions={() =>
-            canManageAssets &&
-            roomMap &&
-            setRoomModalState({
-              isOpen: true,
-              mode: 'edit',
-              siteId: roomQuery.data?.data.site_id ?? selectedSiteId ?? '',
-              roomId: roomMap.id,
-            })
-          }
-          onToggleWalkwayMode={() => {
-            if (!canManageAssets) return;
-            setIsWalkwayEditMode(!isWalkwayEditMode);
-          }}
-          onToggleWalkwayCell={handleToggleWalkwayCell}
-          onCreateRackAtCell={handleCreateRackAtCell}
-          onRackDragOver={handleRackDragOver}
-          onRackDragLeave={handleRackDragLeave}
-          onRackDrop={handleRackDrop}
-        />
+        <WorkspaceBreadcrumbBar />
+        <div className="relative flex flex-1 min-h-0 flex-col overflow-hidden">
+          {isRoomDragOver && (
+            <div className="pointer-events-none absolute inset-4 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-primary/10 backdrop-blur-[2px]">
+              <span className="rounded-lg border border-primary/40 bg-background/95 px-4 py-2 text-xs font-semibold text-primary shadow-sm">
+                Drop to restore room &ldquo;{draggedAsset?.roomName ?? 'Room'}
+                &rdquo;
+              </span>
+            </div>
+          )}
+          <RoomCanvasViewport
+            transformRef={transformComponentRef}
+            selectedSiteId={selectedSiteId}
+            selectedRoomId={selectedRoomId}
+            roomName={roomName}
+            roomMap={roomMap}
+            isMapLoading={isMapLoading}
+            isMapError={isMapError}
+            activeWalkwayCells={activeWalkwayCells}
+            isWalkwayEditMode={isWalkwayEditMode}
+            canManageAssets={canManageAssets}
+            canDropRack={canManageAssets && draggedAsset?.type === 'rack'}
+            dragOverGridCell={dragOverGridCell}
+            onRetryMap={() => refetchMap()}
+            onEditRoomDimensions={() =>
+              canManageAssets &&
+              roomMap &&
+              setRoomModalState({
+                isOpen: true,
+                mode: 'edit',
+                siteId: roomQuery.data?.data.site_id ?? selectedSiteId ?? '',
+                roomId: roomMap.id,
+              })
+            }
+            onToggleWalkwayMode={() => {
+              if (!canManageAssets) return;
+              setIsWalkwayEditMode(!isWalkwayEditMode);
+            }}
+            onToggleWalkwayCell={handleToggleWalkwayCell}
+            onCreateRackAtCell={handleCreateRackAtCell}
+            onRackDragOver={handleRackDragOver}
+            onRackDragLeave={handleRackDragLeave}
+            onRackDrop={handleRackDrop}
+          />
+        </div>
       </div>
 
       {activePanel && (
@@ -236,7 +240,7 @@ export function TopologyPage() {
           aria-label="Close detail panel"
           tabIndex={-1}
           onClick={handleCloseActivePanel}
-          className="fixed inset-0 z-20 bg-black/45 light:bg-slate-900/25 xl:hidden"
+          className="absolute inset-0 z-20 bg-black/45 light:bg-slate-900/25 xl:hidden"
         />
       )}
       {activePanel}

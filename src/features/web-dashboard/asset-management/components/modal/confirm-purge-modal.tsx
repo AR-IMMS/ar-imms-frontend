@@ -1,16 +1,21 @@
 'use client';
 
-import { useState } from 'react';
-import { AlertTriangle, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import ModalLayout from '@/components/layout/modal-layout';
 import {
+  useDeactivateAssetQrMutation,
+  useDeactivateRackQrMutation,
   usePurgeAssetMutation,
   usePurgeRackApiMutation,
+  useUnmapAssetMutation,
+  useUnplaceRackMutation,
 } from '@/hooks/asset/use-asset-mutations';
 import {
+  useAssetListQuery,
   useAssetQrQuery,
   useRackQrQuery,
+  useRackQuery,
 } from '@/hooks/asset/use-asset-queries';
 import {
   usePurgeRoomMutation,
@@ -23,7 +28,16 @@ import {
 import { isApiError } from '@/lib/utils/parseProblemResponse';
 import type { PurgeModalState } from '../../hooks/asset-store.types';
 import { useAssetStore } from '../../hooks/useAssetStore';
-import { buildPurgeBlockers, PURGE_ENTITY_META } from './purge-modal-copy';
+import { resolveRoomEtag } from '../../hooks/useRoomMapWithEtag';
+import { ASSET_PAGE_SIZE_MAX } from '../../lib/constant';
+import {
+  unmapAllAssetsInRack,
+  unplaceAllRacksInRoom,
+} from '../../lib/utils/batch-topology-detach';
+import { handleRoomLayoutConflict } from '../../lib/utils/etag';
+import { AttachedNodesList, AttachedRacksList } from './purge-attached-list';
+import { buildPurgeActionPlan, PURGE_ENTITY_META } from './purge-modal-copy';
+import { PurgeNoticeBox } from './purge-notice-box';
 
 type ActivePurgeState = NonNullable<PurgeModalState>;
 
@@ -49,21 +63,18 @@ function ConfirmPurgeModalContent({
   state: ActivePurgeState;
   onCloseModal: () => void;
 }) {
-  const {
-    entityType,
-    entityId,
-    displayName,
-    siteId,
-    activeRackCount,
-    isPlaced,
-    placedNodeCount,
-    isMaintenance,
-  } = state;
+  const { entityType, entityId, displayName, siteId, isMaintenance } = state;
 
   const purgeSite = usePurgeSiteMutation();
   const purgeRoom = usePurgeRoomMutation();
   const purgeRack = usePurgeRackApiMutation();
   const purgeAsset = usePurgeAssetMutation();
+  const unplaceRack = useUnplaceRackMutation();
+  const unmapAsset = useUnmapAssetMutation();
+  const deactivateRackQr = useDeactivateRackQrMutation();
+  const deactivateAssetQr = useDeactivateAssetQrMutation();
+  const [isExecuting, setIsExecuting] = useState(false);
+  const [progressText, setProgressText] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
 
   const isSite = entityType === 'site';
@@ -79,39 +90,72 @@ function ConfirmPurgeModalContent({
     'RETIRED'
   );
   const roomMapQuery = useRoomMapQuery(entityId, isRoom);
+  const rackDetailQuery = useRackQuery(entityId, isRack && !state.roomId);
+  const rackAssetsQuery = useAssetListQuery(
+    { rack_id: entityId, page_size: ASSET_PAGE_SIZE_MAX },
+    isRack
+  );
   const rackQrQuery = useRackQrQuery(entityId, isRack);
   const assetQrQuery = useAssetQrQuery(entityId, isNode);
+
+  const placedRacks = useMemo(
+    () => (isRoom ? (roomMapQuery.data?.data.racks ?? []) : []),
+    [isRoom, roomMapQuery.data]
+  );
+  const mountedNodes = useMemo(
+    () => (isRack ? (rackAssetsQuery.data?.data ?? []) : []),
+    [isRack, rackAssetsQuery.data]
+  );
+
+  const resolvedRackRoomId =
+    state.roomId ??
+    rackDetailQuery.data?.data.current_location?.room_id ??
+    null;
+  const resolvedIsPlaced = isRack
+    ? Boolean(
+        state.isPlaced ??
+        (rackDetailQuery.data?.data.current_location || resolvedRackRoomId)
+      )
+    : Boolean(state.isPlaced);
+  const hasActiveQr = isRack
+    ? Boolean(rackQrQuery.data?.data)
+    : isNode
+      ? Boolean(assetQrQuery.data?.data)
+      : false;
 
   const isChecking =
     (isSite && (activeRoomsQuery.isLoading || retiredRoomsQuery.isLoading)) ||
     (isRoom && roomMapQuery.isLoading) ||
-    (isRack && rackQrQuery.isLoading) ||
+    (isRack && (rackQrQuery.isLoading || rackAssetsQuery.isLoading)) ||
     (isNode && assetQrQuery.isLoading);
 
   const isPending =
+    isExecuting ||
     purgeSite.isPending ||
     purgeRoom.isPending ||
     purgeRack.isPending ||
     purgeAsset.isPending;
 
-  const blockers = buildPurgeBlockers({
+  const plan = buildPurgeActionPlan({
     entityType,
     activeRoomCount: isSite ? (activeRoomsQuery.data?.data.length ?? 0) : 0,
     retiredRoomCount: isSite ? (retiredRoomsQuery.data?.data.length ?? 0) : 0,
     activeRackCount: isRoom
-      ? (roomMapQuery.data?.data.capacity.active_rack_count ?? activeRackCount)
+      ? (roomMapQuery.data?.data.capacity.active_rack_count ??
+        placedRacks.length)
       : 0,
-    isPlaced,
-    placedNodeCount,
-    hasActiveQr: isRack
-      ? Boolean(rackQrQuery.data?.data)
-      : isNode
-        ? Boolean(assetQrQuery.data?.data)
-        : false,
+    isPlaced: resolvedIsPlaced,
+    placedNodeCount: isRack
+      ? rackAssetsQuery.data
+        ? mountedNodes.length
+        : (state.placedNodeCount ?? 0)
+      : 0,
+    hasActiveQr,
+    hasBoundAgent: state.hasBoundAgent,
     isMaintenance,
   });
 
-  const isBlocked = blockers.length > 0;
+  const isHardBlocked = plan.hardBlockers.length > 0;
   const meta = PURGE_ENTITY_META[entityType];
 
   const handleClose = () => {
@@ -120,17 +164,61 @@ function ConfirmPurgeModalContent({
   };
 
   const handleConfirm = async () => {
-    if (isPending || isChecking || isBlocked) return;
+    if (isPending || isChecking || isHardBlocked) return;
+    setIsExecuting(true);
     setServerError(null);
 
     try {
       if (entityType === 'site') {
         await purgeSite.mutateAsync(entityId);
       } else if (entityType === 'room') {
+        if (placedRacks.length > 0) {
+          await unplaceAllRacksInRoom({
+            roomId: entityId,
+            racks: placedRacks,
+            resolveInitialEtag: resolveRoomEtag,
+            unplaceRack: ({ rackId, etag, roomId }) =>
+              unplaceRack.mutateAsync({ rackId, etag, roomId }),
+            onProgress: setProgressText,
+          });
+        }
+        setProgressText('Deleting room…');
         await purgeRoom.mutateAsync({ roomId: entityId, siteId });
       } else if (entityType === 'rack') {
+        if (mountedNodes.length > 0) {
+          await unmapAllAssetsInRack({
+            assets: mountedNodes,
+            unmapAsset: unmapAsset.mutateAsync,
+            onProgress: setProgressText,
+          });
+        }
+        if (plan.needsUnplaceSelf) {
+          setProgressText('Unplacing rack…');
+          const etag = resolvedRackRoomId
+            ? await resolveRoomEtag(resolvedRackRoomId)
+            : undefined;
+          await unplaceRack.mutateAsync({
+            rackId: entityId,
+            etag,
+            roomId: resolvedRackRoomId ?? undefined,
+          });
+        }
+        if (plan.needsDeactivateQr) {
+          setProgressText('Deactivating QR…');
+          await deactivateRackQr.mutateAsync(entityId);
+        }
+        setProgressText('Deleting rack…');
         await purgeRack.mutateAsync(entityId);
       } else {
+        if (plan.needsUnplaceSelf) {
+          setProgressText('Unmapping node…');
+          await unmapAsset.mutateAsync({ assetId: entityId });
+        }
+        if (plan.needsDeactivateQr) {
+          setProgressText('Deactivating QR…');
+          await deactivateAssetQr.mutateAsync(entityId);
+        }
+        setProgressText('Deleting node…');
         await purgeAsset.mutateAsync(entityId);
       }
 
@@ -139,10 +227,24 @@ function ConfirmPurgeModalContent({
       );
       onCloseModal();
     } catch (error) {
-      const detail = isApiError(error)
-        ? (error.detail ?? error.message)
-        : 'Could not complete permanent delete.';
-      setServerError(detail);
+      if (isRoom) {
+        handleRoomLayoutConflict(error, [entityId]);
+        void roomMapQuery.refetch();
+      } else if (isRack) {
+        handleRoomLayoutConflict(error, [resolvedRackRoomId]);
+        void rackAssetsQuery.refetch();
+        void rackQrQuery.refetch();
+      } else if (isNode) {
+        void assetQrQuery.refetch();
+      }
+      setServerError(
+        isApiError(error)
+          ? (error.detail ?? error.message)
+          : 'Could not complete permanent delete.'
+      );
+    } finally {
+      setIsExecuting(false);
+      setProgressText(null);
     }
   };
 
@@ -153,42 +255,15 @@ function ConfirmPurgeModalContent({
       isPending={isPending}
       maxWidth="max-w-md"
     >
-      <div className="space-y-5 p-6">
-        <div className="flex items-start gap-3 rounded-lg border border-critical/30 bg-critical/10 p-4">
-          {isBlocked ? (
-            <AlertTriangle
-              className="mt-0.5 size-5 shrink-0 text-critical"
-              aria-hidden="true"
-            />
-          ) : (
-            <Trash2
-              className="mt-0.5 size-5 shrink-0 text-critical"
-              aria-hidden="true"
-            />
-          )}
+      <div className="space-y-4 p-6">
+        <PurgeNoticeBox
+          isChecking={isChecking}
+          plan={plan}
+          warningText={meta.warningText}
+        />
 
-          <div className="space-y-1.5">
-            <div className="text-xs font-semibold uppercase tracking-wider text-critical">
-              {isChecking
-                ? 'Checking preconditions…'
-                : isBlocked
-                  ? 'Cannot delete yet'
-                  : 'Permanent action — cannot be undone'}
-            </div>
-
-            {isBlocked ? (
-              <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-foreground/90">
-                {blockers.map((reason) => (
-                  <li key={reason}>{reason}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-xs leading-relaxed text-foreground/85">
-                {meta.warningText}
-              </p>
-            )}
-          </div>
-        </div>
+        {isRoom ? <AttachedRacksList racks={placedRacks} /> : null}
+        {isRack ? <AttachedNodesList nodes={mountedNodes} /> : null}
 
         {serverError && (
           <div
@@ -198,21 +273,6 @@ function ConfirmPurgeModalContent({
             {serverError}
           </div>
         )}
-
-        <dl className="divide-y divide-border rounded-lg border border-border bg-surface-1 text-xs">
-          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-            <dt className="text-muted-foreground">Target ID</dt>
-            <dd className="max-w-60 truncate font-mono font-semibold text-foreground">
-              {entityId}
-            </dd>
-          </div>
-          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-            <dt className="text-muted-foreground">Operation</dt>
-            <dd className="font-semibold text-critical">
-              Permanent delete (irreversible)
-            </dd>
-          </div>
-        </dl>
 
         <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
           <button
@@ -225,15 +285,15 @@ function ConfirmPurgeModalContent({
           </button>
           <button
             type="button"
-            disabled={isPending || isChecking || isBlocked}
+            disabled={isPending || isChecking || isHardBlocked}
             onClick={handleConfirm}
             className="min-h-9 cursor-pointer rounded-lg bg-destructive px-4 py-2 text-xs font-semibold text-destructive-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
           >
             {isChecking
               ? 'Checking…'
               : isPending
-                ? 'Deleting…'
-                : 'Delete permanently'}
+                ? (progressText ?? 'Deleting…')
+                : plan.confirmLabel}
           </button>
         </div>
       </div>

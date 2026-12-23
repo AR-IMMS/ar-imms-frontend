@@ -4,6 +4,7 @@ import { Grid3x3, Route, Server, X } from 'lucide-react';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { useAssetPermissions } from '../../hooks/useAssetPermissions';
 import { useRoomMapWithEtag } from '../../hooks/useRoomMapWithEtag';
+import { SpecRow } from '@/components/common/spec-row';
 import Stat from '@/components/common/stat';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
@@ -60,7 +61,7 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
   return (
     <aside
       aria-label="Room details"
-      className="fixed inset-y-0 right-0 z-30 flex h-full w-full max-w-[380px] flex-col overflow-hidden border-l border-border bg-background shadow-xl xl:static xl:z-auto xl:w-[380px] xl:shrink-0 xl:shadow-none"
+      className="absolute inset-y-0 right-0 z-30 flex h-full w-full max-w-[380px] flex-col overflow-hidden border-l border-border bg-background shadow-xl xl:static xl:z-auto xl:w-[380px] xl:shrink-0 xl:shadow-none"
     >
       {/* Sticky Entity Header */}
       <div className="shrink-0 space-y-3.5 border-b border-border bg-surface-1 px-5 py-4">
@@ -237,6 +238,7 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
                   ? `${formatRoomSize(room.width_mm, room.depth_mm)} (${room.width_mm} × ${room.depth_mm} mm)`
                   : '–'
               }
+              mono
             />
             <SpecRow
               label="Grid snap"
@@ -245,6 +247,7 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
                   ? `${room.grid_snap_mm} mm (${mmToMetres(room.grid_snap_mm)})`
                   : '–'
               }
+              mono
             />
             <SpecRow
               label="Grid"
@@ -253,10 +256,12 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
                   ? `${roomMap.grid.columns} × ${roomMap.grid.rows} cells`
                   : '–'
               }
+              mono
             />
             <SpecRow
               label="Origin"
               value={roomMap ? roomMap.grid.origin : '–'}
+              mono
             />
           </dl>
         </DetailSection>
@@ -273,16 +278,5 @@ export function RoomDetailPanel({ onClose }: RoomDetailPanelProps) {
         />
       </div>
     </aside>
-  );
-}
-
-function SpecRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-4 px-3.5 py-2.5 text-xs">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="text-right font-mono font-medium tabular-nums text-foreground">
-        {value}
-      </dd>
-    </div>
   );
 }

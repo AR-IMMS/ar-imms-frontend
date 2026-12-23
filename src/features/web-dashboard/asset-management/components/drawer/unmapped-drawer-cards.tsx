@@ -2,10 +2,7 @@
 
 import { Cpu, Server } from 'lucide-react';
 import type { AssetApiAsset, AssetApiRack } from '@/types/assets';
-import {
-  ASSET_LIFECYCLE_COLOR,
-  UNAVAILABLE_FIELD_TEXT,
-} from '../../lib/constant';
+import { ASSET_LIFECYCLE_TEXT } from '../../lib/constant';
 
 interface UnplacedRackCardProps {
   rack: AssetApiRack;
@@ -64,29 +61,6 @@ export function UnplacedRackCard({
           {rack.u_capacity}U
         </span>
       </div>
-
-      {/* <div className="flex items-center justify-between gap-2 pt-1 text-xs">
-        <span
-          translate="no"
-          className="truncate font-mono text-xs text-muted-foreground"
-          title={rack.id}
-        >
-          {rack.id}
-        </span>
-        {canManageAssets && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onRelocate();
-            }}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-1 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ArrowLeftRight className="size-3" aria-hidden="true" />
-            <span>Place</span>
-          </button>
-        )}
-      </div> */}
     </div>
   );
 }
@@ -112,6 +86,7 @@ export function UnplacedNodeCard({
   onDragEnd,
 }: UnplacedNodeCardProps) {
   const isRetired = asset.lifecycle_state === 'RETIRED';
+  const hasAgent = Boolean(asset.agent_id);
   const canDrag = canManageAssets && (!isRetired || allowRetiredDrag);
 
   return (
@@ -128,7 +103,7 @@ export function UnplacedNodeCard({
           onSelect();
         }
       }}
-      className={`flex w-full flex-col gap-2 rounded-lg border bg-surface-2/60 p-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      className={`flex w-full flex-col gap-2 rounded-lg border bg-surface-2/60 p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         isSelected
           ? `${canDrag ? 'cursor-grab' : 'cursor-pointer'} border-primary bg-primary/10`
           : isRetired
@@ -148,32 +123,17 @@ export function UnplacedNodeCard({
             {asset.name}
           </span>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <span className="rounded border border-border bg-surface-1 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-            {asset.asset_type}
-          </span>
-          <span
-            className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-medium ${ASSET_LIFECYCLE_COLOR[asset.lifecycle_state]}`}
-          >
-            {asset.lifecycle_state}
-          </span>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <div className="min-w-0 space-y-0.5 text-muted-foreground">
-          <div className="truncate">
-            {asset.model_id || UNAVAILABLE_FIELD_TEXT}
-          </div>
-          <div className="truncate font-mono text-xs tabular-nums">
-            {asset.manufacturer_serial_number || UNAVAILABLE_FIELD_TEXT}
-          </div>
-        </div>
-        {asset.agent_id ? (
-          <span className="shrink-0 rounded border border-neon-green/35 bg-neon-green/10 px-1.5 py-0.5 font-mono text-xs text-neon-green">
-            Agent
-          </span>
-        ) : null}
+        <span
+          className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-xs font-medium ${
+            isRetired
+              ? 'border-critical/30 bg-critical/10 text-critical'
+              : hasAgent
+                ? 'border-neon-green/30 bg-neon-green/10 text-neon-green'
+                : 'border-border bg-surface-1 text-muted-foreground'
+          }`}
+        >
+          {isRetired ? 'RETIRED' : hasAgent ? 'AGENT BOUND' : 'NO AGENT'}
+        </span>
       </div>
     </div>
   );

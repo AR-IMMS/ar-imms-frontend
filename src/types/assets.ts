@@ -36,23 +36,23 @@ export interface AssetApiModelListParams {
 }
 
 export interface AssetApiHardware {
-  serial_number: string | null;
-  cpu_arch: string | null;
-  primary_ip: string | null;
-  ip_addresses: string[];
-  os: string | null;
-  os_version: string | null;
-  vendor: string | null;
-  hostname: string | null;
-  observed_at: string;
+  serial_number?: string | null;
+  cpu_arch?: string | null;
+  primary_ip?: string | null;
+  ip_addresses?: string[];
+  os?: string | null;
+  os_version?: string | null;
+  vendor?: string | null;
+  hostname?: string | null;
+  observed_at?: string | null;
 }
 
 export interface AssetApiAsset {
   id: string;
   name: string;
   asset_type: AssetApiType;
-  model_id: string | null;
-  manufacturer_serial_number: string | null;
+  model_id?: string | null;
+  manufacturer_serial_number?: string | null;
   lifecycle_state: AssetApiLifecycleState;
   agent_id: string | null;
   current_placement: AssetApiCurrentPlacement | null;

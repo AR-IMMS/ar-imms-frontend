@@ -113,6 +113,11 @@ export const RACK_STATUS_COLOR: Record<AssetApiRackStatus, string> = {
   RETIRED: 'text-critical border-critical/30 bg-critical/10',
 };
 
+export const RACK_STATUS_LABEL: Record<AssetApiRackStatus, string> = {
+  ACTIVE: 'text-neon-green',
+  RETIRED: 'text-critical',
+};
+
 export const RACK_ROTATIONS: readonly RackRotation[] = [0, 90, 180, 270];
 
 export const RACK_ROTATION_LABEL: Record<RackRotation, string> = {

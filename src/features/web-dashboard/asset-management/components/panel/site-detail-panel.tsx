@@ -66,7 +66,7 @@ export function SiteDetailPanel({ onClose }: SiteDetailPanelProps) {
   return (
     <aside
       aria-label="Site details"
-      className="fixed inset-y-0 right-0 z-30 flex h-full w-full max-w-[380px] flex-col overflow-hidden border-l border-border bg-background shadow-xl xl:static xl:z-auto xl:w-[380px] xl:shrink-0 xl:shadow-none"
+      className="absolute inset-y-0 right-0 z-30 flex h-full w-full max-w-[380px] flex-col overflow-hidden border-l border-border bg-background shadow-xl xl:static xl:z-auto xl:w-[380px] xl:shrink-0 xl:shadow-none"
     >
       {/* Sticky Entity Header */}
       <div className="shrink-0 space-y-3.5 border-b border-border bg-surface-1 px-5 py-4">

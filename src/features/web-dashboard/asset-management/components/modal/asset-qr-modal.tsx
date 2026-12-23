@@ -210,7 +210,7 @@ export default function AssetQrModal({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <button
               type="button"
               disabled={isPending || Boolean(target.isRetired)}
@@ -230,28 +230,28 @@ export default function AssetQrModal({
               {isAssignPending
                 ? 'Assigning…'
                 : qrValue
-                  ? 'Replace QR'
-                  : 'Generate QR'}
+                  ? 'Replace'
+                  : 'Generate'}
             </button>
 
             {confirmDeactivate ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-critical/40 bg-critical/10 px-3 py-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium text-critical">
-                  Invalidate active QR?
+                  Invalidate QR?
                 </span>
                 <button
                   type="button"
                   disabled={isPending}
                   onClick={handleDeactivate}
-                  className="rounded-md bg-destructive px-2.5 py-1 text-xs font-medium text-destructive-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                  className="rounded-md bg-destructive px-4 min-h-9 text-xs font-medium text-destructive-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
                 >
-                  {isDeactivatePending ? 'Deactivating…' : 'Confirm Deactivate'}
+                  {isDeactivatePending ? 'Loading…' : 'Confirm'}
                 </button>
                 <button
                   type="button"
                   disabled={isPending}
                   onClick={() => setConfirmDeactivate(false)}
-                  className="rounded px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="rounded px-1.5 min-h-9 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Cancel
                 </button>
@@ -264,7 +264,7 @@ export default function AssetQrModal({
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-critical/40 px-3 py-2 text-xs font-medium text-critical transition-colors hover:bg-critical/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
               >
                 <Trash2 className="size-3.5" aria-hidden="true" />
-                Deactivate QR
+                Deactivate
               </button>
             )}
           </div>
