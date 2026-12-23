@@ -26,6 +26,11 @@ function syncMaintenanceCache(activity: MaintenanceActivity) {
       queryKey: queryKeys.incidents.detail(activity.incident_id),
     });
   }
+  if (activity.requires_asset_lock) {
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.asset.assets.all,
+    });
+  }
 }
 
 export function useCreateMaintenanceActivityMutation() {
@@ -66,19 +71,11 @@ export function useRecordMaintenanceStepMutation() {
       activityId,
       stepId,
       payload,
-      idempotencyKey,
     }: {
       activityId: string;
       stepId: string;
       payload: RecordMaintenanceStepRequest;
-      idempotencyKey?: string;
-    }) =>
-      maintenanceService.recordStep(
-        activityId,
-        stepId,
-        payload,
-        idempotencyKey
-      ),
+    }) => maintenanceService.recordStep(activityId, stepId, payload),
     onSuccess: (activity, vars) => {
       syncMaintenanceCache(activity);
       toast.success(`Step ${vars.stepId} recorded as ${vars.payload.status}.`);

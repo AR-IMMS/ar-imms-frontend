@@ -24,6 +24,7 @@ import {
   MaintenanceDetailDrawer,
   type MaintenanceActionModalRequest,
 } from './maintenance-detail-drawer';
+import { StartMaintenanceConfirmModal } from './start-maintenance-confirm-modal';
 import { MaintenanceActivityTable } from './maintenance-table';
 import { MaintenanceUnavailableNotice } from './maintenance-unavailable-notice';
 
@@ -42,6 +43,9 @@ export default function MaintenanceWorkspaceView() {
   );
   const [incidentIdFilter, setIncidentIdFilter] = useState(
     searchParams.get('incidentId') ?? ''
+  );
+  const [assetIdFilter, setAssetIdFilter] = useState(
+    searchParams.get('assetId') ?? ''
   );
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(
     searchParams.get('activityId')
@@ -62,8 +66,15 @@ export default function MaintenanceWorkspaceView() {
       ...(incidentIdFilter.trim()
         ? { incident_id: incidentIdFilter.trim() }
         : {}),
+      ...(assetIdFilter.trim() ? { asset_id: assetIdFilter.trim() } : {}),
     };
-  }, [incidentIdFilter, pagination.cursor, statusFilter, ticketIdFilter]);
+  }, [
+    assetIdFilter,
+    incidentIdFilter,
+    pagination.cursor,
+    statusFilter,
+    ticketIdFilter,
+  ]);
 
   const listQuery = useMaintenanceActivitiesQuery(
     queryParams,
@@ -75,7 +86,8 @@ export default function MaintenanceWorkspaceView() {
   const hasFilter =
     statusFilter !== 'ALL' ||
     ticketIdFilter.trim().length > 0 ||
-    incidentIdFilter.trim().length > 0;
+    incidentIdFilter.trim().length > 0 ||
+    assetIdFilter.trim().length > 0;
 
   return (
     <div className="flex flex-1 min-h-0 w-full flex-col overflow-hidden bg-background">
@@ -160,6 +172,18 @@ export default function MaintenanceWorkspaceView() {
             className="h-9 w-48 rounded-md border border-input bg-surface-1 px-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground"
           />
 
+          <input
+            type="text"
+            aria-label="Filter by asset_id"
+            value={assetIdFilter}
+            onChange={(e) => {
+              setAssetIdFilter(e.target.value);
+              pagination.reset();
+            }}
+            placeholder="asset_id…"
+            className="h-9 w-48 rounded-md border border-input bg-surface-1 px-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground"
+          />
+
           {hasFilter ? (
             <button
               type="button"
@@ -167,6 +191,7 @@ export default function MaintenanceWorkspaceView() {
                 setStatusFilter('ALL');
                 setTicketIdFilter('');
                 setIncidentIdFilter('');
+                setAssetIdFilter('');
                 pagination.reset();
               }}
               className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-2 px-2.5 text-xs text-muted-foreground hover:text-foreground"
@@ -225,6 +250,13 @@ export default function MaintenanceWorkspaceView() {
         <CreateMaintenanceModal
           onCreated={setSelectedActivityId}
           onClose={() => setCreateOpen(false)}
+        />
+      ) : null}
+
+      {actionModal?.type === 'start-confirm' ? (
+        <StartMaintenanceConfirmModal
+          activity={actionModal.activity}
+          onClose={() => setActionModal(null)}
         />
       ) : null}
 

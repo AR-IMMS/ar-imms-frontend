@@ -77,8 +77,12 @@ export function AbortCancelMaintenanceModal({
           <div className="font-medium text-foreground">{activity.title}</div>
           <p className="text-muted-foreground">
             {isAbort
-              ? 'Stops execution (IN_PROGRESS -> ABORTED) and preserves safety concerns for operator escalation.'
-              : 'Cancels scheduled work (PLANNED -> CANCELLED) before execution begins.'}
+              ? `Stops execution (IN_PROGRESS -> ABORTED) and preserves safety concerns for operator escalation.${
+                  activity.requires_asset_lock
+                    ? ' Aborting does NOT automatically unlock assets from MAINTENANCE state.'
+                    : ''
+                }`
+              : 'Cancels scheduled work (PLANNED -> CANCELLED) before execution begins. Never touches asset lifecycle state.'}
           </p>
         </div>
 

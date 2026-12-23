@@ -1,6 +1,6 @@
 'use client';
 
-import { Activity, AlertTriangle, Cpu, Lock } from 'lucide-react';
+import { Activity, AlertTriangle, Cpu, Lock, RefreshCw } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { DetailSection } from '@/components/common/detail-section';
 import type { IncidentDetail, InvestigationRun } from '@/types/incident';
@@ -10,9 +10,15 @@ import { InvestigationRunStatusBadge } from '../shared/incident-badges';
 export function EmptyInvestigationState({
   detail,
   latestRun,
+  canRetryInvestigation = false,
+  isRetrying = false,
+  onRetryInvestigation,
 }: {
   detail: IncidentDetail;
   latestRun: InvestigationRun | null;
+  canRetryInvestigation?: boolean;
+  isRetrying?: boolean;
+  onRetryInvestigation?: () => void;
 }) {
   const isRunFailed =
     latestRun?.status === 'FAILED' || latestRun?.status === 'TIMED_OUT';
@@ -68,6 +74,23 @@ export function EmptyInvestigationState({
           className="rounded border border-critical/35 bg-critical/10 px-3 py-2 font-mono text-xs text-critical"
         >
           failure_code: {latestRun.failure_code}
+        </div>
+      ) : null}
+
+      {canRetryInvestigation && onRetryInvestigation ? (
+        <div className="pt-1">
+          <button
+            type="button"
+            disabled={isRetrying}
+            onClick={onRetryInvestigation}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`size-3.5 ${isRetrying ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span>{isRetrying ? 'Queueing…' : 'Retry AI Investigation'}</span>
+          </button>
         </div>
       ) : null}
 

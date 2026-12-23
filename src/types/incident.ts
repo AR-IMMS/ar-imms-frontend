@@ -62,6 +62,24 @@ export const INVESTIGATION_RUN_STATUSES = [
 export type InvestigationRunStatus =
   (typeof INVESTIGATION_RUN_STATUSES)[number];
 
+export const INVESTIGATION_REPORT_STATUSES = [
+  'ok',
+  'degraded',
+  'abstain',
+] as const;
+
+export type InvestigationReportStatus =
+  (typeof INVESTIGATION_REPORT_STATUSES)[number];
+
+export * from './incident-feedback';
+export const TIMELINE_SIGNAL_TYPES = [
+  'metric',
+  'log',
+  'trace',
+  'event',
+] as const;
+export type TimelineSignalType = (typeof TIMELINE_SIGNAL_TYPES)[number];
+
 export interface InvestigationRun {
   investigation_id: string;
   status: InvestigationRunStatus;
@@ -140,10 +158,36 @@ export interface InvestigationCost {
   wall_clock_ms: number;
 }
 
+export interface InvestigationTimelineEntry {
+  asset_ref: string;
+  signal_type: TimelineSignalType;
+  signal_name: string;
+  onset_at: string;
+  score: number;
+  deviation: string;
+}
+
+export interface InvestigationCitation {
+  doc_id: string;
+  title?: string | null;
+  source_uri?: string | null;
+  score?: number | null;
+}
+
 export interface InvestigationReport {
   investigation_id: string;
   model: string;
   graph_version?: string | null;
+  status?: InvestigationReportStatus;
+  snapshot_id?: string | null;
+  onset_at?: string | null;
+  timeline?: InvestigationTimelineEntry[];
+  rag_abstained?: boolean;
+  abstain_reason?: string | null;
+  citations?: InvestigationCitation[];
+  summary?: string | null;
+  worklog_draft?: string | null;
+  release_id?: string | null;
   hypotheses: InvestigationHypothesis[];
   missing_data: InvestigationMissingData[];
   checklist_draft: InvestigationChecklistDraftItem[];
@@ -152,6 +196,11 @@ export interface InvestigationReport {
 }
 
 export interface IncidentDetail extends IncidentSummary {
+  severity_overridden?: boolean;
+  dismiss_reason?: string | null;
+  resolution_summary?: string | null;
+  closure_note?: string | null;
+  last_alert_at?: string;
   alerts: NormalizedAlert[];
   blast_radius_asset_refs: string[];
   investigations: InvestigationReport[];
@@ -236,8 +285,12 @@ export interface IncidentSseEvent {
   incident_id: string | null;
   investigation_id?: string;
   failure_code?: string;
+  previous_status?: IncidentStatus | string;
   status?: IncidentStatus | string;
   severity?: IncidentSeverity | string;
+  retry?: boolean;
+  model?: string;
+  top_root_asset_ref?: string | null;
   occurred_at?: string;
   rawData: string;
   receivedAt: string;

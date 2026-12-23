@@ -165,6 +165,34 @@ export function createInitialIncidentMockState(): IncidentMockState {
         investigation_id: 'inv_01J9M0K9R1',
         model: 'gemini-2.5-pro-sre',
         graph_version: 'a94f3c2d81e04b729c1130fe',
+        status: 'degraded',
+        snapshot_id: 'snap_01J9M0K9Z1',
+        onset_at: '2026-12-12T09:57:00Z',
+        summary:
+          'Memory pressure in edge-worker preceded HTTP 502 probe failures while PDU telemetry remained stale.',
+        rag_abstained: true,
+        abstain_reason:
+          'Top runbook similarity fell below the grounded threshold (0.61 < 0.72).',
+        timeline: [
+          {
+            asset_ref: 'workload:srv-win-01:edge-worker',
+            signal_type: 'metric',
+            signal_name: 'container_memory_working_set_bytes',
+            onset_at: '2026-12-12T09:57:10Z',
+            score: 0.94,
+            deviation: '+410 MB/min over 5m baseline',
+          },
+        ],
+        citations: [
+          {
+            doc_id: 'doc_oom_01',
+            title: 'Edge Worker OOM Recovery Playbook',
+            source_uri: 'runbooks/oom-recovery.md',
+            score: 0.61,
+          },
+        ],
+        worklog_draft: 'Investigated edge-worker OOM burst on srv-win-01.',
+        release_id: 'v1.6.0',
         generated_at: '2026-12-12T10:05:30Z',
         missing_data: [
           {
@@ -231,6 +259,7 @@ export function createInitialIncidentMockState(): IncidentMockState {
         failure_code: null,
       },
     ],
+    last_alert_at: '2026-12-12T10:12:10Z',
     maintenance_activity_ids: ['maint_01J9M0P5X1'],
   };
 
@@ -290,18 +319,27 @@ export function createInitialIncidentMockState(): IncidentMockState {
     ticket_id: 1042,
     incident_id: 'inc_01J9M0J8B4',
     title: 'Increase PgBouncer pool limit & audit idle transactions',
+    description: 'Raise max_client_conn safely with rollback plan ready.',
     status: 'IN_PROGRESS',
     outcome: null,
-    runbook_ref: 'runbooks/pg-pool-tuning.md',
+    outcome_note: null,
+    abort_reason: null,
+    cancel_reason: null,
     asset_ids: [ASSET_UUID_SRV01],
-    checklist: [
+    requires_asset_lock: true,
+    assigned_to: OPERATOR_USER_ID,
+    created_by: 'sre-operator',
+    started_by: 'field-tech',
+    completed_by: null,
+    steps: [
       {
         step_id: 'step-1',
         title: 'Inspect active PgBouncer client connections',
         runbook_ref: 'runbooks/pg-pool-tuning.md',
-        status: 'DONE',
+        status: 'COMPLETED',
         note: 'Observed 198/200 active pool slots saturated by legacy workers.',
-        evidence_refs: ['prom:pgbouncer_pools_cl_active'],
+        recorded_by: 'field-tech',
+        recorded_at: '2026-12-12T10:05:00Z',
       },
       {
         step_id: 'step-2',
@@ -309,10 +347,13 @@ export function createInitialIncidentMockState(): IncidentMockState {
         runbook_ref: 'runbooks/pg-pool-tuning.md',
         status: 'PENDING',
         note: null,
-        evidence_refs: [],
+        recorded_by: null,
+        recorded_at: null,
       },
     ],
     created_at: '2026-12-12T09:42:00Z',
+    started_at: '2026-12-12T09:50:00Z',
+    completed_at: null,
     updated_at: '2026-12-12T10:08:00Z',
   };
 
@@ -321,20 +362,32 @@ export function createInitialIncidentMockState(): IncidentMockState {
     ticket_id: 1039,
     incident_id: 'inc_01J9M0H3C9',
     title: 'Reseat SFP+ fiber transceiver on sw-core-02 uplink-1',
+    description: null,
     status: 'COMPLETED',
-    outcome: 'RESOLVED',
-    runbook_ref: 'runbooks/sfp-replace.md',
+    outcome: 'RESOLVED_CONFIRMED',
+    outcome_note: 'Packet drops cleared to 0% after reseat.',
+    abort_reason: null,
+    cancel_reason: null,
     asset_ids: [ASSET_UUID_SRV01],
-    checklist: [
+    requires_asset_lock: false,
+    assigned_to: null,
+    created_by: 'sre-operator',
+    started_by: 'field-tech',
+    completed_by: 'field-tech',
+    steps: [
       {
         step_id: 'step-1',
         title: 'Verify optical Rx/Tx signal level after reseat',
-        status: 'DONE',
+        runbook_ref: 'runbooks/sfp-replace.md',
+        status: 'COMPLETED',
         note: 'Packet drops cleared to 0%.',
-        evidence_refs: ['qr:sw-core-02'],
+        recorded_by: 'field-tech',
+        recorded_at: '2026-12-12T10:00:00Z',
       },
     ],
     created_at: '2026-12-12T08:30:00Z',
+    started_at: '2026-12-12T09:00:00Z',
+    completed_at: '2026-12-12T10:02:00Z',
     updated_at: '2026-12-12T10:02:00Z',
   };
 
@@ -717,6 +770,43 @@ export async function installIncidentMocks(
       target.status = 'DISMISSED';
     } else if (action === 'severity' && method === 'PATCH') {
       target.severity = String(body?.severity ?? target.severity) as IncidentDetail['severity'];
+      target.severity_overridden = true;
+    } else if (action === 'investigate' && method === 'POST') {
+      const nextRunId = `inv_retry_${(target.investigation_runs?.length ?? 0) + 1}`;
+      target.status = 'INVESTIGATING';
+      target.investigation_runs = [
+        ...(target.investigation_runs ?? []),
+        {
+          investigation_id: nextRunId,
+          status: 'REQUESTED',
+          requested_at: new Date().toISOString(),
+          completed_at: null,
+          failure_code: null,
+        },
+      ];
+      await route.fulfill({
+        status: 202,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: target, meta: { request_id: 'req-inv-retry' } }),
+      });
+      return;
+    } else if (action === 'feedback' && method === 'POST') {
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: {
+            incident_id: incId,
+            investigation_id: (body?.investigation_id as string | null) ?? null,
+            label: String(body?.label ?? 'accurate'),
+            verified_by_engineer: Boolean(body?.verified_by_engineer),
+            submitted_at: new Date().toISOString(),
+            event_id: 'evt_feedback_01',
+          },
+          meta: { request_id: 'req-feedback' },
+        }),
+      });
+      return;
     } else if (action === 'ticket-draft' && method === 'POST') {
       const draft: IncidentTicketDraft = {
         draft_id: 'draft_01J9M0Z888',
@@ -907,11 +997,15 @@ export async function installIncidentMocks(
       const statusParam = url.searchParams.get('status');
       const incParam = url.searchParams.get('incident_id');
       const ticketParam = url.searchParams.get('ticket_id');
+      const assetParam = url.searchParams.get('asset_id');
       const items = Object.values(state.maintenance)
         .filter((a) => (!statusParam ? true : a.status === statusParam))
         .filter((a) => (!incParam ? true : a.incident_id === incParam))
         .filter((a) =>
           !ticketParam ? true : a.ticket_id === Number(ticketParam)
+        )
+        .filter((a) =>
+          !assetParam ? true : a.asset_ids.includes(assetParam)
         );
       await route.fulfill({
         status: 200,
@@ -930,10 +1024,12 @@ export async function installIncidentMocks(
         ticket_id: number;
         incident_id?: string | null;
         title: string;
-        runbook_ref?: string | null;
-        asset_ids: string[];
-        checklist: Array<{
-          step_id: string;
+        description?: string | null;
+        asset_ids?: string[];
+        requires_asset_lock?: boolean;
+        assigned_to?: string | null;
+        steps?: Array<{
+          step_id?: string;
           title: string;
           runbook_ref?: string | null;
         }>;
@@ -944,12 +1040,27 @@ export async function installIncidentMocks(
         ticket_id: body.ticket_id,
         incident_id: body.incident_id ?? null,
         title: body.title,
+        description: body.description ?? null,
         status: 'PLANNED',
         outcome: null,
-        runbook_ref: body.runbook_ref ?? null,
-        asset_ids: body.asset_ids,
-        checklist: body.checklist.map((s) => ({ ...s, status: 'PENDING' })),
+        outcome_note: null,
+        abort_reason: null,
+        cancel_reason: null,
+        asset_ids: body.asset_ids ?? [],
+        requires_asset_lock: Boolean(body.requires_asset_lock),
+        assigned_to: body.assigned_to ?? null,
+        created_by: 'sre-operator',
+        started_by: null,
+        completed_by: null,
+        steps: (body.steps ?? []).map((s, idx) => ({
+          step_id: s.step_id || `step-${idx + 1}`,
+          title: s.title,
+          runbook_ref: s.runbook_ref ?? null,
+          status: 'PENDING',
+        })),
         created_at: new Date().toISOString(),
+        started_at: null,
+        completed_at: null,
         updated_at: new Date().toISOString(),
       };
       state.maintenance[actId] = created;
@@ -997,29 +1108,49 @@ export async function installIncidentMocks(
     const body = (req.postDataJSON() ?? {}) as Record<string, unknown>;
     if (action === 'start') {
       activity.status = 'IN_PROGRESS';
+      activity.started_by = 'sre-operator';
+      activity.started_at = new Date().toISOString();
     } else if (action === 'steps') {
+      if (method !== 'PATCH') {
+        await route.fulfill({ status: 405 });
+        return;
+      }
       const stepId = decodeURIComponent(parts[2] ?? '');
-      const step = activity.checklist.find((s) => s.step_id === stepId);
+      const step = activity.steps.find((s) => s.step_id === stepId);
       if (step) {
-        step.status = String(body.status ?? 'DONE') as MaintenanceActivity['checklist'][number]['status'];
-        if (typeof body.note === 'string') step.note = body.note;
-        if (Array.isArray(body.evidence_refs)) {
-          step.evidence_refs = body.evidence_refs as string[];
+        step.status = String(
+          body.status ?? 'COMPLETED'
+        ) as MaintenanceActivity['steps'][number]['status'];
+        if (typeof body.note === 'string' || body.note === null) {
+          step.note = body.note;
         }
+        step.recorded_by = 'sre-operator';
+        step.recorded_at = new Date().toISOString();
       }
     } else if (action === 'complete') {
       activity.status = 'COMPLETED';
       activity.outcome = String(
-        body.outcome ?? 'RESOLVED'
+        body.outcome ?? 'RESOLVED_CONFIRMED'
       ) as MaintenanceActivity['outcome'];
+      if (typeof body.outcome_note === 'string' || body.outcome_note === null) {
+        activity.outcome_note = body.outcome_note;
+      }
+      activity.completed_by = 'sre-operator';
+      activity.completed_at = new Date().toISOString();
       if (activity.incident_id && state.incidents[activity.incident_id]) {
         state.incidents[activity.incident_id].status = 'VERIFYING';
         state.incidents[activity.incident_id].recovery_observed = true;
       }
     } else if (action === 'abort') {
       activity.status = 'ABORTED';
+      if (typeof body.reason === 'string') {
+        activity.abort_reason = body.reason;
+      }
     } else if (action === 'cancel') {
       activity.status = 'CANCELLED';
+      if (typeof body.reason === 'string') {
+        activity.cancel_reason = body.reason;
+      }
     }
     activity.updated_at = new Date().toISOString();
 

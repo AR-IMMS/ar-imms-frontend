@@ -118,6 +118,38 @@ export function IncidentContextRail({
               {formatRelativeTime(detail.updated_at)}
             </dd>
           </div>
+          {detail.last_alert_at ? (
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-muted-foreground">Last Alert</dt>
+              <dd className="font-mono tabular-nums text-foreground">
+                {formatUtcTimestamp(detail.last_alert_at)}
+              </dd>
+            </div>
+          ) : null}
+          {detail.dismiss_reason ? (
+            <div className="space-y-1 border-t border-border pt-2">
+              <dt className="text-muted-foreground">Dismiss Reason</dt>
+              <dd className="whitespace-pre-wrap text-foreground">
+                {detail.dismiss_reason}
+              </dd>
+            </div>
+          ) : null}
+          {detail.resolution_summary ? (
+            <div className="space-y-1 border-t border-border pt-2">
+              <dt className="text-muted-foreground">Resolution Summary</dt>
+              <dd className="whitespace-pre-wrap text-foreground">
+                {detail.resolution_summary}
+              </dd>
+            </div>
+          ) : null}
+          {detail.closure_note ? (
+            <div className="space-y-1 border-t border-border pt-2">
+              <dt className="text-muted-foreground">Closure Note</dt>
+              <dd className="whitespace-pre-wrap text-foreground">
+                {detail.closure_note}
+              </dd>
+            </div>
+          ) : null}
         </dl>
       </DetailSection>
 
@@ -181,7 +213,8 @@ export function IncidentContextRail({
           ) : (
             <div className="space-y-2">
               <p className="text-muted-foreground">
-                No Ticket created yet (F3-BR-09: Alerts & Candidates never auto-create Tickets).
+                No Ticket created yet (F3-BR-09: Alerts & Candidates never
+                auto-create Tickets).
               </p>
               {canPrepareTicketDraft ? (
                 <button
@@ -258,7 +291,9 @@ export function IncidentContextRail({
                     key={`${evt.id ?? 'evt'}-${i}`}
                     className="flex justify-between gap-2 text-muted-foreground"
                   >
-                    <span className="truncate text-foreground">{evt.event}</span>
+                    <span className="truncate text-foreground">
+                      {evt.event}
+                    </span>
                     <span className="shrink-0 tabular-nums">
                       {formatRelativeTime(evt.receivedAt)}
                     </span>

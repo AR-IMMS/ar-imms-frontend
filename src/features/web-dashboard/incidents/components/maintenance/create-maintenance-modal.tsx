@@ -1,15 +1,20 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Lock } from 'lucide-react';
 import ModalLayout from '@/components/layout/modal-layout';
 import { useCreateMaintenanceActivityMutation } from '@/hooks/maintenance/use-maintenance-mutations';
 import type { InvestigationChecklistDraftItem } from '@/types/incident';
-import type { CreateMaintenanceChecklistItemInput } from '@/types/maintenance';
+import type { CreateMaintenanceStepInput } from '@/types/maintenance';
 import { useIdempotentKey } from '../../hooks/useIdempotentKey';
+import { normalizeMaintenanceAssetIds } from '../../lib/maintenance-helpers';
 import { MaintenanceChecklistBuilder } from './maintenance-checklist-builder';
 
-const DEFAULT_STEPS: CreateMaintenanceChecklistItemInput[] = [
+const INPUT_CLS =
+  'h-9 w-full rounded-md border border-input bg-background px-3 text-xs text-foreground';
+const LABEL_CLS = 'block text-xs font-medium text-foreground';
+
+const DEFAULT_STEPS: CreateMaintenanceStepInput[] = [
   {
     step_id: 'step-1',
     title: 'Verify target asset identity on site',
@@ -44,13 +49,13 @@ export function CreateMaintenanceModal({
   const [title, setTitle] = useState(
     defaultIncidentId ? `Remediation for ${defaultIncidentId}` : ''
   );
-  const [runbookRef, setRunbookRef] = useState(
-    initialChecklistDraft?.find((d) => d.runbook_ref)?.runbook_ref ?? ''
+  const [description, setDescription] = useState('');
+  const [assetIdsInput, setAssetIdsInput] = useState(() =>
+    normalizeMaintenanceAssetIds(defaultAssetIds ?? []).join(', ')
   );
-  const [assetIdsInput, setAssetIdsInput] = useState(
-    defaultAssetIds?.join(', ') ?? ''
-  );
-  const [steps, setSteps] = useState<CreateMaintenanceChecklistItemInput[]>(() =>
+  const [requiresAssetLock, setRequiresAssetLock] = useState(false);
+  const [assignedTo, setAssignedTo] = useState('');
+  const [steps, setSteps] = useState<CreateMaintenanceStepInput[]>(() =>
     initialChecklistDraft && initialChecklistDraft.length > 0
       ? initialChecklistDraft.map((item) => ({
           step_id: item.step_id,
@@ -71,21 +76,22 @@ export function CreateMaintenanceModal({
     event.preventDefault();
     const parsedTicketId = Number(ticketId.trim());
     const trimmedTitle = title.trim();
-    const assetIds = Array.from(
-      new Set(
-        assetIdsInput
-          .split(',')
-          .map((item) => item.trim())
-          .filter(Boolean)
-      )
-    );
-    const cleanedSteps = steps
-      .map((s) => ({
-        step_id: s.step_id.trim(),
-        title: s.title.trim(),
-        runbook_ref: s.runbook_ref?.trim() || null,
-      }))
-      .filter((s) => s.step_id && s.title);
+    const trimmedDescription = description.trim();
+    const trimmedAssignedTo = assignedTo.trim();
+    const assetIds = normalizeMaintenanceAssetIds([assetIdsInput]);
+    const cleanedSteps: CreateMaintenanceStepInput[] = steps
+      .map((s) => {
+        const trimmedStepId = s.step_id?.trim();
+        const trimmedRunbook = s.runbook_ref?.trim();
+        return {
+          ...(trimmedStepId ? { step_id: trimmedStepId } : {}),
+          title: s.title.trim(),
+          ...(trimmedRunbook
+            ? { runbook_ref: trimmedRunbook }
+            : { runbook_ref: null }),
+        };
+      })
+      .filter((s) => s.title.length > 0);
 
     if (!Number.isInteger(parsedTicketId) || parsedTicketId < 1) {
       setError('A valid positive Flow 04 ticket_id is required (BR-01).');
@@ -95,20 +101,15 @@ export function CreateMaintenanceModal({
       setError('Enter a maintenance activity title.');
       return;
     }
-    if (assetIds.length === 0) {
-      setError('Provide at least one target asset ID or asset_ref.');
-      return;
-    }
-    if (cleanedSteps.length === 0) {
-      setError('Include at least one reviewed checklist step.');
+    if (requiresAssetLock && assetIds.length === 0) {
+      setError('Provide at least one asset ID when Asset Lock is enabled.');
       return;
     }
 
     setError(null);
     const normalizedIncidentId = incidentId.trim() || null;
-    const normalizedRunbook = runbookRef.trim() || null;
     const idempotencyKey = getKeyFor(
-      `create-maint:${parsedTicketId}:${normalizedIncidentId ?? ''}:${trimmedTitle}:${assetIds.join('|')}:${cleanedSteps.map((s) => s.step_id).join('|')}`
+      `create-maint:${parsedTicketId}:${normalizedIncidentId ?? ''}:${trimmedTitle}:${assetIds.join('|')}:${requiresAssetLock}:${cleanedSteps.map((s) => s.step_id ?? s.title).join('|')}`
     );
 
     mutation.mutate(
@@ -117,9 +118,11 @@ export function CreateMaintenanceModal({
           ticket_id: parsedTicketId,
           incident_id: normalizedIncidentId,
           title: trimmedTitle,
-          runbook_ref: normalizedRunbook,
+          description: trimmedDescription || null,
           asset_ids: assetIds,
-          checklist: cleanedSteps,
+          requires_asset_lock: requiresAssetLock,
+          assigned_to: trimmedAssignedTo || null,
+          steps: cleanedSteps,
         },
         idempotencyKey,
       },
@@ -146,7 +149,10 @@ export function CreateMaintenanceModal({
       >
         {isFromAiDraft ? (
           <div className="flex items-start gap-2 rounded-md border border-amber/40 bg-amber/10 p-3 text-xs text-amber">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <AlertTriangle
+              className="mt-0.5 size-4 shrink-0"
+              aria-hidden="true"
+            />
             <span>
               Pre-populated from AI SRE advisory draft. Review, verify, and edit
               every step before creating (BR-04, BR-09).
@@ -156,10 +162,7 @@ export function CreateMaintenanceModal({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label
-              htmlFor="maint-ticket-id"
-              className="block text-xs font-medium text-foreground"
-            >
+            <label htmlFor="maint-ticket-id" className={LABEL_CLS}>
               Flow 04 Ticket ID *
             </label>
             <input
@@ -169,15 +172,12 @@ export function CreateMaintenanceModal({
               value={ticketId}
               onChange={(e) => setTicketId(e.target.value)}
               placeholder="1042"
-              className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-xs text-foreground"
+              className={`${INPUT_CLS} font-mono`}
             />
           </div>
 
           <div className="space-y-1.5">
-            <label
-              htmlFor="maint-incident-id"
-              className="block text-xs font-medium text-foreground"
-            >
+            <label htmlFor="maint-incident-id" className={LABEL_CLS}>
               Linked Incident ID (optional)
             </label>
             <input
@@ -186,16 +186,13 @@ export function CreateMaintenanceModal({
               value={incidentId}
               onChange={(e) => setIncidentId(e.target.value)}
               placeholder="inc_01J..."
-              className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-xs text-foreground"
+              className={`${INPUT_CLS} font-mono`}
             />
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <label
-            htmlFor="maint-title"
-            className="block text-xs font-medium text-foreground"
-          >
+          <label htmlFor="maint-title" className={LABEL_CLS}>
             Activity Title *
           </label>
           <input
@@ -209,41 +206,70 @@ export function CreateMaintenanceModal({
           />
         </div>
 
+        <div className="space-y-1.5">
+          <label htmlFor="maint-description" className={LABEL_CLS}>
+            Description (optional)
+          </label>
+          <textarea
+            id="maint-description"
+            rows={2}
+            maxLength={4000}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Scope, prerequisites, or rollback notes"
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground"
+          />
+        </div>
+
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label
-              htmlFor="maint-asset-ids"
-              className="block text-xs font-medium text-foreground"
-            >
-              Affected Asset IDs *
+            <label htmlFor="maint-asset-ids" className={LABEL_CLS}>
+              Affected Asset IDs {requiresAssetLock ? '*' : '(optional)'}
             </label>
             <input
               id="maint-asset-ids"
               type="text"
               value={assetIdsInput}
               onChange={(e) => setAssetIdsInput(e.target.value)}
-              placeholder="asset:srv-win-01, rack:rack-a1"
-              className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-xs text-foreground"
+              placeholder="srv-win-01, rack-a1"
+              className={`${INPUT_CLS} font-mono`}
             />
           </div>
 
           <div className="space-y-1.5">
-            <label
-              htmlFor="maint-runbook"
-              className="block text-xs font-medium text-foreground"
-            >
-              Runbook Reference (optional)
+            <label htmlFor="maint-assigned-to" className={LABEL_CLS}>
+              Assigned To (optional)
             </label>
             <input
-              id="maint-runbook"
+              id="maint-assigned-to"
               type="text"
-              value={runbookRef}
-              onChange={(e) => setRunbookRef(e.target.value)}
-              placeholder="runbooks/oom-recovery.md"
-              className="h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-xs text-foreground"
+              maxLength={128}
+              value={assignedTo}
+              onChange={(e) => setAssignedTo(e.target.value)}
+              placeholder="Technician user ID or name"
+              className={INPUT_CLS}
             />
           </div>
         </div>
+
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border bg-surface-2/60 p-3 text-xs">
+          <input
+            type="checkbox"
+            checked={requiresAssetLock}
+            onChange={(e) => setRequiresAssetLock(e.target.checked)}
+            className="mt-0.5 size-4 accent-primary"
+          />
+          <div className="space-y-0.5">
+            <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+              <Lock className="size-3.5 text-amber" aria-hidden="true" />
+              <span>Require Asset Lock</span>
+            </span>
+            <p className="text-muted-foreground">
+              Lock referenced assets into MAINTENANCE state when started
+              (suppresses alerts until completed).
+            </p>
+          </div>
+        </label>
 
         <MaintenanceChecklistBuilder steps={steps} onChange={setSteps} />
 

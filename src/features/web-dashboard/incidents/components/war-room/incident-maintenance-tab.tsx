@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { ArrowUpRight, Play, Plus, Wrench } from 'lucide-react';
+import { ArrowUpRight, Lock, Play, Plus, Wrench } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { useStartMaintenanceActivityMutation } from '@/hooks/maintenance/use-maintenance-mutations';
 import {
@@ -29,6 +29,7 @@ import type { MaintenanceActionModalRequest } from '../maintenance/maintenance-d
 import {
   AbortCancelMaintenanceModal,
   CompleteMaintenanceModal,
+  StartMaintenanceConfirmModal,
 } from '../maintenance/maintenance-outcome-modals';
 
 export function IncidentMaintenanceTab({
@@ -76,10 +77,14 @@ export function IncidentMaintenanceTab({
     listQuery.isLoading ||
     (!isBackendPending && byIdQueries.some((q) => q.isLoading));
 
-  const handleStart = (activityId: string) => {
-    const idempotencyKey = getKeyFor(`warroom-start:${activityId}`);
+  const handleStart = (activity: MaintenanceActivity) => {
+    if (activity.requires_asset_lock) {
+      setActionModal({ type: 'start-confirm', activity });
+      return;
+    }
+    const idempotencyKey = getKeyFor(`warroom-start:${activity.activity_id}`);
     startMutation.mutate(
-      { activityId, idempotencyKey },
+      { activityId: activity.activity_id, idempotencyKey },
       { onSuccess: resetKey }
     );
   };
@@ -144,6 +149,12 @@ export function IncidentMaintenanceTab({
                     <CopyableUserId value={activity.activity_id} size="xs" />
                     <MaintenanceStatusBadge status={activity.status} />
                     <MaintenanceOutcomeBadge outcome={activity.outcome} />
+                    {activity.requires_asset_lock ? (
+                      <span className="inline-flex items-center gap-1 rounded border border-amber/40 bg-amber/12 px-2 py-0.5 font-mono text-xs font-medium text-amber">
+                        <Lock className="size-3" aria-hidden="true" />
+                        <span>Asset Lock</span>
+                      </span>
+                    ) : null}
                   </div>
                   <h3 className="text-sm font-semibold text-foreground">
                     {activity.title}
@@ -155,7 +166,7 @@ export function IncidentMaintenanceTab({
                     <button
                       type="button"
                       disabled={startMutation.isPending}
-                      onClick={() => handleStart(activity.activity_id)}
+                      onClick={() => handleStart(activity)}
                       className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90"
                     >
                       <Play className="size-3.5" aria-hidden="true" />
@@ -175,26 +186,26 @@ export function IncidentMaintenanceTab({
                   ) : null}
                   {activity.status === 'IN_PROGRESS' &&
                   canExecuteMaintenance ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActionModal({ type: 'complete', activity })
-                        }
-                        className="inline-flex h-8 cursor-pointer items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90"
-                      >
-                        Complete
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActionModal({ type: 'abort', activity })
-                        }
-                        className="inline-flex h-8 cursor-pointer items-center rounded-md border border-critical/40 bg-critical/10 px-2.5 text-xs font-medium text-critical hover:bg-critical/15"
-                      >
-                        Abort
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActionModal({ type: 'complete', activity })
+                      }
+                      className="inline-flex h-8 cursor-pointer items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90"
+                    >
+                      Complete
+                    </button>
+                  ) : null}
+                  {activity.status === 'IN_PROGRESS' && canManageMaintenance ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActionModal({ type: 'abort', activity })
+                      }
+                      className="inline-flex h-8 cursor-pointer items-center rounded-md border border-critical/40 bg-critical/10 px-2.5 text-xs font-medium text-critical hover:bg-critical/15"
+                    >
+                      Abort
+                    </button>
                   ) : null}
                   <Link
                     href={INCIDENT_ROUTES.maintenanceActivity(
@@ -219,6 +230,12 @@ export function IncidentMaintenanceTab({
         </div>
       )}
 
+      {actionModal?.type === 'start-confirm' ? (
+        <StartMaintenanceConfirmModal
+          activity={actionModal.activity}
+          onClose={() => setActionModal(null)}
+        />
+      ) : null}
       {actionModal?.type === 'complete' ? (
         <CompleteMaintenanceModal
           activity={actionModal.activity}

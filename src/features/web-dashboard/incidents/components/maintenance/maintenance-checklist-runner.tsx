@@ -6,10 +6,10 @@ import { useRecordMaintenanceStepMutation } from '@/hooks/maintenance/use-mainte
 import {
   MAINTENANCE_STEP_RESULT_STATUSES,
   type MaintenanceActivity,
-  type MaintenanceChecklistStep,
+  type MaintenanceStep,
   type MaintenanceStepResultStatus,
 } from '@/types/maintenance';
-import { useIdempotentKey } from '../../hooks/useIdempotentKey';
+import { formatUtcTimestamp } from '../../lib/incident-formatters';
 import { MaintenanceStepStatusBadge } from '../shared/incident-badges';
 
 function StepRecordForm({
@@ -18,33 +18,18 @@ function StepRecordForm({
   onDone,
 }: {
   activityId: string;
-  step: MaintenanceChecklistStep;
+  step: MaintenanceStep;
   onDone: () => void;
 }) {
   const [status, setStatus] = useState<MaintenanceStepResultStatus>(
-    step.status === 'PENDING' ? 'DONE' : step.status
+    step.status === 'PENDING' ? 'COMPLETED' : step.status
   );
   const [note, setNote] = useState(step.note ?? '');
-  const [evidenceInput, setEvidenceInput] = useState(
-    (step.evidence_refs ?? []).join(', ')
-  );
-  const { getKeyFor, resetKey } = useIdempotentKey();
   const mutation = useRecordMaintenanceStepMutation();
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const trimmedNote = note.trim();
-    const evidenceRefs = Array.from(
-      new Set(
-        evidenceInput
-          .split(',')
-          .map((item) => item.trim())
-          .filter(Boolean)
-      )
-    );
-    const idempotencyKey = getKeyFor(
-      `step:${activityId}:${step.step_id}:${status}:${trimmedNote}:${evidenceRefs.join('|')}`
-    );
 
     mutation.mutate(
       {
@@ -52,16 +37,11 @@ function StepRecordForm({
         stepId: step.step_id,
         payload: {
           status,
-          ...(trimmedNote ? { note: trimmedNote } : {}),
-          ...(evidenceRefs.length > 0 ? { evidence_refs: evidenceRefs } : {}),
+          note: trimmedNote || null,
         },
-        idempotencyKey,
       },
       {
-        onSuccess: () => {
-          resetKey();
-          onDone();
-        },
+        onSuccess: onDone,
       }
     );
   };
@@ -100,15 +80,6 @@ function StepRecordForm({
         className="w-full rounded border border-input bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground"
       />
 
-      <input
-        type="text"
-        aria-label={`Evidence refs for ${step.step_id}`}
-        value={evidenceInput}
-        onChange={(e) => setEvidenceInput(e.target.value)}
-        placeholder="Evidence refs comma-separated (optional)"
-        className="h-8 w-full rounded border border-input bg-background px-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground"
-      />
-
       <div className="flex justify-end gap-2">
         <button
           type="button"
@@ -142,9 +113,17 @@ export function MaintenanceChecklistRunner({
   const canRecordSteps =
     canExecuteMaintenance && activity.status === 'IN_PROGRESS';
 
+  if (activity.steps.length === 0) {
+    return (
+      <div className="rounded-lg border border-dashed border-border bg-surface-1 px-4 py-6 text-center text-xs text-muted-foreground">
+        No execution steps defined for this activity.
+      </div>
+    );
+  }
+
   return (
     <div className="divide-y divide-border rounded-lg border border-border bg-surface-1">
-      {activity.checklist.map((step, index) => {
+      {activity.steps.map((step, index) => {
         const isEditing = canRecordSteps && editingStepId === step.step_id;
 
         return (
@@ -167,16 +146,16 @@ export function MaintenanceChecklistRunner({
                 {step.note ? (
                   <p className="text-muted-foreground">Note: {step.note}</p>
                 ) : null}
-                {step.evidence_refs && step.evidence_refs.length > 0 ? (
-                  <div className="flex flex-wrap gap-1 pt-0.5">
-                    {step.evidence_refs.map((ev) => (
-                      <span
-                        key={ev}
-                        className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-muted-foreground"
-                      >
-                        {ev}
+                {step.recorded_by || step.recorded_at ? (
+                  <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-muted-foreground">
+                    {step.recorded_by ? (
+                      <span>Recorded by {step.recorded_by}</span>
+                    ) : null}
+                    {step.recorded_at ? (
+                      <span className="tabular-nums">
+                        {formatUtcTimestamp(step.recorded_at)}
                       </span>
-                    ))}
+                    ) : null}
                   </div>
                 ) : null}
               </div>

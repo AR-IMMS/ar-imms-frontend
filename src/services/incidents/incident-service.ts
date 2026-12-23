@@ -1,7 +1,4 @@
-import {
-  httpGetList,
-  httpRequestSingle,
-} from '@/lib/http/http-methods';
+import { httpGetList, httpRequestSingle } from '@/lib/http/http-methods';
 import {
   INCIDENT_ENDPOINTS,
   MONITORING_ALERT_ENDPOINTS,
@@ -13,6 +10,7 @@ import type {
   ConfirmIncidentRequest,
   DismissIncidentRequest,
   IncidentDetail,
+  IncidentFeedbackAck,
   IncidentSummary,
   IncidentTicketDraft,
   ListIncidentsParams,
@@ -21,6 +19,7 @@ import type {
   OverrideIncidentSeverityRequest,
   PrepareTicketDraftRequest,
   ResolveIncidentRequest,
+  SubmitIncidentFeedbackRequest,
 } from '@/types/incident';
 
 const INCIDENT_SERVICE_NAME = 'incident' as const;
@@ -69,43 +68,64 @@ export const incidentService = {
     payload: ConfirmIncidentRequest = {},
     idempotencyKey?: string
   ): Promise<IncidentDetail> =>
-    httpRequestSingle<IncidentDetail>(
-      INCIDENT_ENDPOINTS.CONFIRM(incidentId),
-      {
-        service: INCIDENT_SERVICE_NAME,
-        method: 'POST',
-        json: payload,
-        idempotencyKey,
-        retry: { limit: 0 },
-      }
-    ).then(({ data }) => data),
+    httpRequestSingle<IncidentDetail>(INCIDENT_ENDPOINTS.CONFIRM(incidentId), {
+      service: INCIDENT_SERVICE_NAME,
+      method: 'POST',
+      json: payload,
+      idempotencyKey,
+      retry: { limit: 0 },
+    }).then(({ data }) => data),
 
   dismissIncident: (
     incidentId: string,
     payload: DismissIncidentRequest,
     idempotencyKey?: string
   ): Promise<IncidentDetail> =>
+    httpRequestSingle<IncidentDetail>(INCIDENT_ENDPOINTS.DISMISS(incidentId), {
+      service: INCIDENT_SERVICE_NAME,
+      method: 'POST',
+      json: payload,
+      idempotencyKey,
+      retry: { limit: 0 },
+    }).then(({ data }) => data),
+
+  overrideSeverity: (
+    incidentId: string,
+    payload: OverrideIncidentSeverityRequest
+  ): Promise<IncidentDetail> =>
+    httpRequestSingle<IncidentDetail>(INCIDENT_ENDPOINTS.SEVERITY(incidentId), {
+      service: INCIDENT_SERVICE_NAME,
+      method: 'PATCH',
+      json: payload,
+    }).then(({ data }) => data),
+
+  retryInvestigation: (
+    incidentId: string,
+    idempotencyKey?: string
+  ): Promise<IncidentDetail> =>
     httpRequestSingle<IncidentDetail>(
-      INCIDENT_ENDPOINTS.DISMISS(incidentId),
+      INCIDENT_ENDPOINTS.INVESTIGATE(incidentId),
+      {
+        service: INCIDENT_SERVICE_NAME,
+        method: 'POST',
+        idempotencyKey,
+        retry: { limit: 0 },
+      }
+    ).then(({ data }) => data),
+
+  submitFeedback: (
+    incidentId: string,
+    payload: SubmitIncidentFeedbackRequest,
+    idempotencyKey?: string
+  ): Promise<IncidentFeedbackAck> =>
+    httpRequestSingle<IncidentFeedbackAck>(
+      INCIDENT_ENDPOINTS.FEEDBACK(incidentId),
       {
         service: INCIDENT_SERVICE_NAME,
         method: 'POST',
         json: payload,
         idempotencyKey,
         retry: { limit: 0 },
-      }
-    ).then(({ data }) => data),
-
-  overrideSeverity: (
-    incidentId: string,
-    payload: OverrideIncidentSeverityRequest
-  ): Promise<IncidentDetail> =>
-    httpRequestSingle<IncidentDetail>(
-      INCIDENT_ENDPOINTS.SEVERITY(incidentId),
-      {
-        service: INCIDENT_SERVICE_NAME,
-        method: 'PATCH',
-        json: payload,
       }
     ).then(({ data }) => data),
 
@@ -130,16 +150,13 @@ export const incidentService = {
     payload: ResolveIncidentRequest,
     idempotencyKey?: string
   ): Promise<IncidentDetail> =>
-    httpRequestSingle<IncidentDetail>(
-      INCIDENT_ENDPOINTS.RESOLVE(incidentId),
-      {
-        service: INCIDENT_SERVICE_NAME,
-        method: 'POST',
-        json: payload,
-        idempotencyKey,
-        retry: { limit: 0 },
-      }
-    ).then(({ data }) => data),
+    httpRequestSingle<IncidentDetail>(INCIDENT_ENDPOINTS.RESOLVE(incidentId), {
+      service: INCIDENT_SERVICE_NAME,
+      method: 'POST',
+      json: payload,
+      idempotencyKey,
+      retry: { limit: 0 },
+    }).then(({ data }) => data),
 
   closeIncident: (
     incidentId: string,

@@ -8,7 +8,28 @@ import type {
   GraphEdgeKind,
   GraphNodeKind,
 } from '@/types/asset-graph';
-import type { InvestigationRunStatus } from '@/types/incident';
+import type {
+  InvestigationReportStatus,
+  InvestigationRunStatus,
+} from '@/types/incident';
+
+export const INVESTIGATION_REPORT_STATUS_META: Record<
+  InvestigationReportStatus,
+  { label: string; badgeClass: string }
+> = {
+  ok: {
+    label: 'OK',
+    badgeClass: 'border-neon-green/40 bg-neon-green/12 text-neon-green',
+  },
+  degraded: {
+    label: 'Degraded',
+    badgeClass: 'border-amber/40 bg-amber/12 text-amber',
+  },
+  abstain: {
+    label: 'Abstain',
+    badgeClass: 'border-critical/40 bg-critical/12 text-critical',
+  },
+};
 
 export const INVESTIGATION_RUN_STATUS_META: Record<
   InvestigationRunStatus,
@@ -66,8 +87,8 @@ export const MAINTENANCE_OUTCOME_META: Record<
   MaintenanceOutcome,
   { label: string; badgeClass: string }
 > = {
-  RESOLVED: {
-    label: 'Resolved',
+  RESOLVED_CONFIRMED: {
+    label: 'Resolved (Confirmed)',
     badgeClass: 'border-neon-green/40 bg-neon-green/12 text-neon-green',
   },
   PARTIAL: {
@@ -78,8 +99,12 @@ export const MAINTENANCE_OUTCOME_META: Record<
     label: 'Unresolved',
     badgeClass: 'border-critical/40 bg-critical/12 text-critical',
   },
-  NO_ACTION_NEEDED: {
-    label: 'No Action Needed',
+  INSPECTION_ONLY: {
+    label: 'Inspection Only',
+    badgeClass: 'border-primary/40 bg-primary/10 text-primary',
+  },
+  NO_ACTION: {
+    label: 'No Action',
     badgeClass: 'border-border bg-surface-2 text-foreground',
   },
 };
@@ -92,8 +117,12 @@ export const MAINTENANCE_STEP_STATUS_META: Record<
     label: 'Pending',
     badgeClass: 'border-border bg-surface-2 text-muted-foreground',
   },
-  DONE: {
-    label: 'Done',
+  IN_PROGRESS: {
+    label: 'In Progress',
+    badgeClass: 'border-primary/40 bg-primary/10 text-primary',
+  },
+  COMPLETED: {
+    label: 'Completed',
     badgeClass: 'border-neon-green/40 bg-neon-green/12 text-neon-green',
   },
   SKIPPED: {

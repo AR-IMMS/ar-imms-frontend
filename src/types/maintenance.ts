@@ -2,24 +2,26 @@ export const MAINTENANCE_STATUSES = [
   'PLANNED',
   'IN_PROGRESS',
   'COMPLETED',
-  'CANCELLED',
   'ABORTED',
+  'CANCELLED',
 ] as const;
 
 export type MaintenanceStatus = (typeof MAINTENANCE_STATUSES)[number];
 
 export const MAINTENANCE_OUTCOMES = [
-  'RESOLVED',
+  'RESOLVED_CONFIRMED',
   'PARTIAL',
   'UNRESOLVED',
-  'NO_ACTION_NEEDED',
+  'INSPECTION_ONLY',
+  'NO_ACTION',
 ] as const;
 
 export type MaintenanceOutcome = (typeof MAINTENANCE_OUTCOMES)[number];
 
 export const MAINTENANCE_STEP_STATUSES = [
   'PENDING',
-  'DONE',
+  'IN_PROGRESS',
+  'COMPLETED',
   'SKIPPED',
   'FAILED',
 ] as const;
@@ -27,7 +29,8 @@ export const MAINTENANCE_STEP_STATUSES = [
 export type MaintenanceStepStatus = (typeof MAINTENANCE_STEP_STATUSES)[number];
 
 export const MAINTENANCE_STEP_RESULT_STATUSES = [
-  'DONE',
+  'IN_PROGRESS',
+  'COMPLETED',
   'SKIPPED',
   'FAILED',
 ] as const;
@@ -35,13 +38,14 @@ export const MAINTENANCE_STEP_RESULT_STATUSES = [
 export type MaintenanceStepResultStatus =
   (typeof MAINTENANCE_STEP_RESULT_STATUSES)[number];
 
-export interface MaintenanceChecklistStep {
+export interface MaintenanceStep {
   step_id: string;
   title: string;
   runbook_ref?: string | null;
   status: MaintenanceStepStatus;
   note?: string | null;
-  evidence_refs?: string[];
+  recorded_by?: string | null;
+  recorded_at?: string | null;
 }
 
 export interface MaintenanceActivity {
@@ -49,12 +53,22 @@ export interface MaintenanceActivity {
   ticket_id: number;
   incident_id?: string | null;
   title: string;
+  description?: string | null;
   status: MaintenanceStatus;
-  outcome?: MaintenanceOutcome | null;
-  runbook_ref?: string | null;
   asset_ids: string[];
-  checklist: MaintenanceChecklistStep[];
+  requires_asset_lock: boolean;
+  steps: MaintenanceStep[];
+  outcome?: MaintenanceOutcome | null;
+  outcome_note?: string | null;
+  abort_reason?: string | null;
+  cancel_reason?: string | null;
+  assigned_to?: string | null;
+  created_by: string;
+  started_by?: string | null;
+  completed_by?: string | null;
   created_at: string;
+  started_at?: string | null;
+  completed_at?: string | null;
   updated_at: string;
 }
 
@@ -64,10 +78,11 @@ export interface ListMaintenanceActivitiesParams {
   ticket_id?: number | null;
   incident_id?: string | null;
   status?: MaintenanceStatus | null;
+  asset_id?: string | null;
 }
 
-export interface CreateMaintenanceChecklistItemInput {
-  step_id: string;
+export interface CreateMaintenanceStepInput {
+  step_id?: string;
   title: string;
   runbook_ref?: string | null;
 }
@@ -76,21 +91,21 @@ export interface CreateMaintenanceActivityRequest {
   ticket_id: number;
   incident_id?: string | null;
   title: string;
-  runbook_ref?: string | null;
-  asset_ids: string[];
-  checklist: CreateMaintenanceChecklistItemInput[];
+  description?: string | null;
+  asset_ids?: string[];
+  requires_asset_lock?: boolean;
+  assigned_to?: string | null;
+  steps?: CreateMaintenanceStepInput[];
 }
 
 export interface RecordMaintenanceStepRequest {
-  status: MaintenanceStepResultStatus;
-  note?: string;
-  evidence_refs?: string[];
+  status: MaintenanceStepStatus;
+  note?: string | null;
 }
 
 export interface CompleteMaintenanceActivityRequest {
   outcome: MaintenanceOutcome;
-  summary: string;
-  evidence_refs?: string[];
+  outcome_note?: string | null;
 }
 
 export interface AbortMaintenanceActivityRequest {

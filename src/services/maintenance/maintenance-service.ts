@@ -64,16 +64,14 @@ export const maintenanceService = {
   recordStep: (
     activityId: string,
     stepId: string,
-    payload: RecordMaintenanceStepRequest,
-    idempotencyKey?: string
+    payload: RecordMaintenanceStepRequest
   ): Promise<MaintenanceActivity> =>
     httpRequestSingle<MaintenanceActivity>(
       MAINTENANCE_ENDPOINTS.STEP(activityId, stepId),
       {
         service: MAINTENANCE_SERVICE_NAME,
-        method: 'POST',
+        method: 'PATCH',
         json: payload,
-        idempotencyKey,
         retry: { limit: 0 },
       }
     ).then(({ data }) => data),

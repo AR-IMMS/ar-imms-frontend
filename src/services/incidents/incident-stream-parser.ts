@@ -71,11 +71,25 @@ export function parseSseBlock(block: string): IncidentSseEvent | null {
       parsed && typeof parsed.failure_code === 'string'
         ? parsed.failure_code
         : undefined,
+    previous_status:
+      parsed && typeof parsed.previous_status === 'string'
+        ? parsed.previous_status
+        : undefined,
     status:
       parsed && typeof parsed.status === 'string' ? parsed.status : undefined,
     severity:
       parsed && typeof parsed.severity === 'string'
         ? parsed.severity
+        : undefined,
+    retry:
+      parsed && typeof parsed.retry === 'boolean' ? parsed.retry : undefined,
+    model:
+      parsed && typeof parsed.model === 'string' ? parsed.model : undefined,
+    top_root_asset_ref:
+      parsed &&
+      (typeof parsed.top_root_asset_ref === 'string' ||
+        parsed.top_root_asset_ref === null)
+        ? parsed.top_root_asset_ref
         : undefined,
     occurred_at:
       parsed && typeof parsed.occurred_at === 'string'

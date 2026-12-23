@@ -9,6 +9,7 @@ import {
 } from '../../lib/incident-formatters';
 import {
   AlertStatusBadge,
+  InvestigationReportStatusBadge,
   InvestigationRunStatusBadge,
   LinkStatusBadge,
 } from '../shared/incident-badges';
@@ -98,6 +99,27 @@ export function IncidentQuickDrawerBody({
           )
         ) : (
           <div className="space-y-3 p-3.5 text-xs">
+            {latestReport.status || latestReport.rag_abstained ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {latestReport.status ? (
+                  <InvestigationReportStatusBadge
+                    status={latestReport.status}
+                  />
+                ) : null}
+                {latestReport.rag_abstained ? (
+                  <span className="rounded border border-critical/40 bg-critical/10 px-2 py-0.5 font-mono text-xs text-critical">
+                    RAG Abstained
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+
+            {latestReport.summary ? (
+              <p className="line-clamp-3 leading-relaxed text-foreground">
+                {latestReport.summary}
+              </p>
+            ) : null}
+
             {latestReport.missing_data.length > 0 ? (
               <div className="flex items-start gap-2 rounded border border-amber/40 bg-amber/10 p-2.5 text-amber">
                 <AlertTriangle

@@ -1,6 +1,7 @@
 import type {
   AlertStatus,
   ChecklistRisk,
+  IncidentFeedbackLabel,
   IncidentSeverity,
   IncidentStatus,
   IncidentStreamConnectionState,
@@ -26,11 +27,7 @@ export const INCIDENT_SEARCH_DEBOUNCE_MS = 250;
 export const INCIDENT_DRAFT_STORAGE_KEY = 'arimms.incident.ticket-draft.v1';
 
 export type IncidentQueueBucket =
-  | 'all'
-  | 'candidates'
-  | 'active'
-  | 'verifying'
-  | 'closed';
+  'all' | 'candidates' | 'active' | 'verifying' | 'closed';
 
 export const INCIDENT_QUEUE_BUCKET_OPTIONS: ReadonlyArray<{
   key: IncidentQueueBucket;
@@ -238,6 +235,28 @@ export const SSE_STATE_META: Record<
   },
 };
 
+export const INCIDENT_FEEDBACK_LABEL_META: Record<
+  IncidentFeedbackLabel,
+  { label: string; description: string }
+> = {
+  accurate: {
+    label: 'Accurate',
+    description: 'RCA hypotheses and checklist matched the real incident.',
+  },
+  false_positive: {
+    label: 'False Positive',
+    description: 'Alert correlation did not represent a real fault.',
+  },
+  wrong_rca: {
+    label: 'Wrong RCA',
+    description: 'Root-cause asset or explanation was incorrect.',
+  },
+  unhelpful_checklist: {
+    label: 'Unhelpful Checklist',
+    description: 'Draft remediation steps missed or misdirected triage.',
+  },
+};
+
 export interface AllowedIncidentActions {
   canConfirm: boolean;
   canDismiss: boolean;
@@ -245,6 +264,8 @@ export interface AllowedIncidentActions {
   canPrepareTicketDraft: boolean;
   canResolve: boolean;
   canClose: boolean;
+  canRetryInvestigation: boolean;
+  canSubmitFeedback: boolean;
 }
 
 export function getAllowedIncidentActions(
@@ -259,6 +280,8 @@ export function getAllowedIncidentActions(
       canPrepareTicketDraft: false,
       canResolve: false,
       canClose: false,
+      canRetryInvestigation: false,
+      canSubmitFeedback: false,
     };
   }
 
@@ -266,8 +289,17 @@ export function getAllowedIncidentActions(
     canConfirm: status === 'CANDIDATE',
     canDismiss: status === 'CANDIDATE',
     canOverrideSeverity: status !== 'DISMISSED' && status !== 'CLOSED',
-    canPrepareTicketDraft: status === 'OPEN' || status === 'INVESTIGATING',
-    canResolve: status === 'VERIFYING',
+    canPrepareTicketDraft:
+      status === 'OPEN' ||
+      status === 'INVESTIGATING' ||
+      status === 'REMEDIATING',
+    canResolve:
+      status === 'OPEN' ||
+      status === 'INVESTIGATING' ||
+      status === 'REMEDIATING' ||
+      status === 'VERIFYING',
     canClose: status === 'RESOLVED',
+    canRetryInvestigation: status === 'OPEN' || status === 'INVESTIGATING',
+    canSubmitFeedback: status !== 'CANDIDATE' && status !== 'DISMISSED',
   };
 }

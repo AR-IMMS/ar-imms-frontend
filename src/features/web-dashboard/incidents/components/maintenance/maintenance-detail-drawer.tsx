@@ -1,15 +1,13 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect } from 'react';
-import { ArrowUpRight, Play, X } from 'lucide-react';
+import { Lock, Play, X } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { useStartMaintenanceActivityMutation } from '@/hooks/maintenance/use-maintenance-mutations';
 import { useMaintenanceActivityDetailQuery } from '@/hooks/maintenance/use-maintenance-queries';
 import type { MaintenanceActivity } from '@/types/maintenance';
 import { useIdempotentKey } from '../../hooks/useIdempotentKey';
-import { INCIDENT_ROUTES } from '../../lib/incident-constants';
-import { formatUtcTimestamp } from '../../lib/incident-formatters';
+import { countCompletedMaintenanceSteps } from '../../lib/maintenance-helpers';
 import {
   MaintenanceOutcomeBadge,
   MaintenanceStatusBadge,
@@ -18,10 +16,11 @@ import {
   IncidentErrorState,
   IncidentTableSkeleton,
 } from '../shared/incident-state-views';
+import { MaintenanceActivityMetadata } from './maintenance-activity-metadata';
 import { MaintenanceChecklistRunner } from './maintenance-checklist-runner';
 
 export type MaintenanceActionModalRequest = {
-  type: 'complete' | 'abort' | 'cancel';
+  type: 'start-confirm' | 'complete' | 'abort' | 'cancel';
   activity: MaintenanceActivity;
 };
 
@@ -60,6 +59,10 @@ export function MaintenanceDetailDrawer({
 
   const handleStart = () => {
     if (!activity) return;
+    if (activity.requires_asset_lock) {
+      onOpenModal({ type: 'start-confirm', activity });
+      return;
+    }
     const idempotencyKey = getKeyFor(`start:${activity.activity_id}`);
     startMutation.mutate(
       { activityId: activity.activity_id, idempotencyKey },
@@ -91,6 +94,12 @@ export function MaintenanceDetailDrawer({
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <MaintenanceStatusBadge status={activity.status} />
                 <MaintenanceOutcomeBadge outcome={activity.outcome} />
+                {activity.requires_asset_lock ? (
+                  <span className="inline-flex items-center gap-1 rounded border border-amber/40 bg-amber/12 px-2 py-0.5 font-mono text-xs font-medium text-amber">
+                    <Lock className="size-3" aria-hidden="true" />
+                    <span>Asset Lock</span>
+                  </span>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -132,22 +141,23 @@ export function MaintenanceDetailDrawer({
             ) : null}
 
             {activity.status === 'IN_PROGRESS' && canExecuteMaintenance ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => onOpenModal({ type: 'complete', activity })}
-                  className="inline-flex h-8 cursor-pointer items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90"
-                >
-                  Complete Activity
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenModal({ type: 'abort', activity })}
-                  className="inline-flex h-8 cursor-pointer items-center rounded-md border border-critical/40 bg-critical/10 px-3 text-xs font-medium text-critical hover:bg-critical/15"
-                >
-                  Abort Activity
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => onOpenModal({ type: 'complete', activity })}
+                className="inline-flex h-8 cursor-pointer items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90"
+              >
+                Complete Activity
+              </button>
+            ) : null}
+
+            {activity.status === 'IN_PROGRESS' && canManageMaintenance ? (
+              <button
+                type="button"
+                onClick={() => onOpenModal({ type: 'abort', activity })}
+                className="inline-flex h-8 cursor-pointer items-center rounded-md border border-critical/40 bg-critical/10 px-3 text-xs font-medium text-critical hover:bg-critical/15"
+              >
+                Abort Activity
+              </button>
             ) : null}
           </div>
         ) : null}
@@ -164,66 +174,13 @@ export function MaintenanceDetailDrawer({
             <IncidentTableSkeleton rows={4} />
           ) : (
             <>
-              <dl className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-surface-1 p-4 text-xs">
-                <div>
-                  <dt className="text-muted-foreground">Flow 04 Ticket</dt>
-                  <dd className="mt-0.5 font-mono">
-                    <Link
-                      href={INCIDENT_ROUTES.ticketDetail(activity.ticket_id)}
-                      className="inline-flex items-center gap-1 text-primary hover:underline"
-                    >
-                      <span>#{activity.ticket_id}</span>
-                      <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                    </Link>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Linked Incident</dt>
-                  <dd className="mt-0.5 font-mono">
-                    {activity.incident_id ? (
-                      <Link
-                        href={INCIDENT_ROUTES.detail(activity.incident_id)}
-                        className="inline-flex items-center gap-1 text-primary hover:underline"
-                      >
-                        <span>{activity.incident_id}</span>
-                        <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                      </Link>
-                    ) : (
-                      <span className="text-muted-foreground">Manual Ticket</span>
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Runbook Ref</dt>
-                  <dd className="mt-0.5 font-mono text-foreground">
-                    {activity.runbook_ref ?? '—'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Updated</dt>
-                  <dd className="mt-0.5 font-mono tabular-nums text-foreground">
-                    {formatUtcTimestamp(activity.updated_at)}
-                  </dd>
-                </div>
-                <div className="col-span-2">
-                  <dt className="text-muted-foreground">Affected Asset IDs</dt>
-                  <dd className="mt-1 flex flex-wrap gap-1.5 font-mono">
-                    {activity.asset_ids.map((id) => (
-                      <span
-                        key={id}
-                        className="rounded border border-border bg-surface-2 px-2 py-0.5 text-foreground"
-                      >
-                        {id}
-                      </span>
-                    ))}
-                  </dd>
-                </div>
-              </dl>
+              <MaintenanceActivityMetadata activity={activity} />
 
               <div className="space-y-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Execution Checklist ({activity.checklist.filter((s) => s.status === 'DONE').length}
-                  /{activity.checklist.length} done)
+                <h3 className="text-xs font-semibold text-muted-foreground">
+                  Execution Steps (
+                  {countCompletedMaintenanceSteps(activity.steps)}/
+                  {activity.steps.length} completed)
                 </h3>
                 <MaintenanceChecklistRunner
                   activity={activity}

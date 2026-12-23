@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRetryIncidentInvestigationMutation } from '@/hooks/incidents/use-incident-mutations';
 import { useIncidentPermissions } from '@/hooks/incidents/use-incident-permissions';
 import { useIncidentDetailQuery } from '@/hooks/incidents/use-incident-queries';
 import { useIncidentEventStream } from '@/hooks/incidents/use-incident-stream';
@@ -16,6 +17,7 @@ import {
   getAllowedIncidentActions,
   INCIDENT_FALLBACK_POLL_MS,
 } from '../../lib/incident-constants';
+import { useIdempotentKey } from '../../hooks/useIdempotentKey';
 import {
   useIncidentStore,
   type IncidentWarRoomTab,
@@ -24,6 +26,7 @@ import { NormalizedAlertsTable } from '../alerts/normalized-alerts-table';
 import { BlastRadiusExplorer } from '../graph/blast-radius-explorer';
 import { CreateMaintenanceModal } from '../maintenance/create-maintenance-modal';
 import { ConfirmDismissIncidentModal } from '../modals/confirm-dismiss-modal';
+import { IncidentFeedbackModal } from '../modals/incident-feedback-modal';
 import { OverrideIncidentSeverityModal } from '../modals/override-severity-modal';
 import { ResolveCloseIncidentModal } from '../modals/resolve-close-modal';
 import { PrepareTicketDraftModal } from '../modals/ticket-draft-modal';
@@ -42,6 +45,7 @@ import {
 
 type WarRoomModal =
   | WarRoomHeaderModalAction
+  | { type: 'feedback'; investigationId?: string | null }
   | {
       type: 'create-maintenance';
       draftSteps?: InvestigationChecklistDraftItem[];
@@ -65,6 +69,9 @@ export default function IncidentWarRoomView({
   const [latestDraft, setLatestDraft] = useState<IncidentTicketDraft | null>(
     null
   );
+  const retryInvestigation = useRetryIncidentInvestigationMutation();
+  const { getKeyFor: getRetryKey, resetKey: resetRetryKey } =
+    useIdempotentKey();
 
   const stream = useIncidentEventStream(
     permissions.canReadIncidents,
@@ -87,6 +94,17 @@ export default function IncidentWarRoomView({
   const actions = detail
     ? getAllowedIncidentActions(detail.status, permissions.canManageIncidents)
     : null;
+
+  const handleRetryInvestigation = () => {
+    if (!detail) return;
+    const idempotencyKey = getRetryKey(
+      `retry-inv:${detail.incident_id}:${detail.investigation_runs?.length ?? 0}`
+    );
+    retryInvestigation.mutate(
+      { incidentId: detail.incident_id, idempotencyKey },
+      { onSuccess: resetRetryKey }
+    );
+  };
 
   const tabs: ReadonlyArray<{ key: IncidentWarRoomTab; label: string }> = [
     { key: 'overview', label: 'Overview & AI SRE' },
@@ -157,8 +175,17 @@ export default function IncidentWarRoomView({
                   <AiInvestigationTab
                     detail={detail}
                     canManageMaintenance={permissions.canManageMaintenance}
+                    canRetryInvestigation={Boolean(
+                      actions?.canRetryInvestigation
+                    )}
+                    canSubmitFeedback={Boolean(actions?.canSubmitFeedback)}
+                    isRetryingInvestigation={retryInvestigation.isPending}
                     maintenanceUnavailable={maintenanceUnavailable}
                     onJumpToAsset={jumpToBlastRadiusNode}
+                    onRetryInvestigation={handleRetryInvestigation}
+                    onOpenFeedback={(investigationId) =>
+                      setModal({ type: 'feedback', investigationId })
+                    }
                     onCreateMaintenanceFromDraft={(draftSteps) =>
                       setModal({ type: 'create-maintenance', draftSteps })
                     }
@@ -229,6 +256,13 @@ export default function IncidentWarRoomView({
           detail={detail}
           canCreateTickets={permissions.canCreateTickets}
           onDraftPrepared={setLatestDraft}
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+      {modal?.type === 'feedback' && detail ? (
+        <IncidentFeedbackModal
+          incidentId={detail.incident_id}
+          defaultInvestigationId={modal.investigationId}
           onClose={() => setModal(null)}
         />
       ) : null}

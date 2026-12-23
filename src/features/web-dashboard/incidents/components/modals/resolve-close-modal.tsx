@@ -94,10 +94,12 @@ export function ResolveCloseIncidentModal({
             </span>
             <RecoveryObservedBadge observed={incident.recovery_observed} />
           </div>
-          <p className="text-sm font-medium text-foreground">{incident.title}</p>
+          <p className="text-sm font-medium text-foreground">
+            {incident.title}
+          </p>
           <p className="text-xs text-muted-foreground">
             {isResolve
-              ? 'Transitions VERIFYING -> RESOLVED (BR-11). Resolution requires explicit human verification; linked Tickets remain owned by Flow 04.'
+              ? 'Transitions OPEN / INVESTIGATING / REMEDIATING / VERIFYING -> RESOLVED (BR-11). Resolution requires explicit human verification; linked Tickets remain owned by Flow 04.'
               : 'Transitions RESOLVED -> CLOSED, emits an Audit record, and persists the episode to Data Platform L0 for offline evaluation & learning.'}
           </p>
         </div>

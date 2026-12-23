@@ -1,8 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Cpu, GitFork, ShieldCheck } from 'lucide-react';
-import CopyableUserId from '@/components/common/copyable-user-id';
+import { AlertTriangle, Cpu, GitFork } from 'lucide-react';
 import { DetailSection } from '@/components/common/detail-section';
 import {
   AI_SRE_GUARDRAILS,
@@ -12,11 +11,10 @@ import {
 import {
   formatConfidencePercent,
   formatStalenessSeconds,
-  formatUtcTimestamp,
-  formatWallClockMs,
-  shortDigest,
 } from '../../lib/incident-formatters';
 import { AiChecklistDraftCard } from './ai-checklist-draft-card';
+import { AiInvestigationEvidenceSections } from './ai-investigation-evidence-sections';
+import { AiInvestigationProvenanceCard } from './ai-investigation-provenance-card';
 import {
   AiInvestigationRunsPanel,
   EmptyInvestigationState,
@@ -25,14 +23,24 @@ import {
 export function AiInvestigationTab({
   detail,
   canManageMaintenance,
+  canRetryInvestigation = false,
+  canSubmitFeedback = false,
+  isRetryingInvestigation = false,
   maintenanceUnavailable = false,
   onJumpToAsset,
+  onRetryInvestigation,
+  onOpenFeedback,
   onCreateMaintenanceFromDraft,
 }: {
   detail: IncidentDetail;
   canManageMaintenance: boolean;
+  canRetryInvestigation?: boolean;
+  canSubmitFeedback?: boolean;
+  isRetryingInvestigation?: boolean;
   maintenanceUnavailable?: boolean;
   onJumpToAsset: (_assetRef: string) => void;
+  onRetryInvestigation?: () => void;
+  onOpenFeedback?: (_investigationId?: string | null) => void;
   onCreateMaintenanceFromDraft?: (
     _items: InvestigationChecklistDraftItem[]
   ) => void;
@@ -58,7 +66,13 @@ export function AiInvestigationTab({
   if (!activeReport) {
     return (
       <div className="space-y-4">
-        <EmptyInvestigationState detail={detail} latestRun={runs[0] ?? null} />
+        <EmptyInvestigationState
+          detail={detail}
+          latestRun={runs[0] ?? null}
+          canRetryInvestigation={canRetryInvestigation}
+          isRetrying={isRetryingInvestigation}
+          onRetryInvestigation={onRetryInvestigation}
+        />
         <AiInvestigationRunsPanel runs={runs} />
       </div>
     );
@@ -67,103 +81,19 @@ export function AiInvestigationTab({
   const sortedHypotheses = [...activeReport.hypotheses].sort(
     (a, b) => b.confidence - a.confidence
   );
-  const totalTokens =
-    activeReport.cost.prompt_tokens + activeReport.cost.completion_tokens;
-  const toolRatio = Math.min(
-    1,
-    activeReport.cost.tool_calls / AI_SRE_GUARDRAILS.MAX_TOOL_CALLS
-  );
-  const wallRatio = Math.min(
-    1,
-    activeReport.cost.wall_clock_ms / AI_SRE_GUARDRAILS.MAX_WALL_CLOCK_MS
-  );
 
   return (
     <div className="space-y-4">
-      <div className="space-y-3 rounded-lg border border-border bg-surface-1 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded border border-neon-green/35 bg-neon-green/10 px-2 py-0.5 font-mono text-xs font-semibold text-neon-green">
-              <ShieldCheck className="size-3.5" aria-hidden="true" />
-              <span>READ-ONLY PROVENANCE</span>
-            </span>
-            <span className="font-mono text-xs text-foreground">
-              {activeReport.model}
-            </span>
-            {activeReport.graph_version ? (
-              <span className="rounded border border-border bg-surface-2 px-2 py-0.5 font-mono text-xs text-muted-foreground">
-                graph:{shortDigest(activeReport.graph_version)}
-              </span>
-            ) : null}
-          </div>
-
-          <div className="flex items-center gap-2">
-            {reports.length > 1 ? (
-              <select
-                aria-label="Select investigation report"
-                value={activeReport.investigation_id}
-                onChange={(e) => setSelectedId(e.target.value)}
-                className="h-8 rounded-md border border-input bg-background px-2 font-mono text-xs text-foreground"
-              >
-                {reports.map((rep, idx) => (
-                  <option
-                    key={rep.investigation_id}
-                    value={rep.investigation_id}
-                  >
-                    Run #{reports.length - idx} · {rep.investigation_id}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <CopyableUserId value={activeReport.investigation_id} size="xs" />
-            )}
-          </div>
-        </div>
-
-        <div className="grid gap-3 border-t border-border pt-3 text-xs sm:grid-cols-3">
-          <div className="space-y-1">
-            <div className="flex justify-between font-mono tabular-nums">
-              <span className="text-muted-foreground">Tool calls</span>
-              <span className="text-foreground">
-                {activeReport.cost.tool_calls} /{' '}
-                {AI_SRE_GUARDRAILS.MAX_TOOL_CALLS}
-              </span>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-              <div
-                className="h-full origin-left rounded-full bg-primary transition-transform duration-200"
-                style={{ transform: `scaleX(${toolRatio})` }}
-              />
-            </div>
-          </div>
-          <div className="space-y-1">
-            <div className="flex justify-between font-mono tabular-nums">
-              <span className="text-muted-foreground">Wall clock</span>
-              <span className="text-foreground">
-                {formatWallClockMs(activeReport.cost.wall_clock_ms)} /{' '}
-                {AI_SRE_GUARDRAILS.MAX_WALL_CLOCK_S}s
-              </span>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-              <div
-                className="h-full origin-left rounded-full bg-primary transition-transform duration-200"
-                style={{ transform: `scaleX(${wallRatio})` }}
-              />
-            </div>
-          </div>
-          <div className="flex flex-col justify-between font-mono tabular-nums">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Tokens (in/out)</span>
-              <span className="text-foreground">
-                {totalTokens.toLocaleString()}
-              </span>
-            </div>
-            <div className="text-right text-muted-foreground">
-              {formatUtcTimestamp(activeReport.generated_at)}
-            </div>
-          </div>
-        </div>
-      </div>
+      <AiInvestigationProvenanceCard
+        activeReport={activeReport}
+        reports={reports}
+        canRetryInvestigation={canRetryInvestigation}
+        canSubmitFeedback={canSubmitFeedback}
+        isRetryingInvestigation={isRetryingInvestigation}
+        onSelectReport={setSelectedId}
+        onRetryInvestigation={onRetryInvestigation}
+        onOpenFeedback={onOpenFeedback}
+      />
 
       {activeReport.missing_data.length > 0 ? (
         <section
@@ -203,6 +133,11 @@ export function AiInvestigationTab({
           </div>
         </section>
       ) : null}
+
+      <AiInvestigationEvidenceSections
+        report={activeReport}
+        onJumpToAsset={onJumpToAsset}
+      />
 
       <DetailSection
         title="Ranked Root-Cause Hypotheses"

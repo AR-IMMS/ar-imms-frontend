@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowUpRight, Wrench } from 'lucide-react';
+import { ArrowUpRight, Lock, Wrench } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { Tooltip } from '@/components/common/tooltip';
 import type { MaintenanceActivity } from '@/types/maintenance';
@@ -10,6 +10,7 @@ import {
   formatRelativeTime,
   formatUtcTimestamp,
 } from '../../lib/incident-formatters';
+import { countCompletedMaintenanceSteps } from '../../lib/maintenance-helpers';
 import {
   MaintenanceOutcomeBadge,
   MaintenanceStatusBadge,
@@ -66,15 +67,13 @@ export function MaintenanceActivityTable({
                 <th className="px-3.5 py-2.5">Outcome</th>
                 <th className="px-3.5 py-2.5">Ticket</th>
                 <th className="px-3.5 py-2.5">Incident</th>
-                <th className="px-3.5 py-2.5 text-right">Checklist</th>
+                <th className="px-3.5 py-2.5 text-right">Steps</th>
                 <th className="px-3.5 py-2.5 text-right">Updated</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {activities.map((act) => {
-                const doneSteps = act.checklist.filter(
-                  (s) => s.status === 'DONE'
-                ).length;
+                const doneSteps = countCompletedMaintenanceSteps(act.steps);
                 const isSelected = selectedActivityId === act.activity_id;
 
                 return (
@@ -89,8 +88,16 @@ export function MaintenanceActivityTable({
                   >
                     <td className="px-3.5 py-2.5 align-top">
                       <div className="space-y-1">
-                        <div className="font-medium text-foreground">
-                          {act.title}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-foreground">
+                            {act.title}
+                          </span>
+                          {act.requires_asset_lock ? (
+                            <span className="inline-flex items-center gap-1 rounded border border-amber/40 bg-amber/12 px-1.5 py-0.5 font-mono text-xs font-medium text-amber">
+                              <Lock className="size-3" aria-hidden="true" />
+                              <span>Asset Lock</span>
+                            </span>
+                          ) : null}
                         </div>
                         <CopyableUserId value={act.activity_id} size="xs" />
                       </div>
@@ -129,7 +136,7 @@ export function MaintenanceActivityTable({
                       )}
                     </td>
                     <td className="px-3.5 py-2.5 align-top text-right font-mono tabular-nums text-foreground">
-                      {doneSteps}/{act.checklist.length}
+                      {doneSteps}/{act.steps.length}
                     </td>
                     <td className="px-3.5 py-2.5 align-top text-right font-mono tabular-nums text-muted-foreground">
                       <Tooltip

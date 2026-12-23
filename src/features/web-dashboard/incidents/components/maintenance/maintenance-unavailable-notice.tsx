@@ -24,8 +24,8 @@ export function MaintenanceUnavailableNotice({
         <p className="text-xs leading-relaxed text-muted-foreground text-pretty">
           The <span className="font-mono">/api/v1/maintenance-activities*</span>{' '}
           endpoints are specified in{' '}
-          <span className="font-mono">monitoring-incident-v1.openapi.yaml</span>{' '}
-          and scheduled for Batch 3. Incident triage, AI SRE investigation, Live
+          <span className="font-mono">maintenance-v1.openapi.yaml</span> and
+          scheduled for Batch 3. Incident triage, AI SRE investigation, Live
           Alerts, and Asset Graph remain fully operational.
         </p>
       </div>

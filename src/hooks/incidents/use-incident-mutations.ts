@@ -11,6 +11,7 @@ import type {
   OverrideIncidentSeverityRequest,
   PrepareTicketDraftRequest,
   ResolveIncidentRequest,
+  SubmitIncidentFeedbackRequest,
 } from '@/types/incident';
 
 function syncIncidentDetailCache(detail: IncidentDetail) {
@@ -81,6 +82,48 @@ export function useOverrideIncidentSeverityMutation() {
       syncIncidentDetailCache(detail);
       toast.success(
         `Incident ${detail.incident_id} severity updated to ${detail.severity}.`
+      );
+    },
+  });
+}
+
+export function useRetryIncidentInvestigationMutation() {
+  return useMutation({
+    mutationFn: ({
+      incidentId,
+      idempotencyKey,
+    }: {
+      incidentId: string;
+      idempotencyKey?: string;
+    }) => incidentService.retryInvestigation(incidentId, idempotencyKey),
+    onSuccess: (detail) => {
+      syncIncidentDetailCache(detail);
+      toast.success(
+        `AI SRE investigation retry queued for ${detail.incident_id}.`
+      );
+    },
+  });
+}
+
+export function useSubmitIncidentFeedbackMutation() {
+  return useMutation({
+    mutationFn: ({
+      incidentId,
+      payload,
+      idempotencyKey,
+    }: {
+      incidentId: string;
+      payload: SubmitIncidentFeedbackRequest;
+      idempotencyKey?: string;
+    }) => incidentService.submitFeedback(incidentId, payload, idempotencyKey),
+    onSuccess: (ack) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.incidents.detail(ack.incident_id),
+      });
+      toast.success(
+        ack.verified_by_engineer
+          ? 'Verified feedback submitted and queued for Qdrant incident_cases.'
+          : 'Engineer feedback submitted.'
       );
     },
   });
