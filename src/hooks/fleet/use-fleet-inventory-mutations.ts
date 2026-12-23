@@ -19,6 +19,12 @@ export function useCreateFleetInvitationMutation() {
     }) => fleetInventoryService.createInvitation(payload, idempotencyKey),
     onSuccess: () => {
       queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetInventory.invitations.all,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetInventory.agents.summary,
+      });
+      queryClient.invalidateQueries({
         queryKey: queryKeys.fleetConfig.audit.all,
       });
     },
@@ -30,6 +36,12 @@ export function useCancelFleetInvitationMutation() {
     mutationFn: (invitationId: string) =>
       fleetInventoryService.cancelInvitation(invitationId),
     onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetInventory.invitations.all,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetInventory.agents.summary,
+      });
       queryClient.invalidateQueries({
         queryKey: queryKeys.fleetConfig.audit.all,
       });

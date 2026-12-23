@@ -3,7 +3,9 @@ import type {
   FleetComposerSchemaVersion,
 } from '@/types/fleet-config';
 import type {
+  FleetAgentConfigState,
   FleetAgentConnectivity,
+  FleetAgentManagedBy,
   FleetAgentOs,
   FleetAgentTrustStatus,
   FleetAssociationStatus,
@@ -111,6 +113,19 @@ export const FLEET_OS_LABEL: Record<FleetAgentOs, string> = {
   linux: 'Linux',
   windows: 'Windows',
 };
+
+export const FLEET_CONFIG_STATE_LABEL: Record<FleetAgentConfigState, string> = {
+  CONVERGED: 'Converged',
+  PENDING: 'Pending',
+  ERROR: 'Error',
+  UNASSIGNED: 'Unassigned',
+};
+
+export const FLEET_AGENT_MANAGED_BY_LABEL: Record<FleetAgentManagedBy, string> =
+  {
+    POLICY: 'Policy',
+    MANUAL: 'Manual',
+  };
 
 export const FLEET_ASSIGNMENT_STATE_LABEL: Record<
   FleetAssignmentState,
