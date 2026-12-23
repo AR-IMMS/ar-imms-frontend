@@ -119,3 +119,52 @@
   - Deployments: `strategy` (`immediate | canary | rolling`), `canary_percent`, `wave_size`, `failure_threshold_percent`, `auto_rollback`, `scheduled_at`, `wave_index`, trạng thái `SCHEDULED | PAUSED | ROLLED_BACK`.
   - Policies: `priority` (`-1000..10000`), `selector_cel`, `clear_selector_cel`, ranking 4 tầng (`priority -> key_count -> updated_at -> policy_id`).
   - Audit Log: `Verify Chain` (`verify_hash_chain=true`) và `Export NDJSON` / `Export CEF` (`export=ndjson|cef`).
+
+---
+
+### 7. Cập nhật Monitoring & Incidents Contract Alignment (`docs/shared@3109d6e`)
+- **Incidents & SSE Stream:**
+  - Mở rộng `src/types/incident.ts` với `InvestigationRun` (`REQUESTED | RUNNING | COMPLETED | FAILED | TIMED_OUT`), `IncidentDetail.investigation_runs[]`, đủ 7 SSE domain events (`+ investigation_requested`, `investigation_started`, `investigation_failed`), và `event_id` / `investigation_id` / `failure_code`.
+  - Tách pure helper `src/services/incidents/incident-stream-parser.ts`; sửa `incident-stream.ts` dừng sạch khi gặp `403` hoặc refresh `401` thất bại; sửa `use-incident-stream.ts` bỏ qua `heartbeat` (25s) và chỉ invalidate alerts theo nhóm event liên quan.
+  - Bổ sung `ai-investigation-runs-panel.tsx`, `InvestigationRunStatusBadge`, xử lý `FAILED`/`TIMED_OUT` + `failure_code` trong War Room & Quick Drawer, cập nhật toast `POST /confirm` theo ngữ nghĩa `OPEN`, và đẩy bucket đơn (`candidates`, `verifying`) lên server-side query param kèm deep-link URL params (`<Suspense>`).
+- **Maintenance Activities (`ISSUE-B3-05`):**
+  - Thêm `isMaintenanceApiUnavailable(error)` (`404`/`501`) + `suppressErrorToast` trong `use-maintenance-queries.ts` và component `MaintenanceUnavailableNotice` hiển thị trạng thái trung tính "Pending Backend (`ISSUE-B3-05`)" ở `/maintenance` và War Room `Maintenance` tab, đồng thời vô hiệu hóa nút Create/Convert từ AI draft khi BE chưa implement controller (vẫn giữ nguyên full flow khi API trả `200`).
+- **Monitoring, Live Alerts & Asset Graph:**
+  - Thêm `asset-graph-host-matcher.ts`; `/monitoring/[rackId]/[nodeId]` tự động tra cứu `GraphNode.hostname` từ `GET /api/v1/asset-graph` để bind `var-host` (fallback `$__all`), kèm badge firing alerts và cross-link tới `/incidents/alerts`, `/incidents`, `/incidents/graph`.
+  - `/incidents/alerts` đọc URL search params và hiển thị `Manual Refresh` khi user chỉ có `monitoring:read`.
+  - `/incidents/graph` dùng Topology dropdowns (fallback input), thêm `asset-graph-snapshot-tables.tsx` (tab `Edges` + xác nhận xóa 2 bước + tab `Nodes` với `labels`/link Monitoring), và hiển thị `labels` + `Open Monitoring` trong `BlastRadiusExplorer`.
+
+---
+
+### 8. Cập nhật bổ sung Asset Topology (Register Node, Edit Rack Presets, Smart Retire/Delete, Node Card & Hardware)
+- **Register Asset & Edit Rack:**
+  - `asset-form-modal.tsx`: bỏ selector `Asset type` (create) và badge `Asset type` (edit), gửi cố định `asset_type: 'NODE'`.
+  - `edit-rack-form.tsx`: bổ sung nút preset capacity `24U | 42U | 48U` đồng bộ với `create-rack-form.tsx`.
+- **Detail Panels (`rack-detail-panel.tsx`, `node-detail-panel.tsx`, `node-overview-section.tsx`):**
+  - Thêm `<Stat>` **QR mapping** (`ACTIVE` / `UNMAPPED`) qua `useActiveQrMapping` trên cả Rack và Node panel.
+  - Thêm `<Stat>` **Bound agent** (`BOUND` kèm `<ArrowUpRight />` link sang `/fleet` chọn đúng `agent_id` / `UNBOUND`) trong `NodeOverviewSection`, giữ nguyên dòng `Bound Fleet Agent` trong `<dl>` (gỡ icon link dư thừa), và bỏ dòng `Asset type`.
+- **Smart Retire & Smart Delete (`batch-topology-detach.ts`, `purge-attached-list.tsx`, `retire-room-modal.tsx`, `confirm-activate-retire-modal.tsx`, `purge-modal-copy.ts`, `confirm-purge-modal.tsx`):**
+  - Retire Room/Rack khi còn racks/nodes đang gắn sẽ liệt kê đầy đủ danh sách và đổi nút thành **`Unplace all & Retire`** (unplace/unmap tuần tự kèm chuỗi ETag `If-Match`, không xóa, xong mới retire).
+  - Delete (Purge) cho Room/Rack/Node tự động gỡ mọi điều kiện có thể gỡ (unmap nodes, unplace rack, deactivate QR) trước khi `purge` với nhãn nút rõ nghĩa (`Deactivate & Delete permanently`, `Unplace all & Delete permanently`, `Unplace, Deactivate & Delete`, `Unmap & Delete permanently`, `Unmap, Deactivate & Delete`), chỉ giữ hard blocker cho `Site` còn Room và `Node` đang `MAINTENANCE`.
+- **Node Card & Hardware Specifications:**
+  - `unmapped-drawer-cards.tsx` (`UnplacedNodeCard`): gỡ badge `NODE` & `lifecycle_state` ở header, thay bằng badge `AGENT BOUND` / `NO AGENT`; bố cục body 2 cột (trái attribute / phải value) gồm `Status`, `Hostname` (nếu có), và `ID`.
+  - `node-hardware-section.tsx` & `src/types/assets.ts`: hiển thị trọn vẹn 9 trường `hardware` mới (`cpu_arch`, `ip_addresses[]` có nút `Show all`, `hostname`, `serial_number`, `primary_ip` + badge `PRIMARY`, `os`, `os_version`, `vendor`, `observed_at` UTC), hỗ trợ copy nhanh từng IPv4/IPv6/hostname/serial.
+  - `/monitoring/[rackId]/[nodeId]`: fallback `beTelemetryHost` thêm `asset.hardware?.hostname` khi Asset Graph chưa có `hostname`.
+
+---
+
+### 9. Đồng bộ Fleet & Asset Topology theo `docs/shared@3d5dacd` (PR #24) + Thiết kế lại Enroll / Re-enroll UX
+- **Asset Topology lifecycle & cache invalidation:**
+  - `useUnmapAssetMutation` (`src/hooks/asset/use-asset-mutations.ts`): bỏ `invalidateFleetBindings()` vì `DELETE /assets/{asset_id}/placement` giữ nguyên active Fleet Agent binding để đổi Rack không cần re-enroll; giữ nguyên invalidation ở `useRetireAssetMutation` và `usePurgeAssetMutation`.
+  - `lifecycle-modal-copy.ts`, `confirm-activate-retire-modal.tsx`, `node-detail-panel.tsx`, `asset-store.types.ts`: bổ sung `hasBoundAgent?: boolean`; `unmap-node` giữ copy ngắn gọn (không thêm cảnh báo); `unretire-node` gỡ câu legacy `"Enrollment gate remains closed until opened separately."`; `retire-node` cảnh báo rõ active Fleet Agent binding bị revoke vĩnh viễn.
+  - `purge-modal-copy.ts`, `confirm-purge-modal.tsx`: nêu rõ `purge` node cũng revoke active Fleet Agent binding và hủy pending enrollment invitations (thêm dòng cảnh báo cụ thể khi `hasBoundAgent`).
+  - `node-slot-grid.tsx`: gỡ tooltip legacy `'Resolve pending Fleet gate operation first'`.
+- **Revoke Agent terminology & cache invalidation:**
+  - `useUnlinkFleetAssetAssociationMutation` (`src/hooks/fleet/use-fleet-inventory-mutations.ts`): invalidate thêm `queryKeys.fleetInventory.agents.summary` và `queryKeys.asset.assets.all`.
+  - `agent-detail-header.tsx` & `agent-unlink-modal.tsx`: đổi nhãn sang **`Revoke Agent`** / **`Confirm Revoke`** và cập nhật mô tả theo `GLOSSARY.md` (revoke vĩnh viễn enrollment generation & OpAMP/OTLP credentials, xóa bound agent khỏi node, ngắt phiên OpAMP, không gỡ binary trên host).
+- **Ordinary Enroll & Targeted Re-enroll (bỏ nhập UUID thủ công + redesigned 1-column Operate layout):**
+  - `fleet-enrollment-eligibility.ts`: pure helper kiểm tra điều kiện cho cả Ordinary Enroll (`ASSET_TYPE === NODE`, `ACTIVE`, đã đặt Rack, chưa có `agent_id`) và Targeted Re-enroll (`REVOKED`, không còn association `ACTIVE`, còn node history, node tồn tại & `ACTIVE` & đã đặt Rack & chưa có active agent khác).
+  - `enroll-agent-modal.tsx`, `enroll-node-picker.tsx`, `enroll-confirm-step.tsx`: bỏ toàn bộ field nhập ID thủ công, chuyển sang luồng 3 bước `1. Select Node` (single-select radio list có search + filter `All`/`Eligible`) → `2. Confirm` → `3. Invitation Ready` (luôn gửi ordinary `{ node_id }`).
+  - `agent-re-enroll-modal.tsx` (mở từ nút `Re-enroll` trong `AgentDetailPanel`): tự động kiểm tra điều kiện node liên kết; không thỏa hiển thị thông báo lỗi/link `/assets`; thỏa hiển thị `Confirm` và gửi `{ node_id, target_agent_id: agent_id.toLowerCase() }`.
+  - `enroll-token-result.tsx`, `enroll-command-box.tsx`, `enroll-ca-section.tsx`, `enroll-session-history.tsx`: chuyển sang layout 1 cột (`max-w-2xl`), bỏ banner vàng đầu modal, token 1 dòng gắn nút Copy, terminal 2 tầng có 3 tab (`Linux (bash)` | `Windows (PS)` | `Re-enroll (agentctl)`), link tải CA gọn 1 dòng ở footer (`fleet.crt` · `ingress.crt`), và lịch sử phiên thu gọn kèm badge `Pinned` cho targeted invitation.
+- **Unit tests:** Cập nhật `tests/asset-topology-helpers.test.mjs` và thêm `tests/fleet-enrollment-eligibility.test.mjs`.
