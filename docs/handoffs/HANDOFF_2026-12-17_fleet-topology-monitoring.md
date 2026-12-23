@@ -168,3 +168,44 @@
   - `agent-re-enroll-modal.tsx` (mở từ nút `Re-enroll` trong `AgentDetailPanel`): tự động kiểm tra điều kiện node liên kết; không thỏa hiển thị thông báo lỗi/link `/assets`; thỏa hiển thị `Confirm` và gửi `{ node_id, target_agent_id: agent_id.toLowerCase() }`.
   - `enroll-token-result.tsx`, `enroll-command-box.tsx`, `enroll-ca-section.tsx`, `enroll-session-history.tsx`: chuyển sang layout 1 cột (`max-w-2xl`), bỏ banner vàng đầu modal, token 1 dòng gắn nút Copy, terminal 2 tầng có 3 tab (`Linux (bash)` | `Windows (PS)` | `Re-enroll (agentctl)`), link tải CA gọn 1 dòng ở footer (`fleet.crt` · `ingress.crt`), và lịch sử phiên thu gọn kèm badge `Pinned` cho targeted invitation.
 - **Unit tests:** Cập nhật `tests/asset-topology-helpers.test.mjs` và thêm `tests/fleet-enrollment-eligibility.test.mjs`.
+
+---
+
+### 10. Đồng bộ Part 1 — Maintenance Activities theo `maintenance-v1.openapi.yaml` (`docs/shared@f21ce22`)
+- **Types, Service & Mutations:**
+  - `src/types/maintenance.ts`: cập nhật `MaintenanceStatus`, `MaintenanceOutcome` (`RESOLVED_CONFIRMED | PARTIAL | UNRESOLVED | INSPECTION_ONLY | NO_ACTION`), `MaintenanceStepStatus` (`PENDING | IN_PROGRESS | COMPLETED | SKIPPED | FAILED`), đổi `checklist` → `steps` (có `recorded_by`, `recorded_at`; bỏ `evidence_refs`), thêm `description`, `requires_asset_lock`, `assigned_to`, `outcome_note`, `abort_reason`, `cancel_reason`, `created_by`/`started_by`/`completed_by`, `started_at`/`completed_at`, và filter `asset_id`.
+  - `maintenance-service.ts`: đổi `recordStep` từ `POST` sang **`PATCH`** (bỏ `Idempotency-Key` trên `PATCH`).
+  - `use-maintenance-mutations.ts`: invalidate `queryKeys.asset.assets.all` khi `activity.requires_asset_lock === true`.
+- **UI & RBAC:**
+  - Thêm `maintenance-helpers.ts` (`normalizeMaintenanceAssetIds`, `countCompletedMaintenanceSteps`) và `start-maintenance-confirm-modal.tsx` (xác nhận khóa `MAINTENANCE` khi `requires_asset_lock === true`).
+  - Cập nhật `create-maintenance-modal.tsx`, `maintenance-checklist-builder.tsx`, `complete-maintenance-modal.tsx`, `abort-cancel-maintenance-modal.tsx`, `maintenance-checklist-runner.tsx`, `maintenance-table.tsx`, `maintenance-detail-drawer.tsx`, `maintenance-workspace-view.tsx` (thêm filter `asset_id`), `incident-maintenance-tab.tsx`, và `maintenance-unavailable-notice.tsx`.
+  - Sửa RBAC nút **Abort** sang `maintenance:manage` (`canManageMaintenance`).
+- **Tests:** Bổ sung unit test trong `tests/incident-monitoring-alignment.test.mjs`; cập nhật mock & test `PATCH`/RBAC trong `e2e/helpers/incidents-mocks.ts` và `e2e/incidents-flow.spec.ts`.
+
+---
+
+### 11. Đồng bộ Part 2 — Monitoring & Incidents theo `monitoring-incident-v1.openapi.yaml` (`docs/shared@f21ce22`)
+- **Endpoints, Types, Service, Stream & Mutations:**
+  - `api-endpoint.ts`, `incident-service.ts`, `use-incident-mutations.ts`: thêm `POST /incidents/{id}/investigate` (`retryInvestigation`, `202`) và `POST /incidents/{id}/feedback` (`submitFeedback`, `201`, Knowledge Flywheel Qdrant `incident_cases`).
+  - `src/types/incident.ts`: thêm `InvestigationReportStatus` (`ok | degraded | abstain`), `InvestigationTimelineEntry`, `InvestigationCitation`, mở rộng `InvestigationReport` (`status`, `snapshot_id`, `onset_at`, `timeline`, `rag_abstained`, `abstain_reason`, `citations`, `summary`, `worklog_draft`, `release_id`), `IncidentDetail` (`severity_overridden`, `dismiss_reason`, `resolution_summary`, `closure_note`, `last_alert_at`), `IncidentSseEvent` (`previous_status`, `retry`, `model`, `top_root_asset_ref`), và feedback types.
+  - `incident-stream-parser.ts`: parse thêm `previous_status`, `retry`, `model`, `top_root_asset_ref`.
+- **Lifecycle rules & War Room UI:**
+  - `incident-constants.ts`: mở rộng `canPrepareTicketDraft` (`OPEN | INVESTIGATING | REMEDIATING`), proactive `canResolve` (`OPEN | INVESTIGATING | REMEDIATING | VERIFYING`), thêm `canRetryInvestigation` và `canSubmitFeedback`.
+  - Thêm `incident-feedback-modal.tsx`, `ai-investigation-evidence-sections.tsx`, và `InvestigationReportStatusBadge`.
+  - Cập nhật `ai-investigation-tab.tsx`, `ai-investigation-runs-panel.tsx`, `incident-war-room-view.tsx`, `resolve-close-modal.tsx`, `incident-context-rail.tsx`, và `incident-quick-drawer-body.tsx`.
+- **Tests:** Mở rộng `tests/incident-monitoring-alignment.test.mjs`, `e2e/helpers/incidents-mocks.ts`, và `e2e/incidents-flow.spec.ts`.
+
+---
+
+### 12. Đồng bộ Part 3 — Asset Manual Maintenance State theo `asset-topology-v1.openapi.yaml` (`docs/shared@f21ce22`)
+- **Endpoint, Types, Helper, Service & Mutation:**
+  - `src/lib/react-query/api-endpoint.ts` (`ASSET_ENDPOINTS.ASSET_MAINTENANCE_STATE`): bổ sung `POST /api/v1/asset-topology/assets/{asset_id}/maintenance-state`.
+  - `src/types/assets.ts`: thêm `AssetMaintenanceTargetState`, `AssetApiMaintenanceStateRequest`, và `AssetApiMaintenanceStateResponse`.
+  - `src/features/web-dashboard/asset-management/lib/utils/maintenance-state.ts`: pure helper gồm `getNextMaintenanceTargetState`, `buildMaintenanceStatePayload` (trim & bỏ hẳn `ticket_id` khi rỗng, validate `reason` `1..1000` và `ticket_id` `<= 128`, chặn node `RETIRED`), và `parseMaintenanceStateResponse` (chấp nhận cả JSON phẳng theo OpenAPI lẫn envelope `{ data, meta }`).
+  - `src/services/asset/asset-service.ts`: dùng `requestRawResponse` thay vì `httpRequestSingle` để không báo lỗi `INVALID_RESPONSE` khi BE trả JSON phẳng theo contract.
+  - `src/hooks/asset/use-asset-mutations.ts`: thêm `useUpdateAssetMaintenanceStateMutation()` invalidate `assets.all`, `assets.detail(assetId)`, và `racks.all`.
+- **RBAC & UI:**
+  - `useAssetPermissions.ts`: bổ sung `canManageMaintenanceState = canReadAssets && hasPermission(user, 'maintenance:manage')` (tách khỏi `asset:manage` và `IT_ADMIN`).
+  - Thêm `asset-maintenance-state-modal.tsx` (`DESIGN.md` Operate mode, hiển thị node/ID/chuyển trạng thái, notice audit & suppression, `Reason` bắt buộc, `Ticket ID` tùy chọn, inline error & toast).
+  - Cập nhật `node-detail-actions.tsx` & `node-detail-panel.tsx`: hiển thị nút `Enter Maintenance` / `Unlock Maintenance` cho user có `maintenance:manage` trên node chưa `RETIRED`; hiển thị badge `MAINTENANCE` ở header khi `lifecycle_state !== 'ACTIVE'`.
+- **Tests:** Bổ sung unit test trong `tests/asset-topology-helpers.test.mjs` và E2E test cho `OPERATOR` có `maintenance:manage` (với mock JSON phẳng) trong `e2e/topology-search-and-permissions.spec.ts`.
