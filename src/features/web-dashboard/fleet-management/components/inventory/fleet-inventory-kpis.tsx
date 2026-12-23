@@ -49,7 +49,6 @@ export function FleetInventoryKpis({
   const staleCount = summary?.connectivity.stale_24h ?? 0;
 
   const onlineCount = summary?.connectivity.by_status.ONLINE ?? 0;
-  const unknownConnectivity = summary?.connectivity.by_status.UNKNOWN ?? 0;
   const offlineCount = summary?.connectivity.by_status.OFFLINE ?? 0;
   const onlinePct = Math.min(
     100,
@@ -63,8 +62,11 @@ export function FleetInventoryKpis({
 
   const activeStatusCount = summary?.lifecycle.by_trust_status.ACTIVE ?? 0;
   const revokedStatusCount = summary?.lifecycle.by_trust_status.REVOKED ?? 0;
+  const pendingInvitationsCount = summary?.lifecycle.pending_invitations ?? 0;
 
-  const assignedCount = Math.max(0, totalAgents - unassignedCount);
+  const parityBaseCount =
+    activeStatusCount > 0 ? activeStatusCount : totalAgents;
+  const assignedCount = Math.max(0, parityBaseCount - unassignedCount);
   const parityPct =
     assignedCount > 0 ? Math.round((convergedCount / assignedCount) * 100) : 0;
 
@@ -142,18 +144,12 @@ export function FleetInventoryKpis({
           <h2 className="text-xs font-medium text-muted-foreground">
             OpAMP Session Breakdown
           </h2>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-3">
             <div>
               <div className="font-mono text-xl font-bold tabular-nums text-neon-green">
                 {onlineCount}
               </div>
               <div className="text-xs text-muted-foreground">Online</div>
-            </div>
-            <div>
-              <div className="font-mono text-xl font-bold tabular-nums text-amber">
-                {unknownConnectivity}
-              </div>
-              <div className="text-xs text-muted-foreground">Unknown</div>
             </div>
             <div>
               <div className="font-mono text-xl font-bold tabular-nums text-critical">
@@ -246,10 +242,10 @@ export function FleetInventoryKpis({
             </div>
             <div>
               <div className="font-mono text-2xl font-bold tabular-nums text-amber">
-                {unassignedCount}
+                {pendingInvitationsCount}
               </div>
               <div className="mt-0.5 text-xs text-muted-foreground">
-                UNASSIGNED
+                PENDING INVITES
               </div>
             </div>
           </div>

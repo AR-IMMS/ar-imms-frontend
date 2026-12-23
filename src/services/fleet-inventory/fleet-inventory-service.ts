@@ -17,7 +17,9 @@ import type {
   FleetCreateInvitationRequest,
   FleetCursorListResponse,
   FleetInventorySummary,
+  FleetInvitationListParams,
   FleetInvitationResponse,
+  FleetInvitationSummaryItem,
   FleetOperationStatusResponse,
   FleetSingleResponse,
 } from '@/types/fleet-inventory';
@@ -40,6 +42,13 @@ export const fleetInventoryService = {
   cancelInvitation: (invitationId: string): Promise<void> =>
     fleetDeleteNoContent(
       FLEET_INVENTORY_ENDPOINTS.INVITATION_BY_ID(invitationId)
+    ),
+
+  listInvitations: (
+    params: FleetInvitationListParams = {}
+  ): Promise<FleetCursorListResponse<FleetInvitationSummaryItem>> =>
+    fleetGetCursorList<FleetInvitationSummaryItem>(
+      `${FLEET_INVENTORY_ENDPOINTS.INVITATIONS}${buildQueryString(params)}`
     ),
 
   getAgentsSummary: (): Promise<FleetSingleResponse<FleetInventorySummary>> =>

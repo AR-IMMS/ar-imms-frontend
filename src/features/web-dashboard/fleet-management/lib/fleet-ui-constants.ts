@@ -1,7 +1,11 @@
+import { formatDistanceToNowStrict } from 'date-fns';
 import { FLEET_BOOTSTRAP_ENDPOINTS } from '@/lib/react-query/api-endpoint';
 import type { FleetComponentKind } from '@/types/fleet-config';
 import type {
+  FleetAgentConfigState,
   FleetAgentConnectivity,
+  FleetAgentConnectivityFilter,
+  FleetAgentManagedBy,
   FleetAgentOs,
   FleetAgentTrustFilter,
   FleetAgentTrustStatus,
@@ -16,6 +20,8 @@ import type {
   FleetManagedBy,
 } from '@/types/fleet-rollout';
 import {
+  FLEET_AGENT_MANAGED_BY_LABEL,
+  FLEET_CONFIG_STATE_LABEL,
   FLEET_CONNECTIVITY_LABEL,
   FLEET_OS_LABEL,
   FLEET_TRUST_STATUS_LABEL,
@@ -135,6 +141,48 @@ export const FLEET_TRUST_STATUS_FILTER_OPTIONS: ReadonlyArray<{
 }> = (['ACTIVE', 'REVOKED'] as const).map((value) => ({
   value,
   label: FLEET_TRUST_STATUS_LABEL[value],
+}));
+
+export const FLEET_CONFIG_STATE_STYLES: Record<FleetAgentConfigState, string> =
+  {
+    CONVERGED: 'border-neon-green/35 bg-neon-green/10 text-neon-green',
+    PENDING: 'border-amber/35 bg-amber/10 text-amber',
+    ERROR: 'border-critical/35 bg-critical/10 text-critical',
+    UNASSIGNED: 'border-border bg-surface-2 text-muted-foreground',
+  };
+
+export const FLEET_CONNECTIVITY_FILTER_OPTIONS: ReadonlyArray<{
+  value: FleetAgentConnectivityFilter;
+  label: string;
+}> = [
+  { value: 'ONLINE', label: 'Online' },
+  { value: 'OFFLINE', label: 'Offline' },
+];
+
+export const FLEET_CONFIG_STATE_FILTER_OPTIONS: ReadonlyArray<{
+  value: FleetAgentConfigState;
+  label: string;
+}> = (['CONVERGED', 'PENDING', 'ERROR', 'UNASSIGNED'] as const).map(
+  (value) => ({
+    value,
+    label: FLEET_CONFIG_STATE_LABEL[value],
+  })
+);
+
+export const FLEET_MANAGED_BY_FILTER_OPTIONS: ReadonlyArray<{
+  value: FleetAgentManagedBy;
+  label: string;
+}> = (['POLICY', 'MANUAL'] as const).map((value) => ({
+  value,
+  label: FLEET_AGENT_MANAGED_BY_LABEL[value],
+}));
+
+export const FLEET_OS_FILTER_OPTIONS: ReadonlyArray<{
+  value: FleetAgentOs;
+  label: string;
+}> = (['linux', 'windows'] as const).map((value) => ({
+  value,
+  label: FLEET_OS_LABEL[value],
 }));
 
 export const FLEET_DEPLOYMENT_STATUS_STYLES: Record<
@@ -266,6 +314,21 @@ export function formatFleetTimestamp(value?: string | null): string {
     dateStyle: 'short',
     timeStyle: 'short',
   }).format(parsed);
+}
+
+export function formatFleetRelativeTime(value?: string | null): string {
+  if (!value) {
+    return 'Never connected';
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return value;
+  }
+  const diffMs = Date.now() - parsed.getTime();
+  if (diffMs >= 0 && diffMs < 45_000) {
+    return 'just now';
+  }
+  return formatDistanceToNowStrict(parsed, { addSuffix: true });
 }
 
 export function readRecordString(

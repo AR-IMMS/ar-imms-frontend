@@ -25,6 +25,7 @@ import type {
 import type {
   FleetAgentListParams,
   FleetAssetAssociationListParams,
+  FleetInvitationListParams,
 } from '@/types/fleet-inventory';
 
 export const queryKeys = {
@@ -174,6 +175,11 @@ export const queryKeys = {
       all: ['fleet-inventory', 'operations'] as const,
       detail: (operationId: string) =>
         ['fleet-inventory', 'operations', 'detail', operationId] as const,
+    },
+    invitations: {
+      all: ['fleet-inventory', 'invitations'] as const,
+      list: (params: FleetInvitationListParams = {}) =>
+        ['fleet-inventory', 'invitations', 'list', params] as const,
     },
   },
   fleetConfig: {
