@@ -105,12 +105,9 @@ export function useUpdateFleetConfigurationMutation() {
       configId: string;
       payload: FleetUpdateConfigurationRequest;
     }) => fleetConfigService.updateConfiguration(configId, payload),
-    onSuccess: (_res, vars) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.fleetConfig.configurations.all,
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.fleetConfig.configurations.detail(vars.configId),
       });
       queryClient.invalidateQueries({
         queryKey: queryKeys.fleetConfig.audit.all,
@@ -128,12 +125,9 @@ export function useCreateFleetConfigurationRevisionMutation() {
       configId: string;
       payload: FleetCreateConfigurationRevisionRequest;
     }) => fleetConfigService.createConfigurationRevision(configId, payload),
-    onSuccess: (_res, vars) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.fleetConfig.configurations.all,
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.fleetConfig.configurations.detail(vars.configId),
       });
       queryClient.invalidateQueries({
         queryKey: queryKeys.fleetConfig.revisions.all,

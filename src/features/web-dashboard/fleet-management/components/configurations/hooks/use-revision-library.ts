@@ -194,10 +194,6 @@ export function useRevisionLibrary(canReadFleet: boolean) {
     setSource,
     searchValue,
     setSearchValue,
-    clearSearch: () => {
-      setSearchValue('');
-      setDebouncedSearch('');
-    },
     isExactUuidLookup,
     visibleConfigurations,
     cloningId,
