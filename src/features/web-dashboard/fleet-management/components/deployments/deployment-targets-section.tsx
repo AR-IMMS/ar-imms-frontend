@@ -59,10 +59,11 @@ export function DeploymentTargetsSection({
       if (!term) {
         return true;
       }
-      const nodeName = agentLookup.get(target.agent_id)?.node?.name ?? '';
+      const agentInfo = agentLookup.get(target.agent_id);
+      const displayName = target.hostname || agentInfo?.node?.name || '';
       return (
         target.agent_id.toLowerCase().includes(term) ||
-        nodeName.toLowerCase().includes(term) ||
+        displayName.toLowerCase().includes(term) ||
         (target.last_error ?? '').toLowerCase().includes(term) ||
         (target.skip_reason ?? '').toLowerCase().includes(term)
       );
@@ -149,7 +150,8 @@ export function DeploymentTargetsSection({
           <div className="divide-y divide-border overflow-hidden rounded-md border border-border bg-background">
             {visibleTargets.map((target) => {
               const agentInfo = agentLookup.get(target.agent_id);
-              const nodeName = agentInfo?.node?.name;
+              const displayName =
+                target.hostname || agentInfo?.node?.name || null;
               const rollbackAllowed = canRollbackDeploymentTarget(target);
               const hasSecondaryMeta = Boolean(
                 target.skip_reason || target.previous_revision_id
@@ -164,7 +166,8 @@ export function DeploymentTargetsSection({
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-1.5">
                         <span className="truncate font-mono font-semibold text-foreground">
-                          {nodeName ?? `Agent ${target.agent_id.slice(0, 8)}`}
+                          {displayName ??
+                            `Agent ${target.agent_id.slice(0, 8)}`}
                         </span>
                         <button
                           type="button"
@@ -226,9 +229,11 @@ export function DeploymentTargetsSection({
                             disabled
                             aria-label="Rollback unavailable"
                             title={
-                              target.previous_revision_id
-                                ? 'Rollback available only for Dispatched targets'
-                                : 'No previous_revision_id recorded for this target'
+                              target.can_rollback === false
+                                ? 'Rollback unavailable for this target'
+                                : target.previous_revision_id
+                                  ? 'Rollback available only for Dispatched targets'
+                                  : 'No previous_revision_id recorded for this target'
                             }
                             className="inline-flex size-7 cursor-not-allowed items-center justify-center rounded border border-border bg-surface-2 text-muted-foreground opacity-45"
                           >

@@ -6,7 +6,10 @@ import { Activity, RefreshCw, Rocket, RotateCcw, X } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { useFleetPermissions } from '@/hooks/fleet/use-fleet-permissions';
 import { useRollbackFleetDeploymentTargetMutation } from '@/hooks/fleet/use-fleet-rollout-mutations';
-import { useFleetDeploymentQuery } from '@/hooks/fleet/use-fleet-rollout-queries';
+import {
+  useFleetDeploymentQuery,
+  useFleetDeploymentTargetsQuery,
+} from '@/hooks/fleet/use-fleet-rollout-queries';
 import { isApiError } from '@/lib/utils/parseProblemResponse';
 import type { FleetDeploymentTarget } from '@/types/fleet-rollout';
 import { useFleetAgentLookup } from '../../hooks/useFleetAgentLookup';
@@ -56,12 +59,25 @@ export function DeploymentDetailPanel({
   const deploymentQuery = useFleetDeploymentQuery(deploymentId, true, {
     pollWhileInProgress: true,
   });
+  const deployment = deploymentQuery.data?.data;
+  const targetsQuery = useFleetDeploymentTargetsQuery(
+    deploymentId,
+    { limit: 50 },
+    true,
+    {
+      pollWhileInProgress: true,
+      deploymentStatus: deployment?.status,
+    }
+  );
   const rollbackMutation = useRollbackFleetDeploymentTargetMutation();
 
-  const deployment = deploymentQuery.data?.data;
+  const targets = useMemo(
+    () => targetsQuery.data?.data ?? deployment?.targets ?? [],
+    [deployment?.targets, targetsQuery.data?.data]
+  );
   const targetAgentIds = useMemo(
-    () => (deployment?.targets ?? []).map((target) => target.agent_id),
-    [deployment?.targets]
+    () => targets.map((target) => target.agent_id),
+    [targets]
   );
   const agentLookup = useFleetAgentLookup(targetAgentIds, true);
   const inProgress = isDeploymentInProgress(deployment?.status);
@@ -83,18 +99,18 @@ export function DeploymentDetailPanel({
     () =>
       extractDeploymentCounts(
         deployment?.summary,
-        deployment?.targets.length,
-        deployment?.targets
+        targets.length > 0 ? targets.length : undefined,
+        targets
       ),
-    [deployment?.summary, deployment?.targets]
+    [deployment?.summary, targets]
   );
 
   const failedAgentIds = useMemo(
     () =>
-      (deployment?.targets ?? [])
+      targets
         .filter((target) => target.assignment_state === 'ERROR')
         .map((target) => target.agent_id),
-    [deployment?.targets]
+    [targets]
   );
 
   function handleConfirmRollback() {
@@ -192,12 +208,15 @@ export function DeploymentDetailPanel({
                 type="button"
                 aria-label="Refresh deployment"
                 title="Refresh deployment"
-                onClick={() => void deploymentQuery.refetch()}
-                disabled={deploymentQuery.isFetching}
+                onClick={() => {
+                  void deploymentQuery.refetch();
+                  void targetsQuery.refetch();
+                }}
+                disabled={deploymentQuery.isFetching || targetsQuery.isFetching}
                 className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-border bg-surface-2 text-foreground transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               >
                 <RefreshCw
-                  className={`size-3.5 ${deploymentQuery.isFetching ? 'animate-spin' : ''}`}
+                  className={`size-3.5 ${deploymentQuery.isFetching || targetsQuery.isFetching ? 'animate-spin' : ''}`}
                   aria-hidden="true"
                 />
               </button>
@@ -250,13 +269,22 @@ export function DeploymentDetailPanel({
                 deployment={deployment}
                 onOpenRevision={(revId) => {
                   onClose();
+                  if (deployment.config_id) {
+                    router.push(
+                      FLEET_ROUTES.configurationDetail(
+                        deployment.config_id,
+                        revId
+                      )
+                    );
+                    return;
+                  }
                   setSelectedRevisionId(revId);
                   router.push(FLEET_ROUTES.configurations);
                 }}
               />
 
               <DeploymentTargetsSection
-                targets={deployment.targets}
+                targets={targets}
                 agentLookup={agentLookup}
                 canExecuteRollout={canExecuteRollout}
                 onInspectAgent={(targetAgentId) => {

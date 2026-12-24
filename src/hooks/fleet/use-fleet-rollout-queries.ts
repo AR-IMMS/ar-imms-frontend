@@ -14,6 +14,7 @@ import { queryKeys } from '@/lib/react-query/query-keys';
 import { fleetConfigService } from '@/services/fleet-config/fleet-config-service';
 import type {
   FleetDeploymentListParams,
+  FleetDeploymentTargetListParams,
   FleetPolicyListParams,
 } from '@/types/fleet-rollout';
 
@@ -103,6 +104,40 @@ export function useFleetDeploymentQuery(
           : false;
       }
       return options?.refetchInterval ?? false;
+    },
+  });
+}
+
+export function useFleetDeploymentTargetsQuery(
+  deploymentId: string,
+  params: FleetDeploymentTargetListParams = {},
+  enabled = true,
+  options?: {
+    pollWhileInProgress?: boolean;
+    deploymentStatus?: string | null;
+    pollIntervalMs?: number;
+  }
+) {
+  const normalizedDeploymentId = deploymentId.trim();
+
+  return useQuery({
+    queryKey: queryKeys.fleetConfig.deployments.targets(
+      normalizedDeploymentId,
+      params
+    ),
+    queryFn: () =>
+      fleetConfigService.listDeploymentTargets(normalizedDeploymentId, params),
+    enabled: Boolean(enabled && normalizedDeploymentId),
+    staleTime: FLEET_DEFAULT_STALE_TIME_MS,
+    placeholderData: keepPreviousData,
+    refetchInterval: () => {
+      if (
+        options?.pollWhileInProgress &&
+        isDeploymentInProgress(options.deploymentStatus)
+      ) {
+        return options.pollIntervalMs ?? FLEET_DEPLOYMENT_POLL_INTERVAL_MS;
+      }
+      return false;
     },
   });
 }

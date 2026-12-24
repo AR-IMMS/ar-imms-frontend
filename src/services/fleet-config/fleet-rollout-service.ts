@@ -18,6 +18,8 @@ import type {
   FleetDeploymentDetail,
   FleetDeploymentListParams,
   FleetDeploymentSummary,
+  FleetDeploymentTarget,
+  FleetDeploymentTargetListParams,
   FleetDeploymentTargetRollbackResponse,
   FleetPolicyDetail,
   FleetPolicyListParams,
@@ -109,6 +111,43 @@ export const fleetRolloutService = {
     fleetRequestSingle<FleetDeploymentDetail>(
       FLEET_CONFIG_ENDPOINTS.DEPLOYMENT_BY_ID(deploymentId),
       { method: 'GET', cache: 'no-store' }
+    ),
+
+  listDeploymentTargets: (
+    deploymentId: string,
+    params: FleetDeploymentTargetListParams = {}
+  ): Promise<FleetCursorListResponse<FleetDeploymentTarget>> =>
+    fleetGetCursorList<FleetDeploymentTarget>(
+      `${FLEET_CONFIG_ENDPOINTS.DEPLOYMENT_TARGETS(deploymentId)}${buildQueryString(params)}`,
+      { cache: 'no-store' }
+    ),
+
+  resumeDeployment: (
+    deploymentId: string,
+    idempotencyKey?: string
+  ): Promise<FleetSingleResponse<FleetDeploymentDetail>> =>
+    fleetRequestSingle<FleetDeploymentDetail>(
+      FLEET_CONFIG_ENDPOINTS.DEPLOYMENT_RESUME(deploymentId),
+      {
+        method: 'POST',
+        json: {},
+        requireIdempotencyKey: true,
+        idempotencyKey,
+      }
+    ),
+
+  cancelDeployment: (
+    deploymentId: string,
+    idempotencyKey?: string
+  ): Promise<FleetSingleResponse<FleetDeploymentDetail>> =>
+    fleetRequestSingle<FleetDeploymentDetail>(
+      FLEET_CONFIG_ENDPOINTS.DEPLOYMENT_CANCEL(deploymentId),
+      {
+        method: 'POST',
+        json: {},
+        requireIdempotencyKey: true,
+        idempotencyKey,
+      }
     ),
 
   rollbackDeploymentTarget: (
