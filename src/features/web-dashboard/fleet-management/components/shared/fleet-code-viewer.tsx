@@ -2,6 +2,21 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Copy, Download } from 'lucide-react';
+import {
+  tokenizeYamlLine,
+  type YamlTokenType,
+} from '../../lib/fleet-yaml-highlighter';
+
+const YAML_TOKEN_CLASS: Record<YamlTokenType, string> = {
+  comment: 'italic text-muted-foreground',
+  key: 'text-sky-400 light:text-sky-700',
+  env: 'rounded bg-amber/15 px-0.5 font-semibold text-amber',
+  string: 'text-emerald-400 light:text-emerald-700',
+  number: 'text-violet-400 light:text-violet-700',
+  boolean: 'text-amber',
+  punctuation: 'text-muted-foreground',
+  plain: 'text-foreground',
+};
 
 interface FleetCodeViewerProps {
   content: string;
@@ -12,6 +27,8 @@ interface FleetCodeViewerProps {
   maxHeightClass?: string;
   emptyLabel?: string;
   embedded?: boolean;
+  fullHeight?: boolean;
+  language?: 'plain' | 'yaml';
   extraActions?: ReactNode;
 }
 
@@ -24,6 +41,8 @@ export function FleetCodeViewer({
   maxHeightClass = 'max-h-96',
   emptyLabel = 'No content available.',
   embedded = false,
+  fullHeight = false,
+  language = 'plain',
   extraActions,
 }: FleetCodeViewerProps) {
   const [copied, setCopied] = useState(false);
@@ -80,11 +99,11 @@ export function FleetCodeViewer({
 
   return (
     <div
-      className={
+      className={`${
         embedded
           ? 'overflow-hidden bg-background'
           : 'overflow-hidden rounded-lg border border-border bg-surface-1'
-      }
+      }${fullHeight ? ' flex min-h-0 flex-1 flex-col' : ''}`}
     >
       {(title || content || extraActions) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-2/80 px-3 py-2">
@@ -151,7 +170,9 @@ export function FleetCodeViewer({
         </div>
       ) : (
         <div
-          className={`custom-scrollbar overflow-auto bg-background py-2 font-mono text-xs ${maxHeightClass}`}
+          className={`custom-scrollbar overflow-auto bg-background py-2 font-mono text-xs ${
+            fullHeight ? 'min-h-0 flex-1' : maxHeightClass
+          }`}
         >
           {lines.map((line, index) => {
             const lineNumber = index + 1;
@@ -169,7 +190,16 @@ export function FleetCodeViewer({
                   {lineNumber}
                 </span>
                 <pre className="whitespace-pre text-foreground">
-                  {line || ' '}
+                  {language === 'yaml' && line
+                    ? tokenizeYamlLine(line).map((token, tokenIdx) => (
+                        <span
+                          key={tokenIdx}
+                          className={YAML_TOKEN_CLASS[token.type]}
+                        >
+                          {token.text}
+                        </span>
+                      ))
+                    : line || ' '}
                 </pre>
               </div>
             );
