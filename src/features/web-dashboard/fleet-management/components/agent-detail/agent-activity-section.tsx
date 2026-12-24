@@ -7,6 +7,7 @@ import { DetailSection } from '@/components/common/detail-section';
 import { useFleetAgentAuditListQuery } from '@/hooks/fleet/use-fleet-config-queries';
 import type { FleetAgentAuditListParams } from '@/types/fleet-rollout';
 import { useCursorPagination } from '../../hooks/useCursorPagination';
+import { getFleetAuditActionMeta } from '../../lib/fleet-audit-labels';
 import {
   isInvalidAuditCursorError,
   toIsoDateTimeOrUndefined,
@@ -75,8 +76,7 @@ export function AgentActivitySection({ agentId }: { agentId: string }) {
   if (actionFilter.trim()) {
     activeChips.push({
       key: 'action',
-      label: `Action: ${actionFilter.trim()}`,
-      mono: true,
+      label: `Action: ${getFleetAuditActionMeta(actionFilter.trim()).label}`,
       onClear: () => {
         setActionFilter('');
         setDebouncedAction('');
@@ -144,27 +144,34 @@ export function AgentActivitySection({ agentId }: { agentId: string }) {
                 aria-label="Agent audit action presets"
                 className="custom-scrollbar absolute right-0 top-full z-20 mt-1.5 max-h-56 w-68 overflow-y-auto rounded-lg border border-border bg-popover py-1 shadow-md"
               >
-                {FLEET_AUDIT_KNOWN_ACTIONS.map((act) => (
-                  <button
-                    key={act}
-                    type="button"
-                    role="option"
-                    aria-selected={actionFilter === act}
-                    onClick={() => {
-                      setActionFilter(act);
-                      setDebouncedAction(act);
-                      reset();
-                      setOpenMenu(null);
-                    }}
-                    className={`flex w-full cursor-pointer items-center px-3 py-1.5 text-left font-mono text-xs ${
-                      actionFilter === act
-                        ? 'bg-primary/10 font-semibold text-primary'
-                        : 'text-popover-foreground hover:bg-surface-2'
-                    }`}
-                  >
-                    {act}
-                  </button>
-                ))}
+                {FLEET_AUDIT_KNOWN_ACTIONS.map((act) => {
+                  const meta = getFleetAuditActionMeta(act);
+                  return (
+                    <button
+                      key={act}
+                      type="button"
+                      role="option"
+                      title={act}
+                      aria-selected={actionFilter === act}
+                      onClick={() => {
+                        setActionFilter(act);
+                        setDebouncedAction(act);
+                        reset();
+                        setOpenMenu(null);
+                      }}
+                      className={`flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-1.5 text-left text-xs ${
+                        actionFilter === act
+                          ? 'bg-primary/10 font-semibold text-primary'
+                          : 'text-popover-foreground hover:bg-surface-2'
+                      }`}
+                    >
+                      <span className="truncate">{meta.label}</span>
+                      <span className="truncate font-mono text-[10px] text-muted-foreground">
+                        {act}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             ) : null}
           </div>

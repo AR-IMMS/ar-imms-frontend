@@ -2,8 +2,16 @@
 
 import { ChevronRight } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
+import { useAuth } from '@/hooks/auth/use-auth';
+import { useIamUserByIdQuery } from '@/hooks/identity/use-identity-queries';
+import { hasPermission } from '@/lib/auth/auth-permissions';
 import type { FleetAuditEvent } from '@/types/fleet-rollout';
 import { extractRevisionIdFromAuditEvent } from '../../lib/fleet-assignment-history';
+import {
+  FLEET_AUDIT_ACTION_TONE_STYLES,
+  formatFleetAuditActor,
+  getFleetAuditActionMeta,
+} from '../../lib/fleet-audit-labels';
 import {
   extractAuditContextIds,
   extractAuditResource,
@@ -11,7 +19,7 @@ import {
   normalizeAuditChanges,
 } from '../../lib/fleet-audit-utils';
 import { formatFleetTimestamp } from '../../lib/fleet-ui-constants';
-import { FleetActorIdentity } from '../shared/fleet-actor-identity';
+import { isFleetUuid } from '../shared/fleet-actor-identity';
 import { FleetCodeViewer } from '../shared/fleet-code-viewer';
 
 interface AgentActivityItemProps {
@@ -26,7 +34,13 @@ export function AgentActivityItem({
   onToggleExpand,
 }: AgentActivityItemProps) {
   const action = event.action ?? event.event_type ?? 'EVENT';
+  const actionMeta = getFleetAuditActionMeta(action);
   const actor = normalizeAuditActor(event.actor);
+  const { user } = useAuth();
+  const canReadUsers = hasPermission(user, 'user:read');
+  const isUserUuid = actor.kind === 'user' && isFleetUuid(actor.id);
+  const userQuery = useIamUserByIdQuery(actor.id, isUserUuid && canReadUsers);
+  const actorLabel = formatFleetAuditActor(actor, userQuery.data?.username);
   const resource = extractAuditResource(event);
   const revisionId = extractRevisionIdFromAuditEvent(event);
   const changeRows = normalizeAuditChanges(event.changes);
@@ -42,8 +56,11 @@ export function AgentActivityItem({
         className="flex w-full cursor-pointer items-center justify-between gap-2 text-left"
       >
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 font-mono font-semibold text-primary">
-            {action}
+          <span
+            title={action}
+            className={`rounded border px-2 py-0.5 text-xs font-semibold ${FLEET_AUDIT_ACTION_TONE_STYLES[actionMeta.tone]}`}
+          >
+            {actionMeta.label}
           </span>
           {changeRows.length > 0 ? (
             <span className="font-mono tabular-nums text-muted-foreground">
@@ -68,14 +85,12 @@ export function AgentActivityItem({
 
       <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
         <span>Actor:</span>
-        {actor.kind === 'user' ? (
-          <FleetActorIdentity actorId={actor.id} />
-        ) : (
-          <span className="font-mono text-foreground">
-            {actor.kind === 'service' ? 'service · ' : ''}
-            {actor.id}
-          </span>
-        )}
+        <span
+          title={actor.id || undefined}
+          className="font-medium text-foreground"
+        >
+          {actorLabel}
+        </span>
       </div>
 
       {isExpanded ? (
