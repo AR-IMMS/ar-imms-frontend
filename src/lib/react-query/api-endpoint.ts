@@ -191,6 +191,11 @@ export const FLEET_CONFIG_ENDPOINTS = {
   INSTANTIATE_TEMPLATE: (templateId: string) =>
     `/api/v1/fleet/templates/${encodeURIComponent(templateId)}/instantiate`,
   COMPOSER_COMPILE: '/api/v1/fleet/composer/compile',
+  CONFIGURATIONS: '/api/v1/fleet/configurations',
+  CONFIGURATION_BY_ID: (configId: string) =>
+    `/api/v1/fleet/configurations/${encodeURIComponent(configId)}`,
+  CONFIGURATION_REVISIONS: (configId: string) =>
+    `/api/v1/fleet/configurations/${encodeURIComponent(configId)}/revisions`,
   REVISIONS: '/api/v1/fleet/revisions',
   REVISION_BY_ID: (revisionId: string) =>
     `/api/v1/fleet/revisions/${encodeURIComponent(revisionId)}`,

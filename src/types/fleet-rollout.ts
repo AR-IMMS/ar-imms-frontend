@@ -71,11 +71,15 @@ export interface FleetDeploymentSummaryCounts {
 
 export interface FleetDeploymentListParams extends FleetCursorParams {
   status?: FleetDeploymentStatus | (string & {});
+  config_id?: string;
+  revision_id?: string;
 }
 
 export interface FleetDeploymentSummary {
   deployment_id: string;
+  config_id?: string | null;
   revision_id: string;
+  revision_version?: number | null;
   revision_hash?: string;
   force_override?: boolean;
   strategy?: FleetRolloutStrategy | (string & {});
@@ -108,7 +112,9 @@ export interface FleetDeploymentTarget {
 
 export interface FleetDeploymentDetail {
   deployment_id: string;
+  config_id?: string | null;
   revision_id: string;
+  revision_version?: number | null;
   revision_hash?: string;
   force_override?: boolean;
   strategy?: FleetRolloutStrategy | (string & {});
