@@ -21,8 +21,19 @@ const { parseConfigPipelineGraph, extractEnvVarReferences } = await import(
 const { tokenizeYamlLine } = await import(
   '../src/features/web-dashboard/fleet-management/lib/fleet-yaml-highlighter.ts'
 );
-const { extractDeploymentCounts, canRollbackDeploymentTarget } = await import(
+const {
+  extractDeploymentCounts,
+  canRollbackDeploymentTarget,
+  formatDeploymentWave,
+  formatDeploymentStrategy,
+  canResumeDeployment,
+  canCancelDeployment,
+  computeRolloutProgressSegments,
+} = await import(
   '../src/features/web-dashboard/fleet-management/lib/fleet-deployment-utils.ts'
+);
+const { FLEET_DEPLOYMENT_STATUS_LABEL, FLEET_SKIP_REASON_LABEL } = await import(
+  '../src/features/web-dashboard/fleet-management/lib/fleet-constants.ts'
 );
 
 test('parseConfigPipelineGraph parses canonical and named pipelines with summary details', () => {
@@ -221,5 +232,140 @@ test('extractDeploymentCounts and canRollbackDeploymentTarget handle paginated t
       previous_revision_id: 'rev-1',
     }),
     true
+  );
+});
+
+test('formatDeploymentWave converts 0-based wave to 1-based display with clamping', () => {
+  assert.equal(formatDeploymentWave(0, 2), '1/2');
+  assert.equal(formatDeploymentWave(1, 2), '2/2');
+  assert.equal(formatDeploymentWave(5, 2), '2/2');
+  assert.equal(formatDeploymentWave(0, 0), null);
+  assert.equal(formatDeploymentWave(undefined, undefined), null);
+});
+
+test('formatDeploymentStrategy formats immediate, canary, and rolling strategies', () => {
+  assert.equal(formatDeploymentStrategy({ strategy: 'immediate' }), 'Immediate');
+  assert.equal(
+    formatDeploymentStrategy({ strategy: 'canary', canary_percent: 20 }),
+    'Canary (20%)'
+  );
+  assert.equal(
+    formatDeploymentStrategy({ strategy: 'canary', canary_percent: null }),
+    'Canary'
+  );
+  assert.equal(
+    formatDeploymentStrategy({
+      strategy: 'rolling',
+      current_wave: 0,
+      total_waves: 3,
+    }),
+    'Rolling (Wave 1/3)'
+  );
+});
+
+test('canResumeDeployment and canCancelDeployment enforce lifecycle rules across statuses', () => {
+  const allStatuses = [
+    'IN_PROGRESS',
+    'SCHEDULED',
+    'PAUSED',
+    'COMPLETED',
+    'COMPLETED_WITH_FAILURES',
+    'ROLLED_BACK',
+    'CANCELLED',
+  ];
+
+  const resumable = allStatuses.filter((s) => canResumeDeployment(s));
+  assert.deepEqual(resumable, ['PAUSED']);
+
+  const cancellable = allStatuses.filter((s) => canCancelDeployment(s));
+  assert.deepEqual(cancellable, ['IN_PROGRESS', 'SCHEDULED', 'PAUSED']);
+});
+
+test('computeRolloutProgressSegments handles converged, mixed, errors, zero, and clamping', () => {
+  const allOk = computeRolloutProgressSegments({
+    total: 5,
+    queued: 0,
+    dispatched: 5,
+    skipped: 0,
+    pending: 0,
+    converged: 5,
+    error: 0,
+  });
+  assert.equal(allOk.convergedPct, 100);
+  assert.equal(allOk.errorPct, 0);
+  assert.equal(allOk.skippedPct, 0);
+  assert.equal(allOk.inFlightPct, 0);
+
+  const mixed = computeRolloutProgressSegments({
+    total: 5,
+    queued: 1,
+    dispatched: 3,
+    skipped: 1,
+    pending: 1,
+    converged: 2,
+    error: 0,
+  });
+  assert.equal(mixed.inFlight, 2);
+  assert.equal(mixed.convergedPct, 40);
+  assert.equal(mixed.inFlightPct, 40);
+  assert.equal(mixed.skippedPct, 20);
+  assert.equal(mixed.errorPct, 0);
+
+  const withErrors = computeRolloutProgressSegments({
+    total: 6,
+    queued: 1,
+    dispatched: 5,
+    skipped: 0,
+    pending: 0,
+    converged: 3,
+    error: 2,
+  });
+  assert.equal(Math.round(withErrors.convergedPct), 50);
+  assert.equal(Math.round(withErrors.errorPct * 10) / 10, 33.3);
+  assert.equal(Math.round(withErrors.inFlightPct * 10) / 10, 16.7);
+
+  const empty = computeRolloutProgressSegments({
+    total: 0,
+    queued: 0,
+    dispatched: 0,
+    skipped: 0,
+    pending: 0,
+    converged: 0,
+    error: 0,
+  });
+  assert.equal(empty.convergedPct, 0);
+  assert.equal(empty.inFlightPct, 0);
+
+  const overflow = computeRolloutProgressSegments({
+    total: 4,
+    queued: 2,
+    dispatched: 4,
+    skipped: 2,
+    pending: 0,
+    converged: 4,
+    error: 0,
+  });
+  const sum =
+    overflow.convergedPct +
+    overflow.errorPct +
+    overflow.skippedPct +
+    overflow.inFlightPct;
+  assert.equal(Math.round(sum), 100);
+});
+
+test('FLEET_DEPLOYMENT_STATUS_LABEL and FLEET_SKIP_REASON_LABEL match rollout contract', () => {
+  assert.equal(FLEET_DEPLOYMENT_STATUS_LABEL.IN_PROGRESS, 'Rolling out');
+  assert.equal(FLEET_DEPLOYMENT_STATUS_LABEL.SCHEDULED, 'Scheduled');
+  assert.equal(FLEET_DEPLOYMENT_STATUS_LABEL.PAUSED, 'Paused');
+  assert.equal(FLEET_DEPLOYMENT_STATUS_LABEL.COMPLETED, 'Succeeded');
+  assert.equal(
+    FLEET_DEPLOYMENT_STATUS_LABEL.COMPLETED_WITH_FAILURES,
+    'Completed with errors'
+  );
+  assert.equal(FLEET_DEPLOYMENT_STATUS_LABEL.ROLLED_BACK, 'Rolled back');
+  assert.equal(FLEET_DEPLOYMENT_STATUS_LABEL.CANCELLED, 'Cancelled');
+  assert.equal(
+    FLEET_SKIP_REASON_LABEL.DEPLOYMENT_CANCELLED,
+    'Deployment cancelled'
   );
 });
