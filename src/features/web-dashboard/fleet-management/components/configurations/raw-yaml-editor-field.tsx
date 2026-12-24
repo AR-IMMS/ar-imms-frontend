@@ -77,12 +77,12 @@ export function RawYamlEditorField({
 
   return (
     <div
-      className={`flex overflow-hidden rounded-lg border border-input bg-background focus-within:ring-2 focus-within:ring-ring ${heightClass}`}
+      className={`flex overflow-hidden rounded-lg border border-[#292e42] bg-[#1a1b26] focus-within:ring-2 focus-within:ring-ring light:border-input light:bg-background ${heightClass}`}
     >
       <div
         ref={gutterRef}
         aria-hidden="true"
-        className="w-12 shrink-0 select-none overflow-hidden border-r border-border bg-surface-2/60 py-2 pr-2 text-right font-mono text-xs tabular-nums"
+        className="w-12 shrink-0 select-none overflow-hidden border-r border-[#292e42] bg-[#16161e] py-2 pr-2.5 text-right font-mono text-xs tabular-nums light:border-border light:bg-surface-2/60"
       >
         {Array.from({ length: lineCount }, (_, index) => {
           const lineNumber = index + 1;
@@ -95,12 +95,12 @@ export function RawYamlEditorField({
               style={LINE_STYLE}
               className={
                 isJumpTarget
-                  ? 'bg-primary/20 font-semibold text-primary'
+                  ? 'bg-[#7aa2f7]/20 font-semibold text-[#7aa2f7] light:bg-primary/20 light:text-primary'
                   : isError
-                    ? 'bg-critical/15 font-semibold text-critical'
+                    ? 'bg-[#f7768e]/20 font-semibold text-[#f7768e] light:bg-critical/15 light:text-critical'
                     : isWarning
-                      ? 'bg-amber/15 font-semibold text-amber'
-                      : 'text-muted-foreground'
+                      ? 'bg-[#e0af68]/15 font-semibold text-[#e0af68] light:bg-amber/15 light:text-amber'
+                      : 'text-[#565f89] light:text-muted-foreground'
               }
             >
               {lineNumber}
@@ -121,11 +121,11 @@ export function RawYamlEditorField({
             const isError = errorSet.has(lineNumber);
             const isWarning = warningSet.has(lineNumber);
             const rowClass = isJumpTarget
-              ? 'bg-primary/15'
+              ? 'bg-[#7aa2f7]/15 light:bg-primary/15'
               : isError
-                ? 'bg-critical/15'
+                ? 'bg-[#f7768e]/15 light:bg-critical/15'
                 : isWarning
-                  ? 'bg-amber/10'
+                  ? 'bg-[#e0af68]/10 light:bg-amber/10'
                   : '';
             return (
               <div key={lineNumber} style={LINE_STYLE} className={rowClass} />
@@ -156,7 +156,7 @@ export function RawYamlEditorField({
           }
           onScroll={(event) => handleSyncScroll(event.currentTarget.scrollTop)}
           style={{ lineHeight: `${FLEET_YAML_LINE_HEIGHT_PX}px` }}
-          className="custom-scrollbar relative z-10 h-full w-full resize-none overflow-auto whitespace-pre bg-transparent px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="custom-scrollbar relative z-10 h-full w-full resize-none overflow-auto whitespace-pre bg-transparent px-3.5 py-2 font-mono text-xs text-[#c0caf5] placeholder:text-[#565f89] focus:outline-none light:text-foreground light:placeholder:text-muted-foreground"
         />
       </div>
     </div>
