@@ -132,8 +132,8 @@ export default function RevisionLibraryView() {
                 canWriteConfig={canWriteFleetConfig}
                 canDeploy={canExecuteRollout}
                 onRetry={library.retry}
-                onSelect={(id) =>
-                  setSelectedRevisionId(selectedRevisionId === id ? null : id)
+                onSelect={(configId) =>
+                  router.push(FLEET_ROUTES.configurationDetail(configId))
                 }
                 onClone={(cfg) => void library.handleCloneRaw(cfg)}
                 onCloneToComposer={(cfg) =>

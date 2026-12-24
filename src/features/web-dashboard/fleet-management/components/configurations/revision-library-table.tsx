@@ -110,7 +110,7 @@ interface RevisionLibraryTableProps {
   canWriteConfig: boolean;
   canDeploy: boolean;
   onRetry: () => void;
-  onSelect: (_revisionId: string) => void;
+  onSelect: (_configId: string) => void;
   onClone: (_config: FleetConfigurationSummary) => void;
   onCloneToComposer: (_config: FleetConfigurationSummary) => void;
   onDeploy: (_config: FleetConfigurationSummary) => void;
@@ -222,7 +222,7 @@ export function RevisionLibraryTable({
                 return (
                   <tr
                     key={config.config_id}
-                    onClick={() => onSelect(config.latest_revision_id)}
+                    onClick={() => onSelect(config.config_id)}
                     className={`group cursor-pointer transition-colors ${
                       isSelected ? 'bg-primary/5' : 'hover:bg-surface-2/60'
                     }`}
@@ -356,9 +356,7 @@ export function RevisionLibraryTable({
                             >
                               <DropdownMenu.Item
                                 className={MENU_ITEM_CLASS}
-                                onSelect={() =>
-                                  onSelect(config.latest_revision_id)
-                                }
+                                onSelect={() => onSelect(config.config_id)}
                               >
                                 <Eye
                                   className="size-3.5 text-muted-foreground"
