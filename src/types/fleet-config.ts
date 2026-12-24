@@ -79,13 +79,14 @@ export interface FleetTemplateInstantiateRequest {
 }
 
 export interface FleetComposerNode {
-  id?: string;
+  name?: string;
   type: string;
   config?: Record<string, unknown>;
 }
 
 export interface FleetComposerPipeline {
   signal: FleetComposerSignal;
+  name?: string;
   receivers: string[];
   processors?: string[];
   exporters: string[];
@@ -93,6 +94,7 @@ export interface FleetComposerPipeline {
 
 export interface FleetComposerGraph {
   schema_version: FleetComposerSchemaVersion;
+  extensions?: FleetComposerNode[];
   receivers: FleetComposerNode[];
   processors?: FleetComposerNode[];
   exporters: FleetComposerNode[];

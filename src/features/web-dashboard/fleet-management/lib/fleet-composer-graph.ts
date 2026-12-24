@@ -28,9 +28,10 @@ export function createEmptyComposerGraph(): FleetComposerGraph {
   };
 }
 
-/** Compiled component key: `<type>` or `<type>/<id>` when an instance id is set. */
+/** Compiled component key: `<type>` or `<type>/<name>` when an instance name is set. */
 export function getNodeKey(node: FleetComposerNode): string {
-  return node.id ? `${node.type}/${node.id}` : node.type;
+  const name = node.name?.trim();
+  return name ? `${node.type}/${name}` : node.type;
 }
 
 export function getGraphNodes(
@@ -100,10 +101,10 @@ export function addGraphNode(
   }
   const kind = component.kind;
   const nodes = getGraphNodes(graph, kind);
-  const id = nextInstanceId(nodes, component.type);
+  const instanceName = nextInstanceId(nodes, component.type);
   const node: FleetComposerNode = {
     type: component.type,
-    ...(id ? { id } : {}),
+    ...(instanceName ? { name: instanceName } : {}),
     config: { ...(component.default_config ?? {}) },
   };
   const key = getNodeKey(node);
@@ -188,6 +189,43 @@ export function removeGraphPipeline(
   return {
     ...graph,
     pipelines: graph.pipelines.filter((pipeline) => pipeline.signal !== signal),
+  };
+}
+
+export function moveProcessorInPipeline(
+  graph: FleetComposerGraph,
+  signal: FleetComposerSignal,
+  key: string,
+  direction: 'up' | 'down'
+): FleetComposerGraph {
+  return mapPipeline(graph, signal, 'processor', (keys) => {
+    const index = keys.indexOf(key);
+    if (index === -1) {
+      return keys;
+    }
+    const target = direction === 'up' ? index - 1 : index + 1;
+    if (target < 0 || target >= keys.length) {
+      return keys;
+    }
+    const next = [...keys];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    return next;
+  });
+}
+
+export function ensureExtensionInGraph(
+  graph: FleetComposerGraph,
+  extension: FleetComposerNode
+): FleetComposerGraph {
+  const existing = graph.extensions ?? [];
+  const key = getNodeKey(extension);
+  if (existing.some((item) => getNodeKey(item) === key)) {
+    return graph;
+  }
+  return {
+    ...graph,
+    extensions: [...existing, extension],
   };
 }
 

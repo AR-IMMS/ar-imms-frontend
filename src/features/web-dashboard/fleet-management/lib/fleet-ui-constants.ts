@@ -31,10 +31,26 @@ import {
 export const FLEET_ROUTES = {
   inventory: '/fleet',
   configurations: '/fleet/configurations',
+  configurationNew: (opts?: {
+    mode?: 'templates' | 'visual' | 'yaml';
+    cloneFrom?: string;
+  }) => {
+    const params = new URLSearchParams();
+    if (opts?.mode) {
+      params.set('mode', opts.mode);
+    }
+    if (opts?.cloneFrom) {
+      params.set('cloneFrom', opts.cloneFrom);
+    }
+    const qs = params.toString();
+    return qs ? `/fleet/configurations/new?${qs}` : '/fleet/configurations/new';
+  },
   configurationDetail: (configId: string, revisionId?: string) =>
     `/fleet/configurations/${encodeURIComponent(configId)}${
       revisionId ? `?revision=${encodeURIComponent(revisionId)}` : ''
     }`,
+  configurationEdit: (configId: string) =>
+    `/fleet/configurations/${encodeURIComponent(configId)}/edit`,
   deployments: '/fleet/deployments',
   policies: '/fleet/policies',
   audit: '/fleet/audit',

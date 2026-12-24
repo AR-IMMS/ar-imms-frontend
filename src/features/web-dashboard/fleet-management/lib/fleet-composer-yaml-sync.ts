@@ -32,14 +32,14 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function splitComponentKey(key: string): { type: string; id?: string } {
+function splitComponentKey(key: string): { type: string; name?: string } {
   const slashIndex = key.indexOf('/');
   if (slashIndex <= 0) {
     return { type: key };
   }
   const type = key.slice(0, slashIndex).trim();
-  const id = key.slice(slashIndex + 1).trim();
-  return id ? { type, id } : { type };
+  const name = key.slice(slashIndex + 1).trim();
+  return name ? { type, name } : { type };
 }
 
 function parseNodesSection(section: unknown): FleetComposerNode[] {
@@ -47,10 +47,10 @@ function parseNodesSection(section: unknown): FleetComposerNode[] {
     return [];
   }
   return Object.entries(section).map(([key, value]) => {
-    const { type, id } = splitComponentKey(key);
+    const { type, name } = splitComponentKey(key);
     return {
       type,
-      ...(id ? { id } : {}),
+      ...(name ? { name } : {}),
       config: isPlainRecord(value) ? value : {},
     };
   });
@@ -133,8 +133,14 @@ export function serializeComposerToYaml(
 ): string {
   const root: Record<string, unknown> = {};
 
-  if (preserved?.extensions && Object.keys(preserved.extensions).length > 0) {
-    root.extensions = preserved.extensions;
+  const mergedExtensions: Record<string, unknown> = {
+    ...(graph.extensions?.length
+      ? serializeNodesSection(graph.extensions)
+      : {}),
+    ...(preserved?.extensions ?? {}),
+  };
+  if (Object.keys(mergedExtensions).length > 0) {
+    root.extensions = mergedExtensions;
   }
   if (graph.receivers.length > 0) {
     root.receivers = serializeNodesSection(graph.receivers);
@@ -167,9 +173,15 @@ export function serializeComposerToYaml(
     }
   }
 
+  const serviceExtensions = Array.from(
+    new Set([
+      ...(graph.extensions?.map(getNodeKey) ?? []),
+      ...(preserved?.serviceExtensions ?? []),
+    ])
+  );
   const serviceObj: Record<string, unknown> = {};
-  if (preserved?.serviceExtensions?.length) {
-    serviceObj.extensions = preserved.serviceExtensions;
+  if (serviceExtensions.length > 0) {
+    serviceObj.extensions = serviceExtensions;
   }
   if (Object.keys(pipelinesRecord).length > 0) {
     serviceObj.pipelines = pipelinesRecord;

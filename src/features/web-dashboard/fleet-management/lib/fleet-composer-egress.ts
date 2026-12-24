@@ -5,18 +5,35 @@ import type {
   FleetComposerNodeKind,
   FleetComposerSignal,
 } from '@/types/fleet-config';
-import { getNodeKey } from './fleet-composer-graph';
+import { ensureExtensionInGraph, getNodeKey } from './fleet-composer-graph';
 
-export const MANAGED_EGRESS_TYPES = new Set(['otlphttp', 'otlp_http']);
-export const MANAGED_EGRESS_LOCKED_FIELDS = new Set(['endpoint', 'auth']);
+export const MANAGED_EGRESS_TYPES = new Set(['otlp_http', 'otlphttp']);
+export const MANAGED_EGRESS_LOCKED_FIELDS = new Set([
+  'endpoint',
+  'auth',
+  'tls',
+]);
+export const MANAGED_EGRESS_EXTENSION: FleetComposerNode = {
+  type: 'bearertokenauth',
+  name: 'otlp',
+  config: {
+    filename: '${env:AR_IMMS_OTLP_TOKEN_FILE}',
+  },
+};
 export const MANAGED_EGRESS_DEFAULT_CONFIG: Record<string, unknown> = {
-  endpoint: '${env:OTEL_GATEWAY_ENDPOINT}',
-  auth: { authenticator: 'bearertokenauth' },
+  endpoint: 'https://${env:OTEL_GATEWAY_ENDPOINT}',
+  encoding: 'proto',
+  compression: 'gzip',
+  auth: { authenticator: 'bearertokenauth/otlp' },
+  tls: {
+    ca_file: '${env:AR_IMMS_OTLP_CA_FILE}',
+    insecure: false,
+  },
 };
 
 export function isManagedEgressNode(
   kind: FleetComposerNodeKind,
-  node: Pick<FleetComposerNode, 'id' | 'type' | 'config'>
+  node: Pick<FleetComposerNode, 'name' | 'type' | 'config'>
 ): boolean {
   if (kind !== 'exporter' || !MANAGED_EGRESS_TYPES.has(node.type)) {
     return false;
@@ -27,10 +44,15 @@ export function isManagedEgressNode(
     cfg.auth && typeof cfg.auth === 'object'
       ? (cfg.auth as Record<string, unknown>)
       : null;
+  const authenticator =
+    typeof auth?.authenticator === 'string' ? auth.authenticator : '';
   const key = getNodeKey(node);
   return (
     endpoint.includes('OTEL_GATEWAY_ENDPOINT') ||
-    auth?.authenticator === 'bearertokenauth' ||
+    authenticator === 'bearertokenauth' ||
+    authenticator === 'bearertokenauth/otlp' ||
+    key === 'otlp_http' ||
+    key.startsWith('otlp_http/') ||
     key === 'otlphttp' ||
     key.startsWith('otlphttp/')
   );
@@ -51,8 +73,15 @@ export function ensureManagedEgressInGraph(
 
   if (!managed) {
     managed = {
-      type: 'otlphttp',
-      config: { ...MANAGED_EGRESS_DEFAULT_CONFIG },
+      type: 'otlp_http',
+      config: {
+        ...MANAGED_EGRESS_DEFAULT_CONFIG,
+        auth: { authenticator: 'bearertokenauth/otlp' },
+        tls: {
+          ca_file: '${env:AR_IMMS_OTLP_CA_FILE}',
+          insecure: false,
+        },
+      },
     };
     exporters = [...exporters, managed];
   }
@@ -72,13 +101,21 @@ export function ensureManagedEgressInGraph(
     };
   });
 
-  if (!changed) {
-    return graph;
+  let nextGraph: FleetComposerGraph = changed
+    ? {
+        ...graph,
+        exporters,
+        pipelines,
+      }
+    : graph;
+
+  const auth =
+    managed.config?.auth && typeof managed.config.auth === 'object'
+      ? (managed.config.auth as Record<string, unknown>)
+      : null;
+  if (auth?.authenticator === 'bearertokenauth/otlp') {
+    nextGraph = ensureExtensionInGraph(nextGraph, MANAGED_EGRESS_EXTENSION);
   }
 
-  return {
-    ...graph,
-    exporters,
-    pipelines,
-  };
+  return nextGraph;
 }
