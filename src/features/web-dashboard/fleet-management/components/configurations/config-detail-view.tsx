@@ -346,6 +346,15 @@ export function ConfigDetailView({
               <GitCompareArrows className="size-3.5" aria-hidden="true" />
               <span>Compare</span>
             </button>
+            {canWriteFleetConfig ? (
+              <Link
+                href={FLEET_ROUTES.configurationEdit(config.config_id)}
+                className={SECONDARY_BTN}
+              >
+                <Pencil className="size-3.5" aria-hidden="true" />
+                <span>Edit</span>
+              </Link>
+            ) : null}
             {canExecuteRollout ? (
               <button
                 type="button"
