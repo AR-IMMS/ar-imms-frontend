@@ -48,7 +48,11 @@ export function useFleetAgentAssignmentQuery(
 
 export function useFleetDeploymentListQuery(
   params: FleetDeploymentListParams = {},
-  enabled = true
+  enabled = true,
+  options?: {
+    pollWhileAnyInProgress?: boolean;
+    pollIntervalMs?: number;
+  }
 ) {
   return useQuery({
     queryKey: queryKeys.fleetConfig.deployments.list(params),
@@ -56,6 +60,17 @@ export function useFleetDeploymentListQuery(
     enabled,
     staleTime: FLEET_DEFAULT_STALE_TIME_MS,
     placeholderData: keepPreviousData,
+    refetchInterval: (query) => {
+      if (!options?.pollWhileAnyInProgress) {
+        return false;
+      }
+      const hasInProgress = query.state.data?.data.some((deployment) =>
+        isDeploymentInProgress(deployment.status)
+      );
+      return hasInProgress
+        ? (options.pollIntervalMs ?? FLEET_DEPLOYMENT_POLL_INTERVAL_MS)
+        : false;
+    },
   });
 }
 
