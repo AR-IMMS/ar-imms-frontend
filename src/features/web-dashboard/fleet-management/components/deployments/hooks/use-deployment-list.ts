@@ -51,8 +51,7 @@ export function useDeploymentList(
 
   const listQuery = useFleetDeploymentListQuery(
     listParams,
-    canReadFleet && !isExactUuidLookup,
-    { pollWhileAnyInProgress: true }
+    canReadFleet && !isExactUuidLookup
   );
   const exactQuery = useFleetDeploymentQuery(
     debouncedSearch,

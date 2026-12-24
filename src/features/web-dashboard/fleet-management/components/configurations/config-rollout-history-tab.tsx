@@ -151,17 +151,13 @@ export function ConfigRolloutHistoryTab({
     }));
   }, [revisionsQuery.data?.data]);
 
-  const deploymentsQuery = useFleetDeploymentListQuery(
-    {
-      config_id: configId,
-      limit: FLEET_DEPLOYMENTS_PAGE_LIMIT,
-      ...(statusFilter !== 'ALL' ? { status: statusFilter } : {}),
-      ...(revisionFilter !== 'ALL' ? { revision_id: revisionFilter } : {}),
-      ...(pagination.cursor ? { cursor: pagination.cursor } : {}),
-    },
-    true,
-    { pollWhileAnyInProgress: true }
-  );
+  const deploymentsQuery = useFleetDeploymentListQuery({
+    config_id: configId,
+    limit: FLEET_DEPLOYMENTS_PAGE_LIMIT,
+    ...(statusFilter !== 'ALL' ? { status: statusFilter } : {}),
+    ...(revisionFilter !== 'ALL' ? { revision_id: revisionFilter } : {}),
+    ...(pagination.cursor ? { cursor: pagination.cursor } : {}),
+  });
 
   const deployments = deploymentsQuery.data?.data ?? [];
   const nextCursor = deploymentsQuery.data?.pagination.next_cursor ?? null;
