@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   Eye,
+  FileCode2,
   Hash,
   Loader2,
   MoreVertical,
