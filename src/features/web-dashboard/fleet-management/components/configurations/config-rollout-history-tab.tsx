@@ -27,6 +27,7 @@ import {
   extractDeploymentCounts,
   formatDeploymentStrategy,
   formatDeploymentWave,
+  formatShortDeploymentId,
 } from '../../lib/fleet-deployment-utils';
 import {
   FLEET_DEPLOYMENT_STATUS_FILTER_OPTIONS,
@@ -60,6 +61,7 @@ type PendingRolloutAction = {
 
 function DeploymentIdCopy({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);
+  const shortId = formatShortDeploymentId(id);
 
   useEffect(() => {
     if (!copied) return;
@@ -84,12 +86,12 @@ function DeploymentIdCopy({ id }: { id: string }) {
         title={id}
         className="font-mono text-xs font-semibold tabular-nums text-foreground"
       >
-        {id.slice(0, 8)}
+        {shortId}
       </span>
       <button
         type="button"
         onClick={(e) => void handleCopy(e)}
-        aria-label={`Copy rollout ID ${id.slice(0, 8)}`}
+        aria-label={`Copy rollout ID ${shortId}`}
         title={copied ? 'Copied' : 'Copy full deployment ID'}
         className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
       >

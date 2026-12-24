@@ -101,6 +101,18 @@ export function isDeploymentInProgress(status?: string | null): boolean {
   return status === 'IN_PROGRESS';
 }
 
+/**
+ * Returns the trailing 8 characters of a deployment/revision ID so sequential
+ * or prefix-shared UUIDs remain visually distinct in tables.
+ */
+export function formatShortDeploymentId(id: string): string {
+  const trimmed = id.trim();
+  if (trimmed.length <= 8) {
+    return trimmed;
+  }
+  return trimmed.slice(-8);
+}
+
 export function canResumeDeployment(status?: string | null): boolean {
   return status === 'PAUSED';
 }
@@ -249,6 +261,13 @@ export function toDeploymentSummaryRow(
     revision_version: detail.revision_version,
     revision_hash: detail.revision_hash,
     force_override: detail.force_override,
+    strategy: detail.strategy,
+    canary_percent: detail.canary_percent,
+    scheduled_at: detail.scheduled_at,
+    current_wave: detail.current_wave,
+    total_waves: detail.total_waves,
+    auto_rollback: detail.auto_rollback,
+    paused_reason: detail.paused_reason,
     total_targets: counts.total,
     status: detail.status,
     summary: detail.summary,

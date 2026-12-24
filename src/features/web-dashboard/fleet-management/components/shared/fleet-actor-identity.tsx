@@ -56,13 +56,19 @@ export function FleetActorIdentity({
   if (layout === 'compact') {
     const resolvedUsername = isUserUuid ? userQuery.data?.username : trimmed;
     const displayName = isUserUuid ? userQuery.data?.display_name : null;
-    const label = resolvedUsername ?? trimmed.slice(0, 8);
+    const fallbackShort =
+      isUserUuid && trimmed.length > 8 ? `…${trimmed.slice(-8)}` : trimmed;
+    const label = resolvedUsername ?? fallbackShort;
     const initialSource = displayName ?? resolvedUsername ?? trimmed;
     const initials = getCompactInitials(initialSource);
-    const tooltip =
+    const identityText =
       displayName && displayName !== label
         ? `${displayName} (${label})`
         : label;
+    const tooltip =
+      isUserUuid && identityText !== trimmed
+        ? `${identityText} · ${trimmed}`
+        : identityText;
 
     return (
       <div

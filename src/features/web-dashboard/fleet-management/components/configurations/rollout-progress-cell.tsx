@@ -69,7 +69,18 @@ export function RolloutProgressCell({
         {counts.error > 0 ? (
           <span className="text-critical"> · {counts.error} failed</span>
         ) : null}
-        {counts.skipped > 0 ? <span> · {counts.skipped} skipped</span> : null}
+        {counts.pending > 0 ? (
+          <span className="text-primary"> · {counts.pending} pending</span>
+        ) : null}
+        {counts.queued > 0 ? (
+          <span className="text-primary/80"> · {counts.queued} queued</span>
+        ) : null}
+        {counts.skipped > 0 ? (
+          <span className="text-muted-foreground">
+            {' '}
+            · {counts.skipped} skipped
+          </span>
+        ) : null}
       </p>
     </div>
   );

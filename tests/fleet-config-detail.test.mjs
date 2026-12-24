@@ -24,11 +24,13 @@ const { tokenizeYamlLine } = await import(
 const {
   extractDeploymentCounts,
   canRollbackDeploymentTarget,
+  formatShortDeploymentId,
   formatDeploymentWave,
   formatDeploymentStrategy,
   canResumeDeployment,
   canCancelDeployment,
   computeRolloutProgressSegments,
+  toDeploymentSummaryRow,
 } = await import(
   '../src/features/web-dashboard/fleet-management/lib/fleet-deployment-utils.ts'
 );
@@ -368,4 +370,43 @@ test('FLEET_DEPLOYMENT_STATUS_LABEL and FLEET_SKIP_REASON_LABEL match rollout co
     FLEET_SKIP_REASON_LABEL.DEPLOYMENT_CANCELLED,
     'Deployment cancelled'
   );
+});
+
+test('formatShortDeploymentId uses trailing 8 characters for distinct table labels', () => {
+  assert.equal(
+    formatShortDeploymentId('55000000-0000-4000-8000-000000000001'),
+    '00000001'
+  );
+  assert.equal(
+    formatShortDeploymentId('  55000000-0000-4000-8000-000000000007  '),
+    '00000007'
+  );
+  assert.equal(formatShortDeploymentId('abc123'), 'abc123');
+});
+
+test('toDeploymentSummaryRow preserves rollout metadata fields', () => {
+  const row = toDeploymentSummaryRow({
+    deployment_id: '55000000-0000-4000-8000-000000000002',
+    config_id: '21000000-0000-4000-8000-000000000001',
+    revision_id: '22000000-0000-4000-8000-000000000103',
+    revision_version: 3,
+    status: 'PAUSED',
+    strategy: 'canary',
+    canary_percent: 20,
+    scheduled_at: '2026-12-25T10:00:00Z',
+    current_wave: 0,
+    total_waves: 2,
+    auto_rollback: true,
+    paused_reason: 'Error threshold hit',
+    summary: { total: 6, queued: 1, dispatched: 5, skipped: 0 },
+  });
+
+  assert.equal(row.strategy, 'canary');
+  assert.equal(row.canary_percent, 20);
+  assert.equal(row.scheduled_at, '2026-12-25T10:00:00Z');
+  assert.equal(row.current_wave, 0);
+  assert.equal(row.total_waves, 2);
+  assert.equal(row.auto_rollback, true);
+  assert.equal(row.paused_reason, 'Error threshold hit');
+  assert.equal(row.total_targets, 6);
 });

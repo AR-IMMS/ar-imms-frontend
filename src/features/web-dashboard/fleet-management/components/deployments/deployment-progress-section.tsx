@@ -28,7 +28,7 @@ export function DeploymentProgressSection({
           <Stat
             label="Pending"
             value={String(counts.pending)}
-            tone={counts.pending > 0 ? 'text-amber' : undefined}
+            tone={counts.pending > 0 ? 'text-primary' : undefined}
           />
           <Stat
             label="Error"
@@ -44,7 +44,7 @@ export function DeploymentProgressSection({
           <Stat
             label="Skipped"
             value={String(counts.skipped)}
-            tone={counts.skipped > 0 ? 'text-amber' : undefined}
+            tone={counts.skipped > 0 ? 'text-muted-foreground' : undefined}
           />
         </div>
       </div>
