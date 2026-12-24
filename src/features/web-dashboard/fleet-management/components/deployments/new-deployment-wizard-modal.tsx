@@ -2,6 +2,7 @@
 
 import { Check, ChevronLeft, ChevronRight, Rocket } from 'lucide-react';
 import ModalLayout from '@/components/layout/modal-layout';
+import type { FleetConfigurationPlatform } from '@/types/fleet-config';
 import type { FleetDeploymentSummary } from '@/types/fleet-rollout';
 import { DeploymentStepConfirm } from './deployment-step-confirm';
 import { DeploymentStepPreflight } from './deployment-step-preflight';
@@ -25,6 +26,7 @@ interface NewDeploymentWizardModalProps {
   initialStep?: WizardStep;
   initialRevisionId?: string;
   initialAgentIds?: string[];
+  platformFilter?: FleetConfigurationPlatform;
   onClose: () => void;
   onCreated: (_summary: FleetDeploymentSummary) => void;
 }
@@ -33,6 +35,7 @@ export function NewDeploymentWizardModal({
   initialStep = 1,
   initialRevisionId = '',
   initialAgentIds = [],
+  platformFilter,
   onClose,
   onCreated,
 }: NewDeploymentWizardModalProps) {
@@ -105,6 +108,7 @@ export function NewDeploymentWizardModal({
         ) : wizard.step === 2 ? (
           <DeploymentStepTargets
             selectedAgentIds={wizard.selectedAgentIds}
+            platformFilter={platformFilter}
             onChangeSelectedIds={wizard.changeSelectedIds}
           />
         ) : wizard.step === 3 ? (
