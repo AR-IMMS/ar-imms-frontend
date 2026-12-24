@@ -21,7 +21,10 @@ import {
 import { useFleetPermissions } from '@/hooks/fleet/use-fleet-permissions';
 import { useFleetDeploymentListQuery } from '@/hooks/fleet/use-fleet-rollout-queries';
 import { useFleetStore } from '../../hooks/useFleetStore';
-import { FLEET_DEPLOYMENTS_PAGE_LIMIT } from '../../lib/fleet-constants';
+import {
+  FLEET_DEPLOYMENTS_PAGE_LIMIT,
+  FLEET_DEPLOYMENT_STATUS_LABEL,
+} from '../../lib/fleet-constants';
 import { extractDeploymentCounts } from '../../lib/fleet-deployment-utils';
 import {
   FLEET_ROUTES,
@@ -63,34 +66,34 @@ function LastRolloutPill({
 }) {
   let tone = 'border-border bg-surface-2 text-muted-foreground';
   let dot = 'bg-muted-foreground';
-  let label = status;
+  const statusLabel =
+    status in FLEET_DEPLOYMENT_STATUS_LABEL
+      ? FLEET_DEPLOYMENT_STATUS_LABEL[
+          status as keyof typeof FLEET_DEPLOYMENT_STATUS_LABEL
+        ]
+      : status;
+  let label =
+    status === 'SCHEDULED'
+      ? `${statusLabel} (${total} targets)`
+      : `${statusLabel} (${converged}/${total})`;
 
   if (status === 'COMPLETED') {
     tone = 'border-neon-green/35 bg-neon-green/10 text-neon-green';
     dot = 'bg-neon-green';
-    label = `Converged (${converged}/${total})`;
   } else if (status === 'IN_PROGRESS' || status === 'PAUSED') {
     tone = 'border-amber/35 bg-amber/10 text-amber';
     dot = 'bg-amber';
-    label =
-      status === 'PAUSED'
-        ? `Paused (${converged}/${total})`
-        : `Rolling out (${converged}/${total})`;
   } else if (status === 'COMPLETED_WITH_FAILURES' || status === 'ROLLED_BACK') {
     tone = 'border-critical/35 bg-critical/10 text-critical';
     dot = 'bg-critical';
-    label =
-      status === 'ROLLED_BACK'
-        ? `Rolled back (${converged}/${total})`
-        : `Partial failure (${converged}/${total})`;
   } else if (status === 'CANCELLED') {
     tone = 'border-border bg-surface-2 text-muted-foreground';
     dot = 'bg-muted-foreground';
-    label = `Cancelled (${converged}/${total})`;
   } else if (status === 'SCHEDULED') {
-    tone = 'border-primary/35 bg-primary/10 text-primary';
-    dot = 'bg-primary';
-    label = `Scheduled (${total} targets)`;
+    tone = 'border-sky-500/35 bg-sky-500/10 text-sky-400 light:text-sky-700';
+    dot = 'bg-sky-400 light:bg-sky-600';
+  } else {
+    label = status;
   }
 
   return (
@@ -99,7 +102,12 @@ function LastRolloutPill({
       onClick={onClick}
       className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium transition-opacity hover:opacity-90 ${tone}`}
     >
-      <span className={`size-1.5 rounded-full ${dot}`} aria-hidden="true" />
+      <span
+        className={`size-1.5 rounded-full ${dot} ${
+          status === 'IN_PROGRESS' ? 'animate-pulse' : ''
+        }`}
+        aria-hidden="true"
+      />
       <span>{label}</span>
     </button>
   );
