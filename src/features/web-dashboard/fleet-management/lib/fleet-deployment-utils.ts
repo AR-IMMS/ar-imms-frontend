@@ -104,10 +104,13 @@ export function isDeploymentInProgress(status?: string | null): boolean {
 export function canRollbackDeploymentTarget(
   target: FleetDeploymentTarget
 ): boolean {
+  if (typeof target.can_rollback === 'boolean') {
+    return target.can_rollback;
+  }
   return Boolean(target.previous_revision_id) && target.state === 'DISPATCHED';
 }
 
-export function formatSkipReason(reason?: string): string {
+export function formatSkipReason(reason?: string | null): string {
   if (!reason) {
     return 'Skipped';
   }
@@ -125,12 +128,19 @@ export function formatSkipReason(reason?: string): string {
 export function toDeploymentSummaryRow(
   detail: FleetDeploymentDetail
 ): FleetDeploymentSummary {
+  const counts = extractDeploymentCounts(
+    detail.summary,
+    detail.targets?.length,
+    detail.targets
+  );
   return {
     deployment_id: detail.deployment_id,
+    config_id: detail.config_id,
     revision_id: detail.revision_id,
+    revision_version: detail.revision_version,
     revision_hash: detail.revision_hash,
     force_override: detail.force_override,
-    total_targets: detail.targets.length,
+    total_targets: counts.total,
     status: detail.status,
     summary: detail.summary,
     created_by: detail.created_by,

@@ -222,7 +222,7 @@ export function FleetDeploymentTargetStateBadge({
 export function FleetDeploymentTargetAssignmentStateBadge({
   assignmentState,
 }: {
-  assignmentState?: FleetDeploymentTargetAssignmentState | (string & {});
+  assignmentState?: FleetDeploymentTargetAssignmentState | (string & {}) | null;
 }) {
   if (!assignmentState) {
     return null;

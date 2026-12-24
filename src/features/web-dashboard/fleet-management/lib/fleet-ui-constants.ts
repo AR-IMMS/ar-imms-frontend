@@ -30,6 +30,10 @@ import {
 export const FLEET_ROUTES = {
   inventory: '/fleet',
   configurations: '/fleet/configurations',
+  configurationDetail: (configId: string, revisionId?: string) =>
+    `/fleet/configurations/${encodeURIComponent(configId)}${
+      revisionId ? `?revision=${encodeURIComponent(revisionId)}` : ''
+    }`,
   deployments: '/fleet/deployments',
   policies: '/fleet/policies',
   audit: '/fleet/audit',
@@ -195,6 +199,7 @@ export const FLEET_DEPLOYMENT_STATUS_STYLES: Record<
   SCHEDULED: 'border-primary/35 bg-primary/10 text-primary',
   PAUSED: 'border-amber/35 bg-amber/10 text-amber',
   ROLLED_BACK: 'border-critical/35 bg-critical/10 text-critical',
+  CANCELLED: 'border-border bg-surface-2 text-muted-foreground',
   UNSPECIFIED: 'border-border bg-surface-2 text-muted-foreground',
 };
 
@@ -227,6 +232,7 @@ export const FLEET_DEPLOYMENT_STATUS_FILTER_OPTIONS: ReadonlyArray<{
   { value: 'COMPLETED', label: 'Completed' },
   { value: 'COMPLETED_WITH_FAILURES', label: 'Completed with Failures' },
   { value: 'ROLLED_BACK', label: 'Rolled Back' },
+  { value: 'CANCELLED', label: 'Cancelled' },
 ];
 
 export const FLEET_DEPLOYMENT_TARGET_STATE_OPTIONS: ReadonlyArray<{
