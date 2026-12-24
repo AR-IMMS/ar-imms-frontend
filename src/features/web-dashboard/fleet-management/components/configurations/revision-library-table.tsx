@@ -15,7 +15,7 @@ import {
 import { useEffect, useState } from 'react';
 import type {
   FleetComponentRef,
-  FleetRevisionSummary,
+  FleetConfigurationSummary,
 } from '@/types/fleet-config';
 import {
   FLEET_COMPONENT_KIND_ORDER,
@@ -28,7 +28,10 @@ import {
   FleetErrorState,
   FleetTableSkeleton,
 } from '../shared/fleet-state-views';
-import { FleetRevisionSourceBadge } from '../shared/fleet-status-badge';
+import {
+  FleetOsBadge,
+  FleetRevisionSourceBadge,
+} from '../shared/fleet-status-badge';
 
 const MAX_VISIBLE_COMPONENTS = 2;
 const ROW_ACTION_BUTTON =
@@ -97,7 +100,7 @@ function CopyHashCell({ sha256 }: { sha256: string }) {
 }
 
 interface RevisionLibraryTableProps {
-  revisions: FleetRevisionSummary[];
+  configurations: FleetConfigurationSummary[];
   selectedRevisionId: string | null;
   cloningId: string | null;
   isLoading: boolean;
@@ -108,14 +111,14 @@ interface RevisionLibraryTableProps {
   canDeploy: boolean;
   onRetry: () => void;
   onSelect: (_revisionId: string) => void;
-  onClone: (_revision: FleetRevisionSummary) => void;
-  onCloneToComposer: (_revision: FleetRevisionSummary) => void;
-  onDeploy: (_revision: FleetRevisionSummary) => void;
+  onClone: (_config: FleetConfigurationSummary) => void;
+  onCloneToComposer: (_config: FleetConfigurationSummary) => void;
+  onDeploy: (_config: FleetConfigurationSummary) => void;
   onCreate: () => void;
 }
 
 export function RevisionLibraryTable({
-  revisions,
+  configurations,
   selectedRevisionId,
   cloningId,
   isLoading,
@@ -144,17 +147,17 @@ export function RevisionLibraryTable({
       {isError ? (
         <FleetErrorState
           error={error}
-          fallbackMessage="Unable to load configuration revisions."
+          fallbackMessage="Unable to load configurations."
           onRetry={onRetry}
           isRetrying={isFetching}
         />
       ) : isLoading ? (
         <FleetTableSkeleton rows={5} />
-      ) : revisions.length === 0 ? (
+      ) : configurations.length === 0 ? (
         <FleetEmptyState
           icon={FileCode2}
-          title="No configuration revisions match"
-          description="Create an immutable revision from Raw YAML or the Visual Composer, or clear active filters."
+          title="No configurations match"
+          description="Create a configuration from Raw YAML or the Visual Composer, or clear active filters."
           action={
             canWriteConfig ? (
               <button
@@ -174,7 +177,7 @@ export function RevisionLibraryTable({
               <tr className="border-b border-border font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <th
                   scope="col"
-                  className="min-w-[260px] max-w-[340px] px-4 py-3"
+                  className="min-w-[280px] max-w-[380px] px-4 py-3"
                 >
                   Name
                 </th>
@@ -188,7 +191,7 @@ export function RevisionLibraryTable({
                   Components
                 </th>
                 <th scope="col" className="px-3 py-3 whitespace-nowrap">
-                  Created At
+                  Updated At
                 </th>
                 <th scope="col" className="px-3 py-3 whitespace-nowrap">
                   Created By
@@ -199,14 +202,13 @@ export function RevisionLibraryTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-border/70 text-xs">
-              {revisions.map((revision) => {
-                const isSelected = selectedRevisionId === revision.revision_id;
-                const isCloning = cloningId === revision.revision_id;
-                const displayName =
-                  revision.name?.trim() || `rev-${revision.sha256.slice(0, 7)}`;
-                const description = revision.description?.trim() || null;
+              {configurations.map((config) => {
+                const isSelected =
+                  selectedRevisionId === config.latest_revision_id;
+                const isCloning = cloningId === config.config_id;
+                const description = config.description?.trim() || null;
                 const orderedComponents = sortComponentsForDisplay(
-                  revision.required_components
+                  config.latest_required_components
                 );
                 const visible = orderedComponents.slice(
                   0,
@@ -219,18 +221,24 @@ export function RevisionLibraryTable({
 
                 return (
                   <tr
-                    key={revision.revision_id}
-                    onClick={() => onSelect(revision.revision_id)}
+                    key={config.config_id}
+                    onClick={() => onSelect(config.latest_revision_id)}
                     className={`group cursor-pointer transition-colors ${
                       isSelected ? 'bg-primary/5' : 'hover:bg-surface-2/60'
                     }`}
                   >
-                    <td className="min-w-[260px] max-w-[340px] px-4 py-3.5 align-middle">
-                      <div
-                        title={displayName}
-                        className="truncate font-mono text-[13px] font-semibold leading-snug tracking-tight text-foreground"
-                      >
-                        {displayName}
+                    <td className="min-w-[280px] max-w-[380px] px-4 py-3.5 align-middle">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          title={config.name}
+                          className="truncate font-mono text-[13px] font-semibold leading-snug tracking-tight text-foreground"
+                        >
+                          {config.name}
+                        </span>
+                        <span className="inline-flex items-center rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
+                          v{config.latest_version}
+                        </span>
+                        <FleetOsBadge os={config.platform} />
                       </div>
                       {description ? (
                         <div
@@ -243,11 +251,11 @@ export function RevisionLibraryTable({
                     </td>
 
                     <td className="px-3 py-3.5 align-middle whitespace-nowrap">
-                      <CopyHashCell sha256={revision.sha256} />
+                      <CopyHashCell sha256={config.latest_revision_sha256} />
                     </td>
 
                     <td className="px-3 py-3.5 align-middle whitespace-nowrap">
-                      <FleetRevisionSourceBadge source={revision.source} />
+                      <FleetRevisionSourceBadge source={config.latest_source} />
                     </td>
 
                     <td className="px-3 py-3.5 align-middle">
@@ -278,12 +286,12 @@ export function RevisionLibraryTable({
                     </td>
 
                     <td className="px-3 py-3.5 align-middle whitespace-nowrap font-mono text-xs tabular-nums text-foreground/90">
-                      {formatFleetTimestamp(revision.created_at)}
+                      {formatFleetTimestamp(config.updated_at)}
                     </td>
 
                     <td className="px-3 py-3.5 align-middle whitespace-nowrap">
                       <FleetActorIdentity
-                        actorId={revision.created_by}
+                        actorId={config.created_by}
                         layout="compact"
                       />
                     </td>
@@ -298,9 +306,9 @@ export function RevisionLibraryTable({
                             type="button"
                             disabled={isCloning}
                             onClick={() =>
-                              revision.source === 'COMPOSER'
-                                ? onCloneToComposer(revision)
-                                : onClone(revision)
+                              config.latest_source === 'COMPOSER'
+                                ? onCloneToComposer(config)
+                                : onClone(config)
                             }
                             className={ROW_ACTION_BUTTON}
                           >
@@ -319,7 +327,7 @@ export function RevisionLibraryTable({
                         {canDeploy ? (
                           <button
                             type="button"
-                            onClick={() => onDeploy(revision)}
+                            onClick={() => onDeploy(config)}
                             className={ROW_ACTION_BUTTON}
                           >
                             <Rocket className="size-3.5" aria-hidden="true" />
@@ -331,7 +339,7 @@ export function RevisionLibraryTable({
                           <DropdownMenu.Trigger asChild>
                             <button
                               type="button"
-                              aria-label="More revision actions"
+                              aria-label="More configuration actions"
                               className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
                               <MoreVertical
@@ -344,11 +352,13 @@ export function RevisionLibraryTable({
                             <DropdownMenu.Content
                               align="end"
                               sideOffset={6}
-                              className="z-50 min-w-48 rounded-md border border-border bg-popover p-1 shadow-md"
+                              className="z-50 min-w-52 rounded-md border border-border bg-popover p-1 shadow-md"
                             >
                               <DropdownMenu.Item
                                 className={MENU_ITEM_CLASS}
-                                onSelect={() => onSelect(revision.revision_id)}
+                                onSelect={() =>
+                                  onSelect(config.latest_revision_id)
+                                }
                               >
                                 <Eye
                                   className="size-3.5 text-muted-foreground"
@@ -361,7 +371,7 @@ export function RevisionLibraryTable({
                                   <DropdownMenu.Item
                                     disabled={isCloning}
                                     className={MENU_ITEM_CLASS}
-                                    onSelect={() => onCloneToComposer(revision)}
+                                    onSelect={() => onCloneToComposer(config)}
                                   >
                                     <Layers
                                       className="size-3.5 text-muted-foreground"
@@ -372,7 +382,7 @@ export function RevisionLibraryTable({
                                   <DropdownMenu.Item
                                     disabled={isCloning}
                                     className={MENU_ITEM_CLASS}
-                                    onSelect={() => onClone(revision)}
+                                    onSelect={() => onClone(config)}
                                   >
                                     <FileCode2
                                       className="size-3.5 text-muted-foreground"
@@ -385,19 +395,31 @@ export function RevisionLibraryTable({
                               <DropdownMenu.Separator className="my-1 h-px bg-border" />
                               <DropdownMenu.Item
                                 className={MENU_ITEM_CLASS}
+                                onSelect={() => void copyText(config.config_id)}
+                              >
+                                <Copy
+                                  className="size-3.5 text-muted-foreground"
+                                  aria-hidden="true"
+                                />
+                                <span>Copy Config ID</span>
+                              </DropdownMenu.Item>
+                              <DropdownMenu.Item
+                                className={MENU_ITEM_CLASS}
                                 onSelect={() =>
-                                  void copyText(revision.revision_id)
+                                  void copyText(config.latest_revision_id)
                                 }
                               >
                                 <Copy
                                   className="size-3.5 text-muted-foreground"
                                   aria-hidden="true"
                                 />
-                                <span>Copy Revision ID</span>
+                                <span>Copy Latest Revision ID</span>
                               </DropdownMenu.Item>
                               <DropdownMenu.Item
                                 className={MENU_ITEM_CLASS}
-                                onSelect={() => void copyText(revision.sha256)}
+                                onSelect={() =>
+                                  void copyText(config.latest_revision_sha256)
+                                }
                               >
                                 <Hash
                                   className="size-3.5 text-muted-foreground"

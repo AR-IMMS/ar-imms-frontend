@@ -2,16 +2,18 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
-  useFleetRevisionListQuery,
-  useFleetRevisionQuery,
+  useFleetConfigurationListQuery,
+  useFleetConfigurationQuery,
 } from '@/hooks/fleet/use-fleet-config-queries';
 import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';
 import { isApiError } from '@/lib/utils/parseProblemResponse';
 import { fleetConfigService } from '@/services/fleet-config/fleet-config-service';
 import type {
+  FleetConfigurationDetail,
+  FleetConfigurationPlatform,
+  FleetConfigurationSummary,
   FleetRevisionSource,
-  FleetRevisionSummary,
 } from '@/types/fleet-config';
 import { useCursorPagination } from '../../../hooks/useCursorPagination';
 import { useFleetStore } from '../../../hooks/useFleetStore';
@@ -19,12 +21,33 @@ import { parseRawYamlToComposerGraph } from '../../../lib/fleet-composer-yaml-im
 import { injectYamlHeaderComment } from '../../../lib/fleet-yaml-metadata';
 import { FLEET_REVISIONS_PAGE_LIMIT } from '../../../lib/fleet-constants';
 import { FLEET_SEARCH_DEBOUNCE_MS } from '../../../lib/fleet-ui-constants';
-import { formatComponentRef } from '../../../lib/fleet-utils';
 import { isFleetUuid } from '../../shared/fleet-actor-identity';
 
-const EMPTY_REVISIONS: FleetRevisionSummary[] = [];
+const EMPTY_CONFIGURATIONS: FleetConfigurationSummary[] = [];
+
+function toConfigurationSummary(
+  detail: FleetConfigurationDetail
+): FleetConfigurationSummary {
+  return {
+    config_id: detail.config_id,
+    name: detail.name,
+    description: detail.description,
+    platform: detail.platform,
+    latest_version: detail.latest_version,
+    latest_revision_id: detail.latest_revision.revision_id,
+    latest_revision_sha256: detail.latest_revision.sha256,
+    latest_source: detail.latest_revision.source,
+    latest_required_components: detail.latest_revision.required_components,
+    created_by: detail.created_by,
+    created_at: detail.created_at,
+    updated_at: detail.updated_at,
+  };
+}
 
 export function useRevisionLibrary(canReadFleet: boolean) {
+  const [platform, setPlatform] = useState<FleetConfigurationPlatform | 'ALL'>(
+    'ALL'
+  );
   const [source, setSource] = useState<FleetRevisionSource | 'ALL'>('ALL');
   const [searchValue, setSearchValue] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -48,63 +71,56 @@ export function useRevisionLibrary(canReadFleet: boolean) {
   const params = useMemo(
     () => ({
       limit: FLEET_REVISIONS_PAGE_LIMIT,
+      ...(platform !== 'ALL' ? { platform } : {}),
       ...(source !== 'ALL' ? { source } : {}),
+      ...(debouncedSearch && !isExactUuidLookup
+        ? { search: debouncedSearch }
+        : {}),
       ...(cursor ? { cursor } : {}),
     }),
-    [cursor, source]
+    [cursor, debouncedSearch, isExactUuidLookup, platform, source]
   );
 
-  const revisionsQuery = useFleetRevisionListQuery(
+  const configurationsQuery = useFleetConfigurationListQuery(
     params,
     canReadFleet && !isExactUuidLookup
   );
-  const exactRevisionQuery = useFleetRevisionQuery(
+  const exactConfigQuery = useFleetConfigurationQuery(
     debouncedSearch,
     canReadFleet && isExactUuidLookup
   );
 
-  const revisions = revisionsQuery.data?.data ?? EMPTY_REVISIONS;
-  const nextCursor = revisionsQuery.data?.pagination.next_cursor;
+  const configurations = configurationsQuery.data?.data ?? EMPTY_CONFIGURATIONS;
+  const nextCursor = configurationsQuery.data?.pagination.next_cursor;
 
-  const visibleRevisions = useMemo(() => {
+  const visibleConfigurations = useMemo(() => {
     if (isExactUuidLookup) {
-      const exact = exactRevisionQuery.data?.data;
-      if (!exact || (source !== 'ALL' && exact.source !== source)) {
-        return EMPTY_REVISIONS;
+      const exact = exactConfigQuery.data?.data;
+      if (!exact) {
+        return EMPTY_CONFIGURATIONS;
       }
-      return [exact];
+      if (platform !== 'ALL' && exact.platform !== platform) {
+        return EMPTY_CONFIGURATIONS;
+      }
+      if (source !== 'ALL' && exact.latest_revision.source !== source) {
+        return EMPTY_CONFIGURATIONS;
+      }
+      return [toConfigurationSummary(exact)];
     }
-
-    const query = debouncedSearch.toLowerCase();
-    if (!query) {
-      return revisions;
-    }
-    return revisions.filter((rev) => {
-      const components = rev.required_components
-        .map(formatComponentRef)
-        .join(' ')
-        .toLowerCase();
-      return (
-        (rev.name ?? '').toLowerCase().includes(query) ||
-        rev.revision_id.toLowerCase().includes(query) ||
-        rev.sha256.toLowerCase().includes(query) ||
-        (rev.description ?? '').toLowerCase().includes(query) ||
-        components.includes(query)
-      );
-    });
+    return configurations;
   }, [
-    debouncedSearch,
-    exactRevisionQuery.data?.data,
+    configurations,
+    exactConfigQuery.data?.data,
     isExactUuidLookup,
-    revisions,
+    platform,
     source,
   ]);
 
   const isNotFoundExact =
     isExactUuidLookup &&
-    exactRevisionQuery.isError &&
-    isApiError(exactRevisionQuery.error) &&
-    exactRevisionQuery.error.status === 404;
+    exactConfigQuery.isError &&
+    isApiError(exactConfigQuery.error) &&
+    exactConfigQuery.error.status === 404;
 
   async function fetchFullRevision(revisionId: string) {
     return queryClient.fetchQuery({
@@ -113,11 +129,11 @@ export function useRevisionLibrary(canReadFleet: boolean) {
     });
   }
 
-  async function handleCloneRaw(revision: FleetRevisionSummary) {
+  async function handleCloneRaw(config: FleetConfigurationSummary) {
     setCloneError(null);
-    setCloningId(revision.revision_id);
+    setCloningId(config.config_id);
     try {
-      const detail = await fetchFullRevision(revision.revision_id);
+      const detail = await fetchFullRevision(config.latest_revision_id);
       openRawYamlModal({
         initialYaml: injectYamlHeaderComment(detail.data.raw_yaml, {
           mode: 'clone',
@@ -125,27 +141,27 @@ export function useRevisionLibrary(canReadFleet: boolean) {
           sha256: detail.data.sha256,
           source: detail.data.source,
         }),
-        ...(detail.data.description
-          ? { initialDescription: detail.data.description }
+        ...(config.description
+          ? { initialDescription: config.description }
           : {}),
-        sourceNote: `Cloned from revision ${revision.revision_id.slice(0, 8)}. Saving creates a new immutable revision.`,
+        sourceNote: `Cloned from ${config.name} (v${config.latest_version}). Saving creates a new immutable revision.`,
       });
     } catch (error) {
       setCloneError(
         isApiError(error)
           ? error.message
-          : 'Unable to load full revision YAML for cloning.'
+          : 'Unable to load full configuration YAML for cloning.'
       );
     } finally {
       setCloningId(null);
     }
   }
 
-  async function handleCloneToComposer(revision: FleetRevisionSummary) {
+  async function handleCloneToComposer(config: FleetConfigurationSummary) {
     setCloneError(null);
-    setCloningId(revision.revision_id);
+    setCloningId(config.config_id);
     try {
-      const detail = await fetchFullRevision(revision.revision_id);
+      const detail = await fetchFullRevision(config.latest_revision_id);
       const parsed = parseRawYamlToComposerGraph(detail.data.raw_yaml);
       if (!parsed.ok) {
         setCloneError(parsed.error);
@@ -154,17 +170,17 @@ export function useRevisionLibrary(canReadFleet: boolean) {
       openComposerModal({
         initialGraph: parsed.data.graph,
         initialPreservedBlocks: parsed.data.preservedRawBlocks,
-        ...(detail.data.description
-          ? { initialDescription: detail.data.description }
+        ...(config.description
+          ? { initialDescription: config.description }
           : {}),
-        sourceNote: `Cloned from revision ${revision.revision_id.slice(0, 8)}. Validate (Dry Run) before saving a new immutable revision.`,
+        sourceNote: `Cloned from ${config.name} (v${config.latest_version}). Validate (Dry Run) before saving a new immutable revision.`,
         omittedWarnings: parsed.data.omittedWarnings,
       });
     } catch (error) {
       setCloneError(
         isApiError(error)
           ? error.message
-          : 'Unable to load revision YAML for Visual Composer.'
+          : 'Unable to load configuration YAML for Visual Composer.'
       );
     } finally {
       setCloningId(null);
@@ -172,6 +188,8 @@ export function useRevisionLibrary(canReadFleet: boolean) {
   }
 
   return {
+    platform,
+    setPlatform,
     source,
     setSource,
     searchValue,
@@ -181,27 +199,27 @@ export function useRevisionLibrary(canReadFleet: boolean) {
       setDebouncedSearch('');
     },
     isExactUuidLookup,
-    visibleRevisions,
+    visibleConfigurations,
     cloningId,
     cloneError,
     handleCloneRaw,
     handleCloneToComposer,
     tableLoading: isExactUuidLookup
-      ? exactRevisionQuery.isLoading
-      : revisionsQuery.isLoading || revisionsQuery.isPlaceholderData,
+      ? exactConfigQuery.isLoading
+      : configurationsQuery.isLoading || configurationsQuery.isPlaceholderData,
     tableError: isExactUuidLookup
-      ? exactRevisionQuery.isError && !isNotFoundExact
-      : revisionsQuery.isError,
+      ? exactConfigQuery.isError && !isNotFoundExact
+      : configurationsQuery.isError,
     tableErrorObj: isExactUuidLookup
-      ? exactRevisionQuery.error
-      : revisionsQuery.error,
+      ? exactConfigQuery.error
+      : configurationsQuery.error,
     tableFetching: isExactUuidLookup
-      ? exactRevisionQuery.isFetching
-      : revisionsQuery.isFetching,
+      ? exactConfigQuery.isFetching
+      : configurationsQuery.isFetching,
     retry: () =>
       void (isExactUuidLookup
-        ? exactRevisionQuery.refetch()
-        : revisionsQuery.refetch()),
+        ? exactConfigQuery.refetch()
+        : configurationsQuery.refetch()),
     pagination: {
       pageIndex,
       hasPrevious,
@@ -209,8 +227,8 @@ export function useRevisionLibrary(canReadFleet: boolean) {
       goToNext,
       goToPrevious,
       reset,
-      isFetching: revisionsQuery.isFetching,
-      isError: revisionsQuery.isError,
+      isFetching: configurationsQuery.isFetching,
+      isError: configurationsQuery.isError,
     },
   };
 }
