@@ -18,7 +18,10 @@ import { isFleetUuid } from '../../shared/fleet-actor-identity';
 
 const EMPTY_DEPLOYMENTS: FleetDeploymentSummary[] = [];
 
-export function useDeploymentList(canReadFleet: boolean) {
+export function useDeploymentList(
+  canReadFleet: boolean,
+  configNameById?: ReadonlyMap<string, string>
+) {
   const [statusFilter, setStatusFilter] = useState<
     FleetDeploymentStatus | 'ALL'
   >('ALL');
@@ -48,7 +51,8 @@ export function useDeploymentList(canReadFleet: boolean) {
 
   const listQuery = useFleetDeploymentListQuery(
     listParams,
-    canReadFleet && !isExactUuidLookup
+    canReadFleet && !isExactUuidLookup,
+    { pollWhileAnyInProgress: true }
   );
   const exactQuery = useFleetDeploymentQuery(
     debouncedSearch,
@@ -75,14 +79,20 @@ export function useDeploymentList(canReadFleet: boolean) {
       return deployments;
     }
 
-    return deployments.filter(
-      (item) =>
+    return deployments.filter((item) => {
+      const configName = item.config_id
+        ? (configNameById?.get(item.config_id) ?? '')
+        : '';
+      return (
         item.deployment_id.toLowerCase().includes(query) ||
         item.revision_id.toLowerCase().includes(query) ||
         (item.revision_hash ?? '').toLowerCase().includes(query) ||
-        (item.created_by ?? '').toLowerCase().includes(query)
-    );
+        (item.created_by ?? '').toLowerCase().includes(query) ||
+        configName.toLowerCase().includes(query)
+      );
+    });
   }, [
+    configNameById,
     debouncedSearch,
     deployments,
     exactQuery.data?.data,

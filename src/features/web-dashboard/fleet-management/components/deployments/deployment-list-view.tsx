@@ -1,12 +1,21 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Plus, Rocket, X } from 'lucide-react';
+import { useFleetConfigurationListQuery } from '@/hooks/fleet/use-fleet-config-queries';
 import { useFleetPermissions } from '@/hooks/fleet/use-fleet-permissions';
+import {
+  useCancelFleetDeploymentMutation,
+  useResumeFleetDeploymentMutation,
+} from '@/hooks/fleet/use-fleet-rollout-mutations';
+import { isApiError } from '@/lib/utils/parseProblemResponse';
 import type { FleetDeploymentSummary } from '@/types/fleet-rollout';
 import { useFleetStore } from '../../hooks/useFleetStore';
+import { formatShortDeploymentId } from '../../lib/fleet-deployment-utils';
 import { FLEET_ROUTES } from '../../lib/fleet-ui-constants';
+import { createFleetIdempotencyKey } from '../../lib/fleet-utils';
+import { FleetConfirmDialog } from '../shared/fleet-confirm-dialog';
 import { FleetCursorPagination } from '../shared/fleet-cursor-pagination';
 import { DeploymentDetailPanel } from './deployment-detail-panel';
 import { DeploymentFilters } from './deployment-filters';
@@ -57,10 +66,86 @@ export default function DeploymentListView() {
     };
   });
   const [dedupNotice, setDedupNotice] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<{
+    kind: 'resume' | 'cancel';
+    deployment: FleetDeploymentSummary;
+  } | null>(null);
+  const actionIdempotencyRef = useRef<{
+    signature: string;
+    key: string;
+  } | null>(null);
 
-  const list = useDeploymentList(canReadFleet);
+  const configsQuery = useFleetConfigurationListQuery(
+    { limit: 100 },
+    canReadFleet
+  );
+  const configNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const cfg of configsQuery.data?.data ?? []) {
+      map.set(cfg.config_id, cfg.name);
+    }
+    return map;
+  }, [configsQuery.data?.data]);
+
+  const list = useDeploymentList(canReadFleet, configNameById);
+  const resumeMutation = useResumeFleetDeploymentMutation();
+  const cancelMutation = useCancelFleetDeploymentMutation();
   const hasQueuedHandoff =
     Boolean(selectedDeployRevisionId) || selectedBulkAgentIds.length > 0;
+
+  function openActionDialog(
+    kind: 'resume' | 'cancel',
+    deployment: FleetDeploymentSummary
+  ) {
+    resumeMutation.reset();
+    cancelMutation.reset();
+    actionIdempotencyRef.current = null;
+    setPendingAction({ kind, deployment });
+  }
+
+  function closeActionDialog() {
+    resumeMutation.reset();
+    cancelMutation.reset();
+    actionIdempotencyRef.current = null;
+    setPendingAction(null);
+  }
+
+  function confirmPendingAction() {
+    if (!pendingAction) return;
+    const { kind, deployment } = pendingAction;
+    const signature = `${kind}:${deployment.deployment_id}`;
+    if (
+      !actionIdempotencyRef.current ||
+      actionIdempotencyRef.current.signature !== signature
+    ) {
+      actionIdempotencyRef.current = {
+        signature,
+        key: createFleetIdempotencyKey(),
+      };
+    }
+
+    const mutation = kind === 'resume' ? resumeMutation : cancelMutation;
+    mutation.mutate(
+      {
+        deploymentId: deployment.deployment_id,
+        idempotencyKey: actionIdempotencyRef.current.key,
+      },
+      {
+        onSuccess: () => {
+          actionIdempotencyRef.current = null;
+          setPendingAction(null);
+        },
+      }
+    );
+  }
+
+  const activeActionMutation =
+    pendingAction?.kind === 'resume' ? resumeMutation : cancelMutation;
+  const actionError = activeActionMutation.isError
+    ? isApiError(activeActionMutation.error)
+      ? activeActionMutation.error.message
+      : `Failed to ${pendingAction?.kind ?? 'update'} deployment.`
+    : undefined;
 
   function openNewWizard(overrides?: Partial<WizardConfig>) {
     setDedupNotice(null);
@@ -191,6 +276,7 @@ export default function DeploymentListView() {
             <div className="flex flex-1 min-h-0 flex-col">
               <DeploymentTable
                 deployments={list.visibleDeployments}
+                configNameById={configNameById}
                 selectedDeploymentId={selectedDeploymentId}
                 isLoading={list.tableLoading}
                 isError={list.tableError}
@@ -203,10 +289,21 @@ export default function DeploymentListView() {
                     selectedDeploymentId === id ? null : id
                   )
                 }
-                onOpenRevision={(revId) => {
-                  setSelectedRevisionId(revId);
+                onOpenRevision={(dep) => {
+                  if (dep.config_id) {
+                    router.push(
+                      FLEET_ROUTES.configurationDetail(
+                        dep.config_id,
+                        dep.revision_id
+                      )
+                    );
+                    return;
+                  }
+                  setSelectedRevisionId(dep.revision_id);
                   router.push(FLEET_ROUTES.configurations);
                 }}
+                onRequestResume={(dep) => openActionDialog('resume', dep)}
+                onRequestCancel={(dep) => openActionDialog('cancel', dep)}
                 onNewDeployment={() =>
                   openNewWizard({ step: 1, revisionId: '', agentIds: [] })
                 }
@@ -221,6 +318,10 @@ export default function DeploymentListView() {
                   hasPrevious={list.pagination.hasPrevious}
                   nextCursor={list.pagination.nextCursor}
                   canQuery={canReadFleet}
+                  itemLabel={{
+                    singular: 'deployment',
+                    plural: 'deployments',
+                  }}
                   isLoading={list.tableLoading}
                   isFetching={list.pagination.isFetching}
                   isError={list.pagination.isError}
@@ -262,6 +363,31 @@ export default function DeploymentListView() {
           initialAgentIds={wizardConfig.agentIds}
           onClose={() => setWizardConfig(null)}
           onCreated={handleCreated}
+        />
+      ) : null}
+
+      {pendingAction ? (
+        <FleetConfirmDialog
+          title={
+            pendingAction.kind === 'resume'
+              ? 'Resume paused rollout?'
+              : 'Cancel rollout?'
+          }
+          description={
+            pendingAction.kind === 'resume'
+              ? `Rollout ${formatShortDeploymentId(pendingAction.deployment.deployment_id)} will transition back to Rolling out and continue dispatching remaining queued waves.`
+              : `Queued targets in rollout ${formatShortDeploymentId(pendingAction.deployment.deployment_id)} will be marked SKIPPED (DEPLOYMENT_CANCELLED). Already-dispatched targets keep their current assignment.`
+          }
+          confirmLabel={
+            pendingAction.kind === 'resume'
+              ? 'Resume Rollout'
+              : 'Cancel Rollout'
+          }
+          tone={pendingAction.kind === 'resume' ? 'primary' : 'danger'}
+          errorMessage={actionError}
+          isPending={activeActionMutation.isPending}
+          onCancel={closeActionDialog}
+          onConfirm={confirmPendingAction}
         />
       ) : null}
     </div>
