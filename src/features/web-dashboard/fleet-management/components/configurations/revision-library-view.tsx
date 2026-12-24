@@ -142,9 +142,6 @@ export default function RevisionLibraryView() {
                     })
                   )
                 }
-                onCloneToComposer={(cfg) =>
-                  void library.handleCloneToComposer(cfg)
-                }
                 onDeploy={handleBulkDeploy}
                 onCreate={() => router.push(FLEET_ROUTES.configurationNew())}
               />
