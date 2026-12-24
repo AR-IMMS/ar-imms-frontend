@@ -1,5 +1,6 @@
 'use client';
 
+import { User } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { useAuth } from '@/hooks/auth/use-auth';
 import { useIamUserByIdQuery } from '@/hooks/identity/use-identity-queries';
@@ -13,9 +14,23 @@ export function isFleetUuid(value: string): boolean {
   return UUID_PATTERN.test(value.trim());
 }
 
+function getCompactInitials(value?: string | null): string {
+  const parts = (value ?? '')
+    .trim()
+    .split(/[\s\-_.]+/)
+    .filter(Boolean);
+  if (parts.length === 0) {
+    return '';
+  }
+  if (parts.length === 1) {
+    return parts[0].charAt(0).toUpperCase();
+  }
+  return `${parts[0].charAt(0)}${parts[1].charAt(0)}`.toUpperCase();
+}
+
 export interface FleetActorIdentityProps {
   actorId?: string | null;
-  layout?: 'inline' | 'stacked';
+  layout?: 'inline' | 'stacked' | 'compact';
   className?: string;
 }
 
@@ -36,6 +51,35 @@ export function FleetActorIdentity({
 
   if (!trimmed) {
     return <span className="font-mono text-muted-foreground">—</span>;
+  }
+
+  if (layout === 'compact') {
+    const resolvedUsername = isUserUuid ? userQuery.data?.username : trimmed;
+    const displayName = isUserUuid ? userQuery.data?.display_name : null;
+    const label = resolvedUsername ?? trimmed.slice(0, 8);
+    const initialSource = displayName ?? resolvedUsername ?? trimmed;
+    const initials = getCompactInitials(initialSource);
+    const tooltip =
+      displayName && displayName !== label
+        ? `${displayName} (${label})`
+        : label;
+
+    return (
+      <div
+        className={cn('inline-flex min-w-0 items-center gap-2', className)}
+        title={tooltip}
+      >
+        <span
+          aria-hidden="true"
+          className="flex size-6 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/10 font-mono text-[10px] font-semibold tracking-tight text-primary"
+        >
+          {initials ? initials : <User className="size-3 text-primary/80" />}
+        </span>
+        <span className="truncate font-mono text-xs font-medium text-foreground/90">
+          {label}
+        </span>
+      </div>
+    );
   }
 
   if (!isUserUuid) {

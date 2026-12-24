@@ -85,6 +85,7 @@ export function useRevisionLibrary(canReadFleet: boolean) {
         .join(' ')
         .toLowerCase();
       return (
+        (rev.name ?? '').toLowerCase().includes(query) ||
         rev.revision_id.toLowerCase().includes(query) ||
         rev.sha256.toLowerCase().includes(query) ||
         (rev.description ?? '').toLowerCase().includes(query) ||

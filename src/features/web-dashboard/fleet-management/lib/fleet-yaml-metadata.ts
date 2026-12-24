@@ -6,7 +6,7 @@ export interface FleetYamlMetadataHeader {
   sha256?: string;
   source?: string;
   status?: string;
-  description?: string;
+  description?: string | null;
   timestamp?: string;
 }
 

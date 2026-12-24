@@ -128,7 +128,7 @@ export function FleetRevisionSourceBadge({
 }) {
   if (!source) {
     return (
-      <span className="inline-flex items-center rounded border border-border bg-surface-2 px-2 py-0.5 font-mono text-xs text-muted-foreground">
+      <span className="inline-flex items-center rounded-md border border-border bg-surface-2 px-2.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap text-muted-foreground">
         Unknown
       </span>
     );
@@ -136,7 +136,7 @@ export function FleetRevisionSourceBadge({
 
   return (
     <span
-      className={`${BASE_BADGE_CLASS} ${FLEET_REVISION_SOURCE_STYLES[source]}`}
+      className={`inline-flex items-center rounded-md border px-2.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap ${FLEET_REVISION_SOURCE_STYLES[source]}`}
     >
       {FLEET_REVISION_SOURCE_LABEL[source]}
     </span>

@@ -134,12 +134,13 @@ export interface FleetComposeDryRunResponse {
 /** Returned by paginated `GET /api/v1/fleet/revisions` (omits `raw_yaml`). */
 export interface FleetRevisionSummary {
   revision_id: string;
+  name?: string | null;
   sha256: string;
   required_components: FleetComponentRef[];
   referenced_env_vars?: string[];
   source?: FleetRevisionSource;
   status: FleetRevisionStatus;
-  description?: string;
+  description?: string | null;
   created_by?: string;
   created_at?: string;
   deduplicated?: boolean;

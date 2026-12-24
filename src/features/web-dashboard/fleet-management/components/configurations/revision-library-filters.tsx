@@ -72,7 +72,7 @@ export function RevisionLibraryFilters({
           <input
             type="search"
             aria-label="Search revisions"
-            placeholder="Search by Revision ID (UUID), SHA-256, description, or component…"
+            placeholder="Search by name, Revision ID (UUID), SHA-256, description, or component…"
             value={searchValue}
             onChange={(event) => onSearchChange(event.target.value)}
             className="h-9 w-full rounded-md border border-input bg-background pr-8 pl-9 font-mono text-xs text-foreground placeholder:font-sans placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
