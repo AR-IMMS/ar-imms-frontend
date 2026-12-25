@@ -1,6 +1,14 @@
 'use client';
 
-import { Layers, Loader2, Search, Terminal, Monitor } from 'lucide-react';
+import {
+  Check,
+  Layers,
+  Loader2,
+  Monitor,
+  Search,
+  Terminal,
+  X,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   useInstantiateFleetTemplateBundleMutation,
@@ -11,24 +19,32 @@ import { isApiError } from '@/lib/utils/parseProblemResponse';
 import type {
   FleetComposerSignal,
   FleetConfigurationPlatform,
+  FleetStarterTemplate,
   FleetTemplateInstantiateResult,
 } from '@/types/fleet-config';
 import {
   FLEET_COMPOSER_SIGNALS,
   FLEET_SIGNAL_LABEL,
 } from '../../lib/fleet-composer-constants';
-import { FLEET_TEMPLATES_PAGE_LIMIT } from '../../lib/fleet-constants';
+import {
+  FLEET_OS_LABEL,
+  FLEET_TEMPLATES_PAGE_LIMIT,
+} from '../../lib/fleet-constants';
 import {
   extractTemplateBundleConflictInfo,
   FLEET_STACK_MAX_SELECTION,
-  groupTemplatesByStack,
+  getTemplateSignals,
   matchesPlatformFilter,
 } from '../../lib/fleet-stack-builder-utils';
-import { ComposerStackCard } from '../composer/composer-stack-card';
+import { FleetCodeViewer } from '../shared/fleet-code-viewer';
 import {
   FleetErrorState,
   FleetTableSkeleton,
 } from '../shared/fleet-state-views';
+import {
+  ConfigBuilderTemplateCard,
+  formatTemplateDisplayName,
+} from './config-builder-template-card';
 
 interface ConfigBuilderTemplatesPaneProps {
   platform: FleetConfigurationPlatform;
@@ -58,12 +74,15 @@ export function ConfigBuilderTemplatesPane({
     Record<string, Record<string, unknown>>
   >({});
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [previewTemplate, setPreviewTemplate] =
+    useState<FleetStarterTemplate | null>(null);
 
   const templatesQuery = useFleetTemplateListQuery({
     limit: FLEET_TEMPLATES_PAGE_LIMIT,
   });
   const singleInstantiate = useInstantiateFleetTemplateMutation();
   const bundleInstantiate = useInstantiateFleetTemplateBundleMutation();
+  const previewMutation = useInstantiateFleetTemplateMutation();
 
   const filteredTemplates = useMemo(() => {
     const items = templatesQuery.data?.data ?? [];
@@ -92,11 +111,6 @@ export function ConfigBuilderTemplatesPane({
     });
   }, [platform, search, signalFilter, stackFilter, templatesQuery.data?.data]);
 
-  const stackGroups = useMemo(
-    () => groupTemplatesByStack(filteredTemplates),
-    [filteredTemplates]
-  );
-
   const isPending = singleInstantiate.isPending || bundleInstantiate.isPending;
   const activeError = singleInstantiate.error ?? bundleInstantiate.error;
   const atLimit = selectedIds.length >= FLEET_STACK_MAX_SELECTION;
@@ -113,6 +127,20 @@ export function ConfigBuilderTemplatesPane({
       }
       return [...prev, templateId];
     });
+  }
+
+  function handleOpenPreview(template: FleetStarterTemplate) {
+    setPreviewTemplate(template);
+    const params = paramsById[template.template_id];
+    previewMutation.mutate({
+      templateId: template.template_id,
+      payload: params && Object.keys(params).length > 0 ? { params } : {},
+    });
+  }
+
+  function handleClosePreview() {
+    setPreviewTemplate(null);
+    previewMutation.reset();
   }
 
   function handleInstantiate() {
@@ -157,6 +185,9 @@ export function ConfigBuilderTemplatesPane({
       : null;
 
   const OsIcon = platform === 'windows' ? Monitor : Terminal;
+  const previewSelected = previewTemplate
+    ? selectedIds.includes(previewTemplate.template_id)
+    : false;
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background">
@@ -254,7 +285,7 @@ export function ConfigBuilderTemplatesPane({
         </div>
       </div>
 
-      <div className="custom-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+      <div className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
         {conflictInfo ? (
           <div
             role="alert"
@@ -284,51 +315,40 @@ export function ConfigBuilderTemplatesPane({
           />
         ) : templatesQuery.isLoading ? (
           <FleetTableSkeleton rows={6} />
-        ) : stackGroups.length === 0 ? (
+        ) : filteredTemplates.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border bg-surface-1/50 p-8 text-center text-xs text-muted-foreground">
             No starter templates match the current filters for{' '}
             {platform === 'windows' ? 'Windows' : 'Linux'}.
           </div>
         ) : (
-          stackGroups.map((group) => (
-            <section key={group.stack} className="space-y-2.5">
-              <div className="flex items-center gap-2">
-                <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {group.label}
-                </h3>
-                <span className="font-mono text-[11px] tabular-nums text-muted-foreground/70">
-                  ({group.items.length})
-                </span>
-              </div>
-              <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-                {group.items.map((tpl) => {
-                  const selected = selectedIds.includes(tpl.template_id);
-                  return (
-                    <ComposerStackCard
-                      key={tpl.template_id}
-                      template={tpl}
-                      selected={selected}
-                      disabledSelection={atLimit}
-                      expanded={expandedId === tpl.template_id}
-                      params={paramsById[tpl.template_id] ?? {}}
-                      onToggleSelect={() => toggleTemplate(tpl.template_id)}
-                      onToggleExpand={() =>
-                        setExpandedId((prev) =>
-                          prev === tpl.template_id ? null : tpl.template_id
-                        )
-                      }
-                      onChangeParams={(next) =>
-                        setParamsById((prev) => ({
-                          ...prev,
-                          [tpl.template_id]: next,
-                        }))
-                      }
-                    />
-                  );
-                })}
-              </div>
-            </section>
-          ))
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {filteredTemplates.map((tpl) => {
+              const selected = selectedIds.includes(tpl.template_id);
+              return (
+                <ConfigBuilderTemplateCard
+                  key={tpl.template_id}
+                  template={tpl}
+                  selected={selected}
+                  disabledSelection={atLimit}
+                  expanded={expandedId === tpl.template_id}
+                  params={paramsById[tpl.template_id] ?? {}}
+                  onToggleSelect={() => toggleTemplate(tpl.template_id)}
+                  onToggleExpand={() =>
+                    setExpandedId((prev) =>
+                      prev === tpl.template_id ? null : tpl.template_id
+                    )
+                  }
+                  onChangeParams={(next) =>
+                    setParamsById((prev) => ({
+                      ...prev,
+                      [tpl.template_id]: next,
+                    }))
+                  }
+                  onPreview={() => handleOpenPreview(tpl)}
+                />
+              );
+            })}
+          </div>
         )}
       </div>
 
@@ -377,6 +397,124 @@ export function ConfigBuilderTemplatesPane({
           </span>
         </button>
       </div>
+
+      {previewTemplate ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Preview ${formatTemplateDisplayName(previewTemplate.name)}`}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              handleClosePreview();
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[1px]"
+        >
+          <div className="flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-border bg-surface-1 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
+              <div className="min-w-0 space-y-1.5">
+                <h2 className="truncate text-sm font-semibold text-foreground">
+                  {formatTemplateDisplayName(previewTemplate.name)}
+                </h2>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {getTemplateSignals(previewTemplate).map((sig) => (
+                    <span
+                      key={sig}
+                      className="rounded-full border border-sky-400/25 bg-sky-500/15 px-2 py-0.5 font-mono text-[11px] font-medium leading-none text-sky-300 light:text-sky-700"
+                    >
+                      {sig}
+                    </span>
+                  ))}
+                  {(previewTemplate.platforms ?? []).map((os) => (
+                    <span
+                      key={os}
+                      className="rounded-full border border-border bg-surface-2 px-2 py-0.5 font-mono text-[11px] font-medium leading-none text-muted-foreground"
+                    >
+                      {os === 'linux'
+                        ? FLEET_OS_LABEL.linux
+                        : os === 'windows'
+                          ? FLEET_OS_LABEL.windows
+                          : os}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleClosePreview}
+                aria-label="Close template preview"
+                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-surface-2 hover:text-foreground"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="custom-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+              {previewTemplate.description ? (
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {previewTemplate.description}
+                </p>
+              ) : null}
+
+              {previewMutation.isPending ? (
+                <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-6 text-xs text-muted-foreground">
+                  <Loader2
+                    className="size-4 animate-spin text-primary"
+                    aria-hidden="true"
+                  />
+                  <span>Generating YAML preview…</span>
+                </div>
+              ) : previewMutation.isError ? (
+                <p
+                  role="alert"
+                  className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-xs text-critical"
+                >
+                  {isApiError(previewMutation.error)
+                    ? previewMutation.error.message
+                    : 'Failed to load template YAML preview.'}
+                </p>
+              ) : (
+                <FleetCodeViewer
+                  content={previewMutation.data?.data.raw_yaml_preview ?? ''}
+                  title={`${previewTemplate.template_id}.yaml`}
+                  language="yaml"
+                  maxHeightClass="max-h-[54vh]"
+                  emptyLabel="No YAML preview available."
+                />
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-border bg-surface-1 px-4 py-3">
+              <button
+                type="button"
+                onClick={handleClosePreview}
+                className="inline-flex h-8.5 cursor-pointer items-center rounded-md border border-border bg-background px-3.5 text-xs font-medium text-foreground hover:bg-surface-2"
+              >
+                Close
+              </button>
+              {previewSelected ? (
+                <button
+                  type="button"
+                  onClick={() => toggleTemplate(previewTemplate.template_id)}
+                  className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-md border border-emerald-500/45 bg-emerald-500/15 px-3.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 light:text-emerald-700"
+                >
+                  <Check className="size-3.5" aria-hidden="true" />
+                  <span>Added</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={atLimit}
+                  onClick={() => toggleTemplate(previewTemplate.template_id)}
+                  className="inline-flex h-8.5 cursor-pointer items-center rounded-md bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  Add to Draft
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
