@@ -41,7 +41,13 @@ export interface FleetJsonSchema {
 export type FleetPlatform = 'linux' | 'windows' | (string & {});
 
 export type FleetTemplateStack =
-  'redis' | 'postgresql' | 'docker' | 'host' | 'application' | (string & {});
+  | 'redis'
+  | 'postgresql'
+  | 'mongodb'
+  | 'docker'
+  | 'host'
+  | 'application'
+  | (string & {});
 
 export interface FleetCatalogComponent {
   kind: FleetComponentKind;
