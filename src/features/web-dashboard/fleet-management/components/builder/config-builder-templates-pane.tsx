@@ -48,6 +48,11 @@ import {
 
 interface ConfigBuilderTemplatesPaneProps {
   platform: FleetConfigurationPlatform;
+  selectedIds: string[];
+  paramsById: Record<string, Record<string, unknown>>;
+  onToggleSelect: (_templateId: string) => void;
+  onChangeParams: (_templateId: string, _next: Record<string, unknown>) => void;
+  onClearSelection: () => void;
   onInstantiated: (_result: FleetTemplateInstantiateResult) => void;
 }
 
@@ -62,6 +67,11 @@ const STACK_FILTER_OPTIONS = [
 
 export function ConfigBuilderTemplatesPane({
   platform,
+  selectedIds,
+  paramsById,
+  onToggleSelect,
+  onChangeParams,
+  onClearSelection,
   onInstantiated,
 }: ConfigBuilderTemplatesPaneProps) {
   const [search, setSearch] = useState('');
@@ -69,10 +79,6 @@ export function ConfigBuilderTemplatesPane({
   const [signalFilter, setSignalFilter] = useState<'all' | FleetComposerSignal>(
     'all'
   );
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [paramsById, setParamsById] = useState<
-    Record<string, Record<string, unknown>>
-  >({});
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [previewTemplate, setPreviewTemplate] =
     useState<FleetStarterTemplate | null>(null);
@@ -118,15 +124,7 @@ export function ConfigBuilderTemplatesPane({
   function toggleTemplate(templateId: string) {
     singleInstantiate.reset();
     bundleInstantiate.reset();
-    setSelectedIds((prev) => {
-      if (prev.includes(templateId)) {
-        return prev.filter((id) => id !== templateId);
-      }
-      if (prev.length >= FLEET_STACK_MAX_SELECTION) {
-        return prev;
-      }
-      return [...prev, templateId];
-    });
+    onToggleSelect(templateId);
   }
 
   function handleOpenPreview(template: FleetStarterTemplate) {
@@ -339,10 +337,7 @@ export function ConfigBuilderTemplatesPane({
                     )
                   }
                   onChangeParams={(next) =>
-                    setParamsById((prev) => ({
-                      ...prev,
-                      [tpl.template_id]: next,
-                    }))
+                    onChangeParams(tpl.template_id, next)
                   }
                   onPreview={() => handleOpenPreview(tpl)}
                 />
@@ -365,7 +360,7 @@ export function ConfigBuilderTemplatesPane({
               type="button"
               disabled={isPending}
               onClick={() => {
-                setSelectedIds([]);
+                onClearSelection();
                 setExpandedId(null);
                 singleInstantiate.reset();
                 bundleInstantiate.reset();

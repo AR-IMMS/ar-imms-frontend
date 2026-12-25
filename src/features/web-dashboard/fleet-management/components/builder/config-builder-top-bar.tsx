@@ -127,12 +127,15 @@ export function ConfigBuilderTopBar({
             ) : (
               <input
                 type="text"
+                required
                 value={name}
                 maxLength={128}
                 aria-label="Configuration name"
-                placeholder="linux-prod-base"
+                placeholder="linux-prod-base *"
                 onChange={(event) => onNameChange(event.target.value)}
-                className="h-8.5 w-52 rounded-md border border-input bg-background px-3 font-mono text-xs font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-60"
+                className={`h-8.5 w-52 rounded-md border bg-background px-3 font-mono text-xs font-semibold text-foreground placeholder:font-normal placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-60 ${
+                  name.trim().length === 0 ? 'border-amber/60' : 'border-input'
+                }`}
               />
             )}
 

@@ -173,13 +173,22 @@ function SchemaField({
           {...base}
           value={Array.isArray(value) ? value.filter(isRecord) : []}
           onChange={onChange}
-          renderItemFields={(item, onItemChange) => (
-            <SchemaFields
-              schema={schema.items!}
-              value={item}
-              onChange={onItemChange}
-            />
-          )}
+          renderItemFields={(item, onItemChange) =>
+            Object.keys(schema.items?.properties ?? {}).length > 0 ? (
+              <SchemaFields
+                schema={schema.items!}
+                value={item}
+                onChange={onItemChange}
+              />
+            ) : (
+              <JsonField
+                label="item"
+                required={false}
+                value={item}
+                onChange={(next) => onItemChange(isRecord(next) ? next : item)}
+              />
+            )
+          }
         />
       ) : (
         <StringListField

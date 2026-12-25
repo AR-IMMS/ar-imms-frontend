@@ -1,7 +1,17 @@
 'use client';
 
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  Eye,
+  Lock,
+  Maximize2,
+  Minus,
+  Plus,
+  Puzzle,
+  AlertTriangle,
+} from 'lucide-react';
 import '@xyflow/react/dist/style.css';
-
 import {
   Background,
   BackgroundVariant,
@@ -18,16 +28,6 @@ import {
   type Node,
   type NodeProps,
 } from '@xyflow/react';
-import {
-  CheckCircle2,
-  Eye,
-  Lock,
-  Maximize2,
-  Minus,
-  Plus,
-  Puzzle,
-} from 'lucide-react';
-import { useEffect, useMemo } from 'react';
 import type {
   FleetComposerGraph,
   FleetComposerSignal,
@@ -38,9 +38,11 @@ import {
 } from '../../lib/fleet-composer-constants';
 import { isManagedEgressNode } from '../../lib/fleet-composer-egress';
 import {
+  findPipeline,
   getGraphNodes,
   getNodeKey,
-  getPipelineKeys,
+  getPipelineId,
+  getPipelinesBySignal,
   type FleetNodeRef,
 } from '../../lib/fleet-composer-graph';
 import { formatComposerNodeSummaryLines } from '../../lib/fleet-config-builder-utils';
@@ -223,11 +225,17 @@ const EDGE_TYPES = {
 function buildCanvasElements(
   graph: FleetComposerGraph,
   signal: FleetComposerSignal,
+  pipelineId: string | null,
   selectedNode: FleetNodeRef | null
 ): { nodes: CanvasFlowNode[]; edges: Edge[] } {
-  const receivers = getPipelineKeys(graph, signal, 'receiver');
-  const processors = getPipelineKeys(graph, signal, 'processor');
-  const exporters = getPipelineKeys(graph, signal, 'exporter');
+  const target = findPipeline(graph, signal, pipelineId);
+  if (!target) {
+    return { nodes: [], edges: [] };
+  }
+
+  const receivers = target.receivers ?? [];
+  const processors = target.processors ?? [];
+  const exporters = target.exporters ?? [];
 
   if (
     receivers.length === 0 &&
@@ -438,12 +446,19 @@ function BuilderZoomControls({ onPreviewYaml }: { onPreviewYaml: () => void }) {
 
 function AutoFitOnChange({ fitKey }: { fitKey: string }) {
   const { fitView } = useReactFlow();
+  const prevFitKeyRef = useRef<string | null>(null);
+  const runFit = useCallback(() => {
+    void fitView({ ...FIT_VIEW_OPTS, duration: 220 });
+  }, [fitView]);
+
   useEffect(() => {
+    if (prevFitKeyRef.current === fitKey) {
+      return;
+    }
+    prevFitKeyRef.current = fitKey;
     let timer: number | undefined;
     const raf = window.requestAnimationFrame(() => {
-      timer = window.setTimeout(() => {
-        void fitView({ ...FIT_VIEW_OPTS, duration: 220 });
-      }, 60);
+      timer = window.setTimeout(runFit, 60);
     });
     return () => {
       window.cancelAnimationFrame(raf);
@@ -451,15 +466,19 @@ function AutoFitOnChange({ fitKey }: { fitKey: string }) {
         window.clearTimeout(timer);
       }
     };
-  }, [fitKey, fitView]);
+  }, [fitKey, runFit]);
   return null;
 }
 
 interface ConfigBuilderFlowCanvasProps {
   graph: FleetComposerGraph;
   activeSignal: FleetComposerSignal;
+  activePipelineId: string | null;
+  preservedItems: readonly string[];
+  yamlSyncError: string | null;
   selectedNode: FleetNodeRef | null;
   onSelectSignal: (_signal: FleetComposerSignal) => void;
+  onSelectPipeline: (_pipelineId: string) => void;
   onEnsurePipeline: (_signal: FleetComposerSignal) => void;
   onSelectNode: (_ref: FleetNodeRef | null) => void;
   onOpenTemplates: () => void;
@@ -469,148 +488,246 @@ interface ConfigBuilderFlowCanvasProps {
 export function ConfigBuilderFlowCanvas({
   graph,
   activeSignal,
+  activePipelineId,
+  preservedItems,
+  yamlSyncError,
   selectedNode,
   onSelectSignal,
+  onSelectPipeline,
   onEnsurePipeline,
   onSelectNode,
   onOpenTemplates,
   onPreviewYaml,
 }: ConfigBuilderFlowCanvasProps) {
+  const [mountedKey] = useState(() => 1);
+  const signalPipelines = useMemo(
+    () => getPipelinesBySignal(graph, activeSignal),
+    [activeSignal, graph]
+  );
+  const currentPipeline = useMemo(
+    () => findPipeline(graph, activeSignal, activePipelineId),
+    [activePipelineId, activeSignal, graph]
+  );
+  const resolvedPipelineId = currentPipeline
+    ? getPipelineId(currentPipeline)
+    : null;
+
   const { nodes, edges } = useMemo(
-    () => buildCanvasElements(graph, activeSignal, selectedNode),
-    [activeSignal, graph, selectedNode]
+    () =>
+      buildCanvasElements(
+        graph,
+        activeSignal,
+        resolvedPipelineId,
+        selectedNode
+      ),
+    [activeSignal, graph, resolvedPipelineId, selectedNode]
   );
 
   const extensions = graph.extensions ?? [];
-  const fitKey = `${activeSignal}:${nodes.map((n) => n.id).join(',')}`;
+  const fitKey = `${mountedKey}:${resolvedPipelineId ?? activeSignal}:${nodes
+    .map((n) => n.id)
+    .join(',')}`;
 
   return (
     <div className="relative flex h-full min-h-[420px] min-w-0 flex-1 flex-col overflow-hidden bg-background">
-      {/* Top-left floating signal tabs */}
-      <div
-        role="tablist"
-        aria-label="Pipeline signal"
-        className="absolute left-3 top-3 z-10 inline-flex items-center gap-0.5 rounded-md border border-border bg-surface-1/95 p-0.5 shadow-sm backdrop-blur-sm"
-      >
-        {FLEET_COMPOSER_SIGNALS.map((sig) => {
-          const active = activeSignal === sig;
-          const count =
-            getPipelineKeys(graph, sig, 'receiver').length +
-            getPipelineKeys(graph, sig, 'processor').length +
-            getPipelineKeys(graph, sig, 'exporter').length;
-          return (
-            <button
-              key={sig}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => onSelectSignal(sig)}
-              className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                active
-                  ? 'bg-primary/15 text-primary ring-1 ring-primary/35'
-                  : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'
-              }`}
-            >
-              <span
-                className={`size-1.5 rounded-full ${
-                  count > 0 ? SIGNAL_DOT_CLASS[sig] : 'bg-muted-foreground/40'
-                }`}
-                aria-hidden="true"
-              />
-              <span>{FLEET_SIGNAL_LABEL[sig]}</span>
-              {count > 0 ? (
-                <span className="font-mono text-[10px] tabular-nums opacity-75">
-                  {count}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
+      {yamlSyncError ? (
+        <div
+          role="status"
+          className="flex shrink-0 items-center gap-2 border-b border-amber/40 bg-amber/10 px-3.5 py-1.5 text-xs text-amber"
+        >
+          <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate">
+            Showing last valid graph — fix YAML syntax to re-sync:{' '}
+            <span className="font-mono">{yamlSyncError}</span>
+          </span>
+        </div>
+      ) : preservedItems.length > 0 ? (
+        <div
+          role="status"
+          className="flex shrink-0 items-center gap-2 border-b border-primary/30 bg-primary/10 px-3.5 py-1.5 text-[11px] text-foreground"
+        >
+          <span className="font-medium text-primary">
+            Preserving Raw YAML blocks:
+          </span>
+          <span className="truncate font-mono text-muted-foreground">
+            {preservedItems.join(' · ')}
+          </span>
+        </div>
+      ) : null}
 
-      {nodes.length === 0 ? (
-        <div className="relative flex h-full min-h-[420px] flex-1 flex-col items-center justify-center bg-[radial-gradient(color-mix(in_oklab,var(--color-border)_55%,transparent)_1px,transparent_1px)] p-6 text-center [background-size:22px_22px]">
-          <div className="absolute right-3 top-3 z-10">
-            <button
-              type="button"
-              onClick={onPreviewYaml}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1/95 px-2.5 text-xs font-medium text-foreground shadow-sm hover:border-primary/50 hover:bg-surface-2"
-            >
-              <Eye className="size-3.5 text-primary" aria-hidden="true" />
-              <span>Preview YAML</span>
-            </button>
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        {/* Top-left floating signal tabs + named pipeline selector */}
+        <div className="absolute left-3 top-3 z-10 flex flex-col items-start gap-1.5">
+          <div
+            role="tablist"
+            aria-label="Pipeline signal"
+            className="inline-flex items-center gap-0.5 rounded-md border border-border bg-surface-1/95 p-0.5 shadow-sm backdrop-blur-sm"
+          >
+            {FLEET_COMPOSER_SIGNALS.map((sig) => {
+              const active = activeSignal === sig;
+              const pipelinesForSig = getPipelinesBySignal(graph, sig);
+              const nodeCount = pipelinesForSig.reduce(
+                (sum, p) =>
+                  sum +
+                  (p.receivers?.length ?? 0) +
+                  (p.processors?.length ?? 0) +
+                  (p.exporters?.length ?? 0),
+                0
+              );
+              return (
+                <button
+                  key={sig}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => onSelectSignal(sig)}
+                  className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    active
+                      ? 'bg-primary/15 text-primary ring-1 ring-primary/35'
+                      : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'
+                  }`}
+                >
+                  <span
+                    className={`size-1.5 rounded-full ${
+                      nodeCount > 0
+                        ? SIGNAL_DOT_CLASS[sig]
+                        : 'bg-muted-foreground/40'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>{FLEET_SIGNAL_LABEL[sig]}</span>
+                  {pipelinesForSig.length > 1 ? (
+                    <span className="font-mono text-[10px] tabular-nums opacity-80">
+                      {pipelinesForSig.length}p
+                    </span>
+                  ) : nodeCount > 0 ? (
+                    <span className="font-mono text-[10px] tabular-nums opacity-75">
+                      {nodeCount}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
           </div>
-          <div className="max-w-sm space-y-3 rounded-lg border border-dashed border-border bg-surface-1/85 p-6 backdrop-blur-sm">
-            <p className="text-sm font-semibold text-foreground">
-              No {FLEET_SIGNAL_LABEL[activeSignal]} pipeline yet
-            </p>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Add a receiver from the Component Catalog on the left, or start
-              faster from a curated Template bundle.
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+
+          {signalPipelines.length > 1 ? (
+            <div
+              role="tablist"
+              aria-label={`${FLEET_SIGNAL_LABEL[activeSignal]} named pipelines`}
+              className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-surface-1/95 p-1 shadow-sm backdrop-blur-sm"
+            >
+              {signalPipelines.map((pipeline) => {
+                const pid = getPipelineId(pipeline);
+                const selected = pid === resolvedPipelineId;
+                const label = pipeline.name?.trim() || pipeline.signal;
+                return (
+                  <button
+                    key={pid}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => onSelectPipeline(pid)}
+                    className={`h-6 cursor-pointer rounded px-2 font-mono text-[10px] font-medium transition-colors ${
+                      selected
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+
+        {nodes.length === 0 ? (
+          <div className="relative flex h-full min-h-[420px] flex-1 flex-col items-center justify-center bg-[radial-gradient(color-mix(in_oklab,var(--color-border)_55%,transparent)_1px,transparent_1px)] p-6 text-center [background-size:22px_22px]">
+            <div className="absolute right-3 top-3 z-10">
               <button
                 type="button"
-                onClick={onOpenTemplates}
-                className="inline-flex h-8 cursor-pointer items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90"
+                onClick={onPreviewYaml}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1/95 px-2.5 text-xs font-medium text-foreground shadow-sm hover:border-primary/50 hover:bg-surface-2"
               >
-                Bundle from Templates
-              </button>
-              <button
-                type="button"
-                onClick={() => onEnsurePipeline(activeSignal)}
-                className="inline-flex h-8 cursor-pointer items-center rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-surface-2"
-              >
-                Initialize {FLEET_SIGNAL_LABEL[activeSignal]}
+                <Eye className="size-3.5 text-primary" aria-hidden="true" />
+                <span>Preview YAML</span>
               </button>
             </div>
+            <div className="max-w-sm space-y-3 rounded-lg border border-dashed border-border bg-surface-1/85 p-6 backdrop-blur-sm">
+              <p className="text-sm font-semibold text-foreground">
+                No {FLEET_SIGNAL_LABEL[activeSignal]} pipeline yet
+              </p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Add a receiver from the Component Catalog on the left, or start
+                faster from a curated Template bundle.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={onOpenTemplates}
+                  className="inline-flex h-8 cursor-pointer items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90"
+                >
+                  Bundle from Templates
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onEnsurePipeline(activeSignal)}
+                  className="inline-flex h-8 cursor-pointer items-center rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground hover:bg-surface-2"
+                >
+                  Initialize {FLEET_SIGNAL_LABEL[activeSignal]}
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      ) : (
-        <div className="h-full min-h-[420px] w-full flex-1">
-          <ReactFlowProvider>
-            <ReactFlow
-              nodes={nodes}
-              edges={edges}
-              nodeTypes={NODE_TYPES}
-              edgeTypes={EDGE_TYPES}
-              style={{ backgroundColor: 'var(--background)' }}
-              className="!bg-background"
-              nodesDraggable={false}
-              nodesConnectable={false}
-              elementsSelectable
-              zoomOnScroll
-              panOnDrag
-              fitView
-              fitViewOptions={FIT_VIEW_OPTS}
-              minZoom={0.4}
-              maxZoom={1.8}
-              attributionPosition="bottom-right"
-              onNodeClick={(_, node) => {
-                if (node.type !== 'builderNode') {
-                  return;
-                }
-                const colonIdx = node.id.indexOf(':');
-                const kind = node.id.slice(0, colonIdx) as FleetNodeRef['kind'];
-                const key = node.id.slice(colonIdx + 1);
-                onSelectNode({ kind, key });
-              }}
-              onPaneClick={() => onSelectNode(null)}
-            >
-              <Background
-                variant={BackgroundVariant.Dots}
-                gap={22}
-                size={1.25}
-                bgColor="var(--background)"
-                color="var(--border)"
-                patternClassName="opacity-60"
-              />
-              <AutoFitOnChange fitKey={fitKey} />
-              <BuilderZoomControls onPreviewYaml={onPreviewYaml} />
-            </ReactFlow>
-          </ReactFlowProvider>
-        </div>
-      )}
+        ) : (
+          <div className="h-full min-h-[420px] w-full flex-1">
+            <ReactFlowProvider>
+              <ReactFlow
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={NODE_TYPES}
+                edgeTypes={EDGE_TYPES}
+                style={{ backgroundColor: 'var(--background)' }}
+                className="!bg-background"
+                nodesDraggable={false}
+                nodesConnectable={false}
+                elementsSelectable
+                zoomOnScroll
+                panOnDrag
+                fitView
+                fitViewOptions={FIT_VIEW_OPTS}
+                minZoom={0.4}
+                maxZoom={1.8}
+                attributionPosition="bottom-right"
+                onNodeClick={(_, node) => {
+                  if (node.type !== 'builderNode') {
+                    return;
+                  }
+                  const colonIdx = node.id.indexOf(':');
+                  const kind = node.id.slice(
+                    0,
+                    colonIdx
+                  ) as FleetNodeRef['kind'];
+                  const key = node.id.slice(colonIdx + 1);
+                  onSelectNode({ kind, key });
+                }}
+                onPaneClick={() => onSelectNode(null)}
+              >
+                <Background
+                  variant={BackgroundVariant.Dots}
+                  gap={22}
+                  size={1.25}
+                  bgColor="var(--background)"
+                  color="var(--border)"
+                  patternClassName="opacity-60"
+                />
+                <AutoFitOnChange fitKey={fitKey} />
+                <BuilderZoomControls onPreviewYaml={onPreviewYaml} />
+              </ReactFlow>
+            </ReactFlowProvider>
+          </div>
+        )}
+      </div>
 
       {/* Footer extensions strip */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border bg-surface-1/80 px-4 py-1.5 text-[11px] text-muted-foreground">
@@ -634,7 +751,7 @@ export function ConfigBuilderFlowCanvas({
           )}
         </div>
         <span className="font-mono text-[10px] text-muted-foreground/80">
-          Edit extensions directly in Raw YAML mode
+          2-way sync active · edit extensions in Raw YAML
         </span>
       </div>
     </div>

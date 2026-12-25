@@ -7,6 +7,7 @@ import type {
   FleetComponentKind,
   FleetConfigurationPlatform,
 } from '@/types/fleet-config';
+import { isVisualExporterAllowed } from '../../lib/fleet-composer-egress';
 import {
   getCatalogDisplayPlatforms,
   isComponentCompatibleWithPlatform,
@@ -158,7 +159,8 @@ export function ConfigBuilderCatalogPanel({
                       const isExtension = item.kind === 'extension';
                       const isManagedLock = Boolean(item.supervisor_managed);
                       const isOtherExporter =
-                        item.kind === 'exporter' && item.type !== 'otlp_http';
+                        item.kind === 'exporter' &&
+                        !isVisualExporterAllowed(item);
                       const readOnlyRaw =
                         isExtension || isManagedLock || isOtherExporter;
 
@@ -171,7 +173,9 @@ export function ConfigBuilderCatalogPanel({
                             : isOtherExporter
                               ? 'Use Raw YAML mode for custom exporters'
                               : item.kind === 'exporter'
-                                ? 'Click to inspect managed otlp_http exporter'
+                                ? item.type === 'otlp_http'
+                                  ? 'Click to inspect managed otlp_http exporter'
+                                  : `Add ${item.type} exporter to pipeline`
                                 : item.description ||
                                   `Add ${item.type} to pipeline`;
 

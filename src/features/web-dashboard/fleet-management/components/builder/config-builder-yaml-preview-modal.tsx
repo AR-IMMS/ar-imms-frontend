@@ -86,8 +86,9 @@ export function ConfigBuilderYamlPreviewModal({
           </button>
           <button
             type="button"
+            disabled={isLoading}
             onClick={onContinueInRawYaml}
-            className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:opacity-90"
+            className="inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Code2 className="size-3.5" aria-hidden="true" />
             <span>Continue in Raw YAML</span>

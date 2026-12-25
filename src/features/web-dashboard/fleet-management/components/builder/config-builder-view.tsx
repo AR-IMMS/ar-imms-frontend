@@ -6,7 +6,6 @@ import { useFleetPermissions } from '@/hooks/fleet/use-fleet-permissions';
 import { isApiError } from '@/lib/utils/parseProblemResponse';
 import type { ConfigBuilderMode } from '../../lib/fleet-config-builder-utils';
 import { FLEET_ROUTES } from '../../lib/fleet-ui-constants';
-import { FleetConfirmDialog } from '../shared/fleet-confirm-dialog';
 import {
   FleetErrorState,
   FleetTableSkeleton,
@@ -186,6 +185,11 @@ export function ConfigBuilderView({
         {session.activeMode === 'templates' ? (
           <ConfigBuilderTemplatesPane
             platform={session.platform}
+            selectedIds={session.selectedTemplateIds}
+            paramsById={session.templateParamsById}
+            onToggleSelect={session.toggleTemplateSelection}
+            onChangeParams={session.setTemplateParams}
+            onClearSelection={session.clearTemplateSelection}
             onInstantiated={session.handleTemplateInstantiated}
           />
         ) : session.activeMode === 'yaml' ? (
@@ -226,8 +230,12 @@ export function ConfigBuilderView({
             <ConfigBuilderFlowCanvas
               graph={session.graph}
               activeSignal={session.activeSignal}
+              activePipelineId={session.activePipelineId}
+              preservedItems={session.preservedItems}
+              yamlSyncError={session.yamlSyncError}
               selectedNode={session.selectedNode}
               onSelectSignal={session.handleSelectSignal}
+              onSelectPipeline={session.handleSelectPipeline}
               onEnsurePipeline={session.handleEnsurePipeline}
               onSelectNode={session.setSelectedNode}
               onOpenTemplates={() =>
@@ -240,6 +248,7 @@ export function ConfigBuilderView({
               graph={session.graph}
               catalog={session.catalog}
               activeSignal={session.activeSignal}
+              activePipelineId={session.activePipelineId}
               selectedNode={session.selectedNode}
               platform={session.platform}
               platformCheck={session.platformCheck}
@@ -266,6 +275,7 @@ export function ConfigBuilderView({
         errorCount={session.errorCount}
         platformCompatible={session.platformCheck.compatible}
         activeMode={session.activeMode}
+        saveBlockerReason={session.saveBlockerReason}
       />
 
       {session.yamlPreview.isOpen ? (
@@ -275,22 +285,6 @@ export function ConfigBuilderView({
           error={session.yamlPreview.error}
           onClose={session.closeYamlPreview}
           onContinueInRawYaml={session.handleContinueInRawYamlFromPreview}
-        />
-      ) : null}
-
-      {session.pendingModeSwitch ? (
-        <FleetConfirmDialog
-          title="Switch away from Raw YAML?"
-          description={`Because two-way YAML-to-Visual sync is not supported, switching to ${
-            session.pendingModeSwitch === 'templates'
-              ? 'Templates'
-              : 'Visual Builder'
-          } will start from your visual draft or selected template instead of importing raw YAML edits.`}
-          confirmLabel="Switch mode"
-          tone="amber"
-          isPending={false}
-          onCancel={session.clearPendingModeSwitch}
-          onConfirm={session.handleConfirmModeSwitch}
         />
       ) : null}
     </div>

@@ -70,9 +70,16 @@ export function ConfigBuilderRawYamlPane({
   onApplySecretFix,
 }: ConfigBuilderRawYamlPaneProps) {
   const [cursorOffset, setCursorOffset] = useState(0);
+  const [selectionTarget, setSelectionTarget] = useState<{
+    offset: number;
+    nonce: number;
+  } | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewSignal, setPreviewSignal] =
     useState<FleetComposerSignal>('metrics');
+  const [previewPipelineName, setPreviewPipelineName] = useState<string | null>(
+    null
+  );
 
   const assist = useMemo(
     () => computeYamlAssist(yaml, cursorOffset, catalog),
@@ -84,16 +91,37 @@ export function ConfigBuilderRawYamlPane({
     [previewOpen, yaml]
   );
 
-  const activePreviewPipeline = useMemo(() => {
+  const highlightedSignal: FleetComposerSignal = useMemo(() => {
     if (!parsedPreview || !parsedPreview.ok) {
+      return previewSignal;
+    }
+    if (parsedPreview.data.pipelinesBySignal[previewSignal].length > 0) {
+      return previewSignal;
+    }
+    return parsedPreview.data.allPipelines[0]?.signal ?? previewSignal;
+  }, [parsedPreview, previewSignal]);
+
+  const previewPipelinesForSignal = useMemo(() => {
+    if (!parsedPreview || !parsedPreview.ok) {
+      return [];
+    }
+    return parsedPreview.data.pipelinesBySignal[highlightedSignal] ?? [];
+  }, [highlightedSignal, parsedPreview]);
+
+  const activePreviewPipeline = useMemo(() => {
+    if (previewPipelinesForSignal.length === 0) {
       return null;
     }
-    const matching = parsedPreview.data.pipelinesBySignal[previewSignal];
-    if (matching.length > 0) {
-      return matching[0];
+    if (previewPipelineName) {
+      const exact = previewPipelinesForSignal.find(
+        (p) => p.name === previewPipelineName
+      );
+      if (exact) {
+        return exact;
+      }
     }
-    return parsedPreview.data.allPipelines[0] ?? null;
-  }, [parsedPreview, previewSignal]);
+    return previewPipelinesForSignal[0];
+  }, [previewPipelineName, previewPipelinesForSignal]);
 
   const warningLines = useMemo(
     () => secretFindings.map((finding) => finding.line),
@@ -107,8 +135,13 @@ export function ConfigBuilderRawYamlPane({
   function handlePickSuggestion(suggestion: FleetYamlSuggestion) {
     const [start, end] = assist.replaceRange;
     const next = `${yaml.slice(0, start)}${suggestion.insertText}${yaml.slice(end)}`;
+    const nextOffset = start + suggestion.insertText.length;
     onChange(next);
-    setCursorOffset(start + suggestion.insertText.length);
+    setCursorOffset(nextOffset);
+    setSelectionTarget((prev) => ({
+      offset: nextOffset,
+      nonce: (prev?.nonce ?? 0) + 1,
+    }));
   }
 
   return (
@@ -157,6 +190,7 @@ export function ConfigBuilderRawYamlPane({
               warningLines={warningLines}
               errorLines={errorLines}
               jumpTarget={jumpTarget}
+              selectionTarget={selectionTarget}
               onCursorChange={setCursorOffset}
               heightClass="min-h-[320px] flex-1"
             />
@@ -175,19 +209,20 @@ export function ConfigBuilderRawYamlPane({
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Read-only Preview
                 </span>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
                   {PREVIEW_SIGNALS.map((sig) => {
                     const count = parsedPreview?.ok
                       ? parsedPreview.data.pipelinesBySignal[sig].length
                       : 0;
-                    const active =
-                      activePreviewPipeline?.signal === sig ||
-                      previewSignal === sig;
+                    const active = highlightedSignal === sig;
                     return (
                       <button
                         key={sig}
                         type="button"
-                        onClick={() => setPreviewSignal(sig)}
+                        onClick={() => {
+                          setPreviewSignal(sig);
+                          setPreviewPipelineName(null);
+                        }}
                         className={`h-6 cursor-pointer rounded border px-2 font-mono text-[10px] capitalize transition-colors ${
                           active
                             ? 'border-primary/45 bg-primary/15 text-primary'
@@ -201,6 +236,31 @@ export function ConfigBuilderRawYamlPane({
                   })}
                 </div>
               </div>
+
+              {previewPipelinesForSignal.length > 1 ? (
+                <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border/70 bg-background/60 px-3 py-1.5">
+                  {previewPipelinesForSignal.map((p) => {
+                    const active = activePreviewPipeline?.name === p.name;
+                    const shortLabel = p.name.includes('/')
+                      ? p.name.split('/').slice(1).join('/')
+                      : p.name;
+                    return (
+                      <button
+                        key={p.name}
+                        type="button"
+                        onClick={() => setPreviewPipelineName(p.name)}
+                        className={`h-5 cursor-pointer rounded px-2 font-mono text-[10px] transition-colors ${
+                          active
+                            ? 'bg-primary text-primary-foreground'
+                            : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'
+                        }`}
+                      >
+                        {shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
 
               <div className="relative h-full min-h-[220px] flex-1">
                 {!parsedPreview || !parsedPreview.ok ? (

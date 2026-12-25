@@ -193,6 +193,7 @@ interface ConfigBuilderInspectorPanelProps {
   graph: FleetComposerGraph;
   catalog: FleetCatalogComponent[];
   activeSignal: FleetComposerSignal;
+  activePipelineId: string | null;
   selectedNode: FleetNodeRef | null;
   platform: FleetConfigurationPlatform;
   platformCheck: PlatformCompatibilityResult;
@@ -206,11 +207,16 @@ interface ConfigBuilderInspectorPanelProps {
     _ref: FleetNodeRef,
     _config: Record<string, unknown>
   ) => void;
-  onToggleWire: (_signal: FleetComposerSignal, _ref: FleetNodeRef) => void;
+  onToggleWire: (
+    _signal: FleetComposerSignal,
+    _ref: FleetNodeRef,
+    _pipelineId?: string | null
+  ) => void;
   onMoveProcessor: (
     _signal: FleetComposerSignal,
     _key: string,
-    _direction: 'up' | 'down'
+    _direction: 'up' | 'down',
+    _pipelineId?: string | null
   ) => void;
   onRemoveNode: (_ref: FleetNodeRef) => void;
 }
@@ -219,6 +225,7 @@ export function ConfigBuilderInspectorPanel({
   graph,
   catalog,
   activeSignal,
+  activePipelineId,
   selectedNode,
   platform,
   platformCheck,
@@ -257,11 +264,13 @@ export function ConfigBuilderInspectorPanel({
 
   const processorKeys =
     selectedNode?.kind === 'processor'
-      ? getPipelineKeys(graph, activeSignal, 'processor')
+      ? getPipelineKeys(graph, activeSignal, 'processor', activePipelineId)
       : [];
   const processorIndex = selectedNode
     ? processorKeys.indexOf(selectedNode.key)
     : -1;
+  const activePipelineLabel =
+    activePipelineId ?? FLEET_SIGNAL_LABEL[activeSignal];
 
   return (
     <aside className="flex h-full min-h-0 w-full shrink-0 flex-col border-t border-border bg-surface-1 lg:w-[344px] lg:border-l lg:border-t-0">
@@ -323,7 +332,8 @@ export function ConfigBuilderInspectorPanel({
                 const included = getPipelineKeys(
                   graph,
                   sig,
-                  selectedNode.kind
+                  selectedNode.kind,
+                  sig === activeSignal ? activePipelineId : null
                 ).includes(selectedNode.key);
                 const compatible =
                   supportedSignals.length === 0 ||
@@ -335,7 +345,13 @@ export function ConfigBuilderInspectorPanel({
                     type="button"
                     aria-pressed={included}
                     disabled={!compatible || preventUnwire}
-                    onClick={() => onToggleWire(sig, selectedNode)}
+                    onClick={() =>
+                      onToggleWire(
+                        sig,
+                        selectedNode,
+                        sig === activeSignal ? activePipelineId : null
+                      )
+                    }
                     className={`inline-flex h-6 cursor-pointer items-center rounded border px-2 font-mono text-[10px] transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
                       included
                         ? 'border-primary/45 bg-primary/15 text-primary'
@@ -352,7 +368,7 @@ export function ConfigBuilderInspectorPanel({
             {selectedNode.kind === 'processor' && processorIndex >= 0 ? (
               <div className="flex items-center justify-between rounded-md border border-border bg-background px-2.5 py-1.5">
                 <span className="font-mono text-[11px] text-muted-foreground">
-                  {FLEET_SIGNAL_LABEL[activeSignal]} order:{' '}
+                  {activePipelineLabel} order:{' '}
                   <strong className="text-foreground">
                     #{processorIndex + 1} / {processorKeys.length}
                   </strong>
@@ -362,7 +378,12 @@ export function ConfigBuilderInspectorPanel({
                     type="button"
                     disabled={processorIndex === 0}
                     onClick={() =>
-                      onMoveProcessor(activeSignal, selectedNode.key, 'up')
+                      onMoveProcessor(
+                        activeSignal,
+                        selectedNode.key,
+                        'up',
+                        activePipelineId
+                      )
                     }
                     aria-label="Move processor earlier"
                     className="inline-flex size-6 cursor-pointer items-center justify-center rounded border border-border bg-surface-1 text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"
@@ -373,7 +394,12 @@ export function ConfigBuilderInspectorPanel({
                     type="button"
                     disabled={processorIndex === processorKeys.length - 1}
                     onClick={() =>
-                      onMoveProcessor(activeSignal, selectedNode.key, 'down')
+                      onMoveProcessor(
+                        activeSignal,
+                        selectedNode.key,
+                        'down',
+                        activePipelineId
+                      )
                     }
                     aria-label="Move processor later"
                     className="inline-flex size-6 cursor-pointer items-center justify-center rounded border border-border bg-surface-1 text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35"

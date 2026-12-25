@@ -10,6 +10,7 @@ interface ConfigBuilderBottomBarProps {
   errorCount: number;
   platformCompatible: boolean;
   activeMode: 'templates' | 'visual' | 'yaml';
+  saveBlockerReason: string | null;
 }
 
 export function ConfigBuilderBottomBar({
@@ -20,6 +21,7 @@ export function ConfigBuilderBottomBar({
   errorCount,
   platformCompatible,
   activeMode,
+  saveBlockerReason,
 }: ConfigBuilderBottomBarProps) {
   const hasErrors = errorCount > 0 || !platformCompatible;
 
@@ -70,10 +72,15 @@ export function ConfigBuilderBottomBar({
         ) : isValidated ? (
           <span className="inline-flex items-center gap-1.5 text-emerald-400 light:text-emerald-700">
             <CheckCircle2 className="size-3.5" aria-hidden="true" />
-            <span>Draft ready · 0 errors</span>
+            <span>
+              {saveBlockerReason ? saveBlockerReason : 'Draft ready · 0 errors'}
+            </span>
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1.5 text-amber">
+          <span
+            title={saveBlockerReason ?? undefined}
+            className="inline-flex items-center gap-1.5 text-amber"
+          >
             <span className="size-2 rounded-full bg-amber" aria-hidden="true" />
             <span>Needs validation</span>
           </span>

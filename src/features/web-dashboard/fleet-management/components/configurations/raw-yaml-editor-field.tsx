@@ -22,6 +22,7 @@ interface RawYamlEditorFieldProps {
   warningLines: readonly number[];
   errorLines?: readonly number[];
   jumpTarget: { line: number; nonce: number } | null;
+  selectionTarget?: { offset: number; nonce: number } | null;
   onCursorChange?: (_offset: number) => void;
   heightClass?: string;
   disabled?: boolean;
@@ -64,6 +65,7 @@ export function RawYamlEditorField({
   warningLines,
   errorLines = [],
   jumpTarget,
+  selectionTarget,
   onCursorChange,
   heightClass = 'h-72 lg:h-96',
   disabled,
@@ -99,21 +101,36 @@ export function RawYamlEditorField({
     }
     const textarea = textareaRef.current;
     const targetLines = textarea.value.split('\n');
+    const clampedLine = Math.max(
+      1,
+      Math.min(jumpTarget.line, targetLines.length)
+    );
     const offset = targetLines
-      .slice(0, jumpTarget.line - 1)
+      .slice(0, clampedLine - 1)
       .reduce((total, line) => total + line.length + 1, 0);
     textarea.focus();
     textarea.setSelectionRange(
       offset,
-      offset + (targetLines[jumpTarget.line - 1]?.length ?? 0)
+      offset + (targetLines[clampedLine - 1]?.length ?? 0)
     );
-    const nextTop = Math.max(
-      0,
-      (jumpTarget.line - 3) * FLEET_YAML_LINE_HEIGHT_PX
-    );
+    const nextTop = Math.max(0, (clampedLine - 3) * FLEET_YAML_LINE_HEIGHT_PX);
     textarea.scrollTop = nextTop;
     syncScroll(nextTop, textarea.scrollLeft);
   }, [jumpTarget]);
+
+  useEffect(() => {
+    if (!selectionTarget || !textareaRef.current) {
+      return;
+    }
+    const textarea = textareaRef.current;
+    const clampedOffset = Math.max(
+      0,
+      Math.min(selectionTarget.offset, textarea.value.length)
+    );
+    textarea.focus();
+    textarea.setSelectionRange(clampedOffset, clampedOffset);
+    setActiveLine(offsetToLineNumber(textarea.value, clampedOffset));
+  }, [selectionTarget]);
 
   function handleCursorUpdate(offset: number, text: string = value) {
     setActiveLine(offsetToLineNumber(text, offset));
