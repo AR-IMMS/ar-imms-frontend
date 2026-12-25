@@ -5,7 +5,11 @@ import type {
   FleetComposerNodeKind,
   FleetComposerSignal,
 } from '@/types/fleet-config';
-import { ensureExtensionInGraph, getNodeKey } from './fleet-composer-graph';
+import {
+  ensureExtensionInGraph,
+  getNodeKey,
+  getPipelineId,
+} from './fleet-composer-graph';
 
 export const MANAGED_EGRESS_TYPES = new Set(['otlp_http', 'otlphttp']);
 export const MANAGED_EGRESS_LOCKED_FIELDS = new Set([
@@ -31,11 +35,21 @@ export const MANAGED_EGRESS_DEFAULT_CONFIG: Record<string, unknown> = {
   },
 };
 
+const VISUAL_ALLOWED_EXPORTERS = new Set(['otlp_http', 'debug', 'nop']);
+
+/**
+ * Only locks the canonical default AR-IMMS gateway exporter (`otlp_http` with no custom name
+ * referencing `OTEL_GATEWAY_ENDPOINT` or `bearertokenauth`). Named secondary exporters like
+ * `otlp_http/secondary`, `debug`, and `nop` stay freely editable/removable.
+ */
 export function isManagedEgressNode(
   kind: FleetComposerNodeKind,
   node: Pick<FleetComposerNode, 'name' | 'type' | 'config'>
 ): boolean {
   if (kind !== 'exporter' || !MANAGED_EGRESS_TYPES.has(node.type)) {
+    return false;
+  }
+  if (node.name?.trim()) {
     return false;
   }
   const cfg = node.config ?? {};
@@ -52,9 +66,16 @@ export function isManagedEgressNode(
     authenticator === 'bearertokenauth' ||
     authenticator === 'bearertokenauth/otlp' ||
     key === 'otlp_http' ||
-    key.startsWith('otlp_http/') ||
-    key === 'otlphttp' ||
-    key.startsWith('otlphttp/')
+    key === 'otlphttp'
+  );
+}
+
+export function isVisualExporterAllowed(
+  component: Pick<FleetCatalogComponent, 'kind' | 'type'>
+): boolean {
+  return (
+    component.kind === 'exporter' &&
+    VISUAL_ALLOWED_EXPORTERS.has(component.type)
   );
 }
 
@@ -66,7 +87,8 @@ export function isExporterComponentLocked(
 
 export function ensureManagedEgressInGraph(
   graph: FleetComposerGraph,
-  preferredSignal?: FleetComposerSignal | null
+  preferredSignal?: FleetComposerSignal | null,
+  preferredPipelineId?: string | null
 ): FleetComposerGraph {
   let exporters = graph.exporters;
   let managed = exporters.find((node) => isManagedEgressNode('exporter', node));
@@ -89,8 +111,10 @@ export function ensureManagedEgressInGraph(
   const managedKey = getNodeKey(managed);
   let changed = exporters !== graph.exporters;
   const pipelines = graph.pipelines.map((pipeline) => {
-    const shouldWire =
-      pipeline.signal === preferredSignal || pipeline.exporters.length === 0;
+    const matchesTarget = preferredPipelineId
+      ? getPipelineId(pipeline) === preferredPipelineId
+      : pipeline.signal === preferredSignal;
+    const shouldWire = matchesTarget || pipeline.exporters.length === 0;
     if (!shouldWire || pipeline.exporters.includes(managedKey)) {
       return pipeline;
     }

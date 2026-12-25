@@ -6,7 +6,7 @@ import type {
   FleetComposerSignal,
 } from '@/types/fleet-config';
 import { FLEET_COMPOSER_SIGNALS } from './fleet-composer-constants';
-import { getNodeKey } from './fleet-composer-graph';
+import { getNodeKey, getPipelineId } from './fleet-composer-graph';
 import { FLEET_COMPOSER_SCHEMA_VERSION } from './fleet-constants';
 import type { FleetYamlSyntaxError } from './fleet-yaml-ast';
 
@@ -75,9 +75,25 @@ function readStringArray(value: unknown): string[] {
   );
 }
 
-function matchComposerSignal(name: string): FleetComposerSignal | null {
-  const base = name.trim().toLowerCase().split('/')[0] as FleetComposerSignal;
-  return FLEET_COMPOSER_SIGNALS.includes(base) ? base : null;
+function parsePipelineKey(
+  rawKey: string
+): { signal: FleetComposerSignal; name?: string } | null {
+  const trimmed = rawKey.trim();
+  const slashIndex = trimmed.indexOf('/');
+  const base = (
+    slashIndex === -1 ? trimmed : trimmed.slice(0, slashIndex)
+  ).toLowerCase() as FleetComposerSignal;
+  if (!FLEET_COMPOSER_SIGNALS.includes(base)) {
+    return null;
+  }
+  if (slashIndex === -1) {
+    return { signal: base };
+  }
+  const name = trimmed.slice(slashIndex + 1).trim();
+  if (!name || !/^[A-Za-z0-9._-]+$/.test(name)) {
+    return null;
+  }
+  return { signal: base, name };
 }
 
 export function hasPreservedRawBlocks(
@@ -104,28 +120,29 @@ export function describePreservedRawBlocks(
   const items: string[] = [];
   const extKeys = Object.keys(blocks.extensions ?? {});
   if (extKeys.length > 0) {
-    items.push(`Extensions preserved: ${extKeys.join(', ')}`);
+    items.push(`Extensions: ${extKeys.join(', ')}`);
   }
   const connKeys = Object.keys(blocks.connectors ?? {});
   if (connKeys.length > 0) {
-    items.push(`Connectors preserved: ${connKeys.join(', ')}`);
+    items.push(`Connectors: ${connKeys.join(', ')}`);
   }
   const svcExt = blocks.serviceExtensions ?? [];
   if (svcExt.length > 0) {
-    items.push(`Service extensions preserved: ${svcExt.join(', ')}`);
+    items.push(`Service extensions: ${svcExt.join(', ')}`);
   }
   const extraPipeKeys = Object.keys(blocks.extraPipelines ?? {});
   if (extraPipeKeys.length > 0) {
-    items.push(`Custom pipelines preserved: ${extraPipeKeys.join(', ')}`);
+    items.push(`Custom pipelines: ${extraPipeKeys.join(', ')}`);
   }
   if (Object.keys(blocks.serviceTelemetry ?? {}).length > 0) {
-    items.push('Service telemetry preserved');
+    items.push('Service telemetry');
   }
   return items;
 }
 
 /**
  * Serializes a Composer graph + preserved Raw-only blocks into normalized OTel YAML.
+ * Uses canonical `<signal>/<name>` pipeline keys so multiple bundled pipelines never collide.
  */
 export function serializeComposerToYaml(
   graph: FleetComposerGraph,
@@ -157,7 +174,7 @@ export function serializeComposerToYaml(
 
   const pipelinesRecord: Record<string, unknown> = {};
   for (const pipeline of graph.pipelines) {
-    pipelinesRecord[pipeline.signal] = {
+    pipelinesRecord[getPipelineId(pipeline)] = {
       receivers: pipeline.receivers,
       ...(pipeline.processors?.length
         ? { processors: pipeline.processors }
@@ -205,7 +222,8 @@ export function serializeComposerToYaml(
 
 /**
  * Parses OTel YAML into a Visual Composer graph while preserving Raw-only sections
- * (`extensions`, `connectors`, `service.extensions`, `service.telemetry`).
+ * (`connectors`, `service.telemetry`, undeclared `service.extensions`, invalid pipelines).
+ * Standard `extensions` and named pipelines (`metrics/<name>`) map directly into `graph`.
  */
 export function parseYamlForComposerSync(
   rawYaml: string
@@ -242,30 +260,27 @@ export function parseYamlForComposerSync(
 
   const preservedRawBlocks: FleetPreservedRawBlocks = {};
   if (
-    isPlainRecord(parsed.extensions) &&
-    Object.keys(parsed.extensions).length > 0
-  ) {
-    preservedRawBlocks.extensions = parsed.extensions;
-  }
-  if (
     isPlainRecord(parsed.connectors) &&
     Object.keys(parsed.connectors).length > 0
   ) {
     preservedRawBlocks.connectors = parsed.connectors;
   }
 
+  const extensions = parseNodesSection(parsed.extensions);
+  const declaredExtKeys = new Set(extensions.map(getNodeKey));
   const receivers = parseNodesSection(parsed.receivers);
   const processors = parseNodesSection(parsed.processors);
   const exporters = parseNodesSection(parsed.exporters);
 
   const pipelines: FleetComposerPipeline[] = [];
-  const usedSignals = new Set<FleetComposerSignal>();
+  const usedPipelineIds = new Set<string>();
   const extraPipelines: Record<string, unknown> = {};
 
   if (isPlainRecord(parsed.service)) {
     const svcExt = readStringArray(parsed.service.extensions);
-    if (svcExt.length > 0) {
-      preservedRawBlocks.serviceExtensions = svcExt;
+    const extraSvcExt = svcExt.filter((extKey) => !declaredExtKeys.has(extKey));
+    if (extraSvcExt.length > 0) {
+      preservedRawBlocks.serviceExtensions = extraSvcExt;
     }
     if (
       isPlainRecord(parsed.service.telemetry) &&
@@ -277,20 +292,22 @@ export function parseYamlForComposerSync(
       for (const [pipelineKey, pipelineDef] of Object.entries(
         parsed.service.pipelines
       )) {
-        const signal = matchComposerSignal(pipelineKey);
-        const exactName = pipelineKey.trim().toLowerCase() === signal;
-        if (
-          !signal ||
-          !exactName ||
-          usedSignals.has(signal) ||
-          !isPlainRecord(pipelineDef)
-        ) {
+        const parsedKey = parsePipelineKey(pipelineKey);
+        if (!parsedKey || !isPlainRecord(pipelineDef)) {
           extraPipelines[pipelineKey] = pipelineDef;
           continue;
         }
-        usedSignals.add(signal);
+        const id = parsedKey.name
+          ? `${parsedKey.signal}/${parsedKey.name}`
+          : parsedKey.signal;
+        if (usedPipelineIds.has(id)) {
+          extraPipelines[pipelineKey] = pipelineDef;
+          continue;
+        }
+        usedPipelineIds.add(id);
         pipelines.push({
-          signal,
+          signal: parsedKey.signal,
+          ...(parsedKey.name ? { name: parsedKey.name } : {}),
           receivers: readStringArray(pipelineDef.receivers),
           processors: readStringArray(pipelineDef.processors),
           exporters: readStringArray(pipelineDef.exporters),
@@ -308,6 +325,7 @@ export function parseYamlForComposerSync(
     data: {
       graph: {
         schema_version: FLEET_COMPOSER_SCHEMA_VERSION,
+        ...(extensions.length > 0 ? { extensions } : {}),
         receivers,
         processors,
         exporters,

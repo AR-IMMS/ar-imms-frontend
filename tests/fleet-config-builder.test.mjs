@@ -19,12 +19,27 @@ const {
   addGraphNode,
   createEmptyComposerGraph,
   getNodeKey,
+  getPipelineId,
+  getPipelineKeys,
+  isGraphDeployable,
   moveProcessorInPipeline,
+  toggleNodeInPipeline,
 } = await import(
   '../src/features/web-dashboard/fleet-management/lib/fleet-composer-graph.ts'
 );
-const { ensureManagedEgressInGraph, isManagedEgressNode } = await import(
+const {
+  ensureManagedEgressInGraph,
+  isManagedEgressNode,
+  isVisualExporterAllowed,
+} = await import(
   '../src/features/web-dashboard/fleet-management/lib/fleet-composer-egress.ts'
+);
+const {
+  hasPreservedRawBlocks,
+  parseYamlForComposerSync,
+  serializeComposerToYaml,
+} = await import(
+  '../src/features/web-dashboard/fleet-management/lib/fleet-composer-yaml-sync.ts'
 );
 const {
   checkPlatformCompatibility,
@@ -213,4 +228,129 @@ test('extractReferencedEnvVars, formatComposerNodeSummaryLines, and sanitizeComp
 
   const refs = extractComponentRefsFromGraph(sanitized);
   assert.equal(refs.length, 3);
+});
+
+test('parseYamlForComposerSync and serializeComposerToYaml round-trip extensions and named pipelines', () => {
+  const yaml = `
+extensions:
+  bearertokenauth/otlp:
+    filename: \${env:AR_IMMS_OTLP_TOKEN_FILE}
+  file_storage/checkpoints:
+    directory: /var/lib/otel/checkpoints
+receivers:
+  host_metrics:
+    collection_interval: 30s
+  docker_stats:
+    endpoint: unix:///var/run/docker.sock
+processors:
+  memory_limiter:
+    limit_mib: 256
+  batch:
+    timeout: 5s
+exporters:
+  otlp_http:
+    endpoint: https://\${env:OTEL_GATEWAY_ENDPOINT}
+    auth:
+      authenticator: bearertokenauth/otlp
+  debug:
+    verbosity: basic
+service:
+  extensions:
+    - bearertokenauth/otlp
+    - file_storage/checkpoints
+  pipelines:
+    metrics/host-metrics-otlp:
+      receivers: [host_metrics]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http]
+    metrics/docker-stats-otlp:
+      receivers: [docker_stats]
+      processors: [batch]
+      exporters: [otlp_http]
+`;
+
+  const parsed = parseYamlForComposerSync(yaml);
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+
+  assert.equal(hasPreservedRawBlocks(parsed.data.preservedRawBlocks), false);
+  assert.equal(parsed.data.graph.extensions?.length, 2);
+  assert.equal(parsed.data.graph.pipelines.length, 2);
+  assert.equal(
+    getPipelineId(parsed.data.graph.pipelines[0]),
+    'metrics/host-metrics-otlp'
+  );
+  assert.equal(
+    getPipelineId(parsed.data.graph.pipelines[1]),
+    'metrics/docker-stats-otlp'
+  );
+
+  const reserialized = serializeComposerToYaml(
+    parsed.data.graph,
+    parsed.data.preservedRawBlocks
+  );
+  assert.match(reserialized, /metrics\/host-metrics-otlp:/);
+  assert.match(reserialized, /metrics\/docker-stats-otlp:/);
+  assert.match(reserialized, /bearertokenauth\/otlp:/);
+  assert.match(reserialized, /file_storage\/checkpoints:/);
+
+  // Scoped mutation only touches the targeted named pipeline
+  const toggled = toggleNodeInPipeline(
+    parsed.data.graph,
+    'metrics',
+    { kind: 'exporter', key: 'debug' },
+    'metrics/docker-stats-otlp'
+  );
+  assert.deepEqual(
+    getPipelineKeys(toggled, 'metrics', 'exporter', 'metrics/host-metrics-otlp'),
+    ['otlp_http']
+  );
+  assert.deepEqual(
+    getPipelineKeys(toggled, 'metrics', 'exporter', 'metrics/docker-stats-otlp'),
+    ['otlp_http', 'debug']
+  );
+});
+
+test('isGraphDeployable matches compiler.go and managed egress lock ignores debug/named exporters', () => {
+  const incomplete = {
+    ...createEmptyComposerGraph(),
+    receivers: [{ type: 'host_metrics' }],
+    exporters: [{ type: 'otlp_http' }],
+    pipelines: [
+      { signal: 'metrics', receivers: ['host_metrics'], exporters: ['otlp_http'] },
+      { signal: 'logs', receivers: [], exporters: ['otlp_http'] },
+    ],
+  };
+  assert.equal(isGraphDeployable(incomplete), false);
+
+  const complete = {
+    ...incomplete,
+    pipelines: [incomplete.pipelines[0]],
+  };
+  assert.equal(isGraphDeployable(complete), true);
+
+  assert.equal(
+    isManagedEgressNode('exporter', {
+      type: 'otlp_http',
+      config: { auth: { authenticator: 'bearertokenauth/otlp' } },
+    }),
+    true
+  );
+  assert.equal(
+    isManagedEgressNode('exporter', {
+      type: 'otlp_http',
+      name: 'secondary',
+      config: { endpoint: 'https://other.example.com' },
+    }),
+    false
+  );
+  assert.equal(isManagedEgressNode('exporter', { type: 'debug' }), false);
+  assert.equal(
+    isVisualExporterAllowed({ kind: 'exporter', type: 'debug' }),
+    true
+  );
+  assert.equal(
+    isVisualExporterAllowed({ kind: 'exporter', type: 'otlp_grpc' }),
+    false
+  );
 });
