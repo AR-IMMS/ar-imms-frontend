@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   useCreateFleetConfigurationMutation,
@@ -11,6 +11,7 @@ import {
 import {
   useFleetCatalogComponentsQuery,
   useFleetConfigurationQuery,
+  useFleetTemplateListQuery,
 } from '@/hooks/fleet/use-fleet-config-queries';
 import { isApiError } from '@/lib/utils/parseProblemResponse';
 import type {
@@ -26,6 +27,7 @@ import { FLEET_COMPOSER_SIGNALS } from '../../../lib/fleet-composer-constants';
 import {
   ensureManagedEgressInGraph,
   isManagedEgressNode,
+  isVisualExporterAllowed,
   MANAGED_EGRESS_LOCKED_FIELDS,
 } from '../../../lib/fleet-composer-egress';
 import {
@@ -33,8 +35,10 @@ import {
   addGraphPipeline,
   countGraphNodes,
   createEmptyComposerGraph,
+  findPipeline,
   getGraphNodes,
   getNodeKey,
+  getPipelineId,
   getPipelineKeys,
   isGraphDeployable,
   moveProcessorInPipeline,
@@ -44,7 +48,13 @@ import {
   updateGraphNodeConfig,
   type FleetNodeRef,
 } from '../../../lib/fleet-composer-graph';
-import { serializeComposerToYaml } from '../../../lib/fleet-composer-yaml-sync';
+import {
+  describePreservedRawBlocks,
+  hasPreservedRawBlocks,
+  parseYamlForComposerSync,
+  serializeComposerToYaml,
+  type FleetPreservedRawBlocks,
+} from '../../../lib/fleet-composer-yaml-sync';
 import {
   checkPlatformCompatibility,
   extractComponentRefsFromGraph,
@@ -54,11 +64,16 @@ import {
   sanitizeComposerGraphForApi,
   type ConfigBuilderMode,
 } from '../../../lib/fleet-config-builder-utils';
+import { FLEET_TEMPLATES_PAGE_LIMIT } from '../../../lib/fleet-constants';
+import {
+  FLEET_STACK_MAX_SELECTION,
+  matchesPlatformFilter,
+} from '../../../lib/fleet-stack-builder-utils';
 import { FLEET_ROUTES } from '../../../lib/fleet-ui-constants';
 import {
-  replaceSecretFindingWithEnv,
   findYamlSecretFindings,
   inspectYamlSyntax,
+  replaceSecretFindingWithEnv,
   type FleetSecretFinding,
 } from '../../../lib/fleet-yaml-ast';
 
@@ -113,6 +128,9 @@ export function useConfigBuilderSession({
 
   const catalogQuery = useFleetCatalogComponentsQuery();
   const catalog = catalogQuery.data?.data.items ?? EMPTY_CATALOG;
+  const templatesQuery = useFleetTemplateListQuery({
+    limit: FLEET_TEMPLATES_PAGE_LIMIT,
+  });
 
   const editConfigQuery = useFleetConfigurationQuery(
     configId ?? '',
@@ -129,7 +147,8 @@ export function useConfigBuilderSession({
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [platform, setPlatform] = useState<FleetConfigurationPlatform>('linux');
+  const [platform, setPlatformState] =
+    useState<FleetConfigurationPlatform>('linux');
   const [changeNote, setChangeNote] = useState('');
   const [activeMode, setActiveMode] = useState<ConfigBuilderMode>(() => {
     if (isEdit || cloneFromConfigId) {
@@ -142,12 +161,22 @@ export function useConfigBuilderSession({
   const [graph, setGraph] = useState<FleetComposerGraph>(() =>
     createEmptyComposerGraph()
   );
+  const [preservedBlocks, setPreservedBlocks] =
+    useState<FleetPreservedRawBlocks>({});
   const [activeSignal, setActiveSignal] =
     useState<FleetComposerSignal>('metrics');
+  const [activePipelineId, setActivePipelineId] = useState<string | null>(null);
   const [selectedNode, setSelectedNode] = useState<FleetNodeRef | null>(null);
 
   const [rawYaml, setRawYaml] = useState('');
   const [rawDirty, setRawDirty] = useState(false);
+  const [yamlSyncError, setYamlSyncError] = useState<string | null>(null);
+
+  // Lifted template bundle selection so switching tabs keeps choices & OS change prunes invalid ones.
+  const [selectedTemplateIds, setSelectedTemplateIds] = useState<string[]>([]);
+  const [templateParamsById, setTemplateParamsById] = useState<
+    Record<string, Record<string, unknown>>
+  >({});
 
   const [validatedFingerprint, setValidatedFingerprint] = useState<
     string | null
@@ -162,7 +191,6 @@ export function useConfigBuilderSession({
   const [validationDiagnostics, setValidationDiagnostics] = useState<string[]>(
     []
   );
-  const [lastDryRunYaml, setLastDryRunYaml] = useState('');
   const [lastValidateMode, setLastValidateMode] = useState<
     'visual' | 'yaml' | null
   >(null);
@@ -170,14 +198,14 @@ export function useConfigBuilderSession({
     boolean | null
   >(null);
 
-  const [pendingModeSwitch, setPendingModeSwitch] =
-    useState<ConfigBuilderMode | null>(null);
   const [yamlPreview, setYamlPreview] = useState<YamlPreviewState>({
     isOpen: false,
     yaml: '',
     isLoading: false,
     error: null,
   });
+  const previewRequestIdRef = useRef(0);
+
   const [deduplicatedNotice, setDeduplicatedNotice] =
     useState<DeduplicatedNotice | null>(null);
   const [jumpTarget, setJumpTarget] = useState<{
@@ -191,11 +219,14 @@ export function useConfigBuilderSession({
   const createConfigMutation = useCreateFleetConfigurationMutation();
   const createRevisionMutation = useCreateFleetConfigurationRevisionMutation();
 
-  // Hydrate initial state once during render when Edit or Clone source loads.
+  // Hydrate BOTH rawYaml and visual graph immediately when Edit or Clone source loads.
   if (loadedConfig && hydratedId !== loadedConfig.config_id) {
+    const initialYaml = loadedConfig.latest_revision.raw_yaml;
+    const synced = parseYamlForComposerSync(initialYaml);
+
     setHydratedId(loadedConfig.config_id);
-    setPlatform(loadedConfig.platform);
-    setRawYaml(loadedConfig.latest_revision.raw_yaml);
+    setPlatformState(loadedConfig.platform);
+    setRawYaml(initialYaml);
     setRawDirty(false);
     setValidatedFingerprint(null);
     setValidationResult(undefined);
@@ -205,19 +236,44 @@ export function useConfigBuilderSession({
     setLastValidateMode(null);
     setLastValidateSucceeded(null);
 
+    if (synced.ok) {
+      setGraph(synced.data.graph);
+      setPreservedBlocks(synced.data.preservedRawBlocks);
+      setYamlSyncError(null);
+      const firstPipeline = synced.data.graph.pipelines[0];
+      if (firstPipeline) {
+        setActiveSignal(firstPipeline.signal);
+        setActivePipelineId(getPipelineId(firstPipeline));
+      } else {
+        setActivePipelineId(null);
+      }
+    } else {
+      setGraph(createEmptyComposerGraph());
+      setPreservedBlocks({});
+      setYamlSyncError(synced.error);
+      setActivePipelineId(null);
+    }
+
     if (isEdit) {
       setName(loadedConfig.name);
       setDescription(loadedConfig.description ?? '');
-      setActiveMode('yaml');
+      const openVisual =
+        loadedConfig.latest_revision.source === 'COMPOSER' &&
+        synced.ok &&
+        !hasPreservedRawBlocks(synced.data.preservedRawBlocks);
+      setActiveMode(openVisual ? 'visual' : 'yaml');
     } else {
       setName(`${loadedConfig.name}-copy`);
       setDescription(loadedConfig.description ?? '');
       setChangeNote(`Cloned from ${loadedConfig.name}`);
-      setActiveMode('yaml');
+      setActiveMode(
+        synced.ok && !hasPreservedRawBlocks(synced.data.preservedRawBlocks)
+          ? 'visual'
+          : 'yaml'
+      );
     }
   }
 
-  // Clear ephemeral catalog toast notice after a short delay.
   useEffect(() => {
     if (!catalogNotice) {
       return;
@@ -226,23 +282,23 @@ export function useConfigBuilderSession({
     return () => window.clearTimeout(timer);
   }, [catalogNotice]);
 
-  const effectiveSaveMode: 'visual' | 'yaml' =
-    activeMode === 'yaml' ? 'yaml' : 'visual';
-
-  const serializedVisualYaml = useMemo(
-    () => serializeComposerToYaml(graph),
-    [graph]
+  const preservedItems = useMemo(
+    () => describePreservedRawBlocks(preservedBlocks),
+    [preservedBlocks]
   );
+  const hasPreserved = hasPreservedRawBlocks(preservedBlocks);
 
-  const effectiveYaml =
-    activeMode === 'yaml' ? rawYaml : serializedVisualYaml || lastDryRunYaml;
+  const effectiveSaveMode: 'visual' | 'yaml' =
+    activeMode === 'yaml' || hasPreserved ? 'yaml' : 'visual';
+
+  const effectiveYaml = rawYaml;
 
   const currentFingerprint = useMemo(() => {
     if (effectiveSaveMode === 'yaml') {
-      return `yaml|${rawYaml}`;
+      return `yaml|${platform}|${rawYaml}`;
     }
-    return `visual|${JSON.stringify(sanitizeComposerGraphForApi(graph))}`;
-  }, [effectiveSaveMode, graph, rawYaml]);
+    return `visual|${platform}|${JSON.stringify(sanitizeComposerGraphForApi(graph))}`;
+  }, [effectiveSaveMode, graph, platform, rawYaml]);
 
   const isValidated =
     validatedFingerprint !== null &&
@@ -263,11 +319,18 @@ export function useConfigBuilderSession({
     if (isValidated && validatedComponents.length > 0) {
       return validatedComponents;
     }
-    if (activeMode === 'yaml') {
+    if (activeMode === 'yaml' || hasPreserved) {
       return extractComponentRefsFromYaml(rawYaml);
     }
     return extractComponentRefsFromGraph(graph);
-  }, [activeMode, graph, isValidated, rawYaml, validatedComponents]);
+  }, [
+    activeMode,
+    graph,
+    hasPreserved,
+    isValidated,
+    rawYaml,
+    validatedComponents,
+  ]);
 
   const platformCheck = useMemo(
     () => checkPlatformCompatibility(liveComponents, platform, catalog),
@@ -287,11 +350,7 @@ export function useConfigBuilderSession({
       return false;
     }
     if (isEdit) {
-      return (
-        rawDirty ||
-        changeNote.trim().length > 0 ||
-        (activeMode === 'visual' && countGraphNodes(graph) > 0)
-      );
+      return rawDirty || changeNote.trim().length > 0;
     }
     return (
       name.trim().length > 0 ||
@@ -299,7 +358,6 @@ export function useConfigBuilderSession({
       countGraphNodes(graph) > 0
     );
   }, [
-    activeMode,
     changeNote,
     createConfigMutation.isSuccess,
     createRevisionMutation.isSuccess,
@@ -322,27 +380,100 @@ export function useConfigBuilderSession({
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [isDirty]);
 
+  const resetValidationState = useCallback(() => {
+    setValidatedFingerprint(null);
+    setValidationResult(undefined);
+    setValidationDiagnostics([]);
+    setLastValidateSucceeded(null);
+    setDeduplicatedNotice(null);
+  }, []);
+
+  /** Single write path for every visual mutation — keeps `rawYaml` immediately in sync. */
+  const commitVisualGraph = useCallback(
+    (
+      nextGraph: FleetComposerGraph,
+      nextPreserved?: FleetPreservedRawBlocks
+    ) => {
+      const targetPreserved = nextPreserved ?? preservedBlocks;
+      setGraph(nextGraph);
+      if (nextPreserved) {
+        setPreservedBlocks(nextPreserved);
+      }
+      setRawYaml(serializeComposerToYaml(nextGraph, targetPreserved));
+      setRawDirty(true);
+      setYamlSyncError(null);
+      resetValidationState();
+    },
+    [preservedBlocks, resetValidationState]
+  );
+
+  const handlePlatformChange = useCallback(
+    (nextPlatform: FleetConfigurationPlatform) => {
+      setPlatformState(nextPlatform);
+      resetValidationState();
+      const templates = templatesQuery.data?.data ?? [];
+      if (templates.length > 0) {
+        const byId = new Map(templates.map((t) => [t.template_id, t]));
+        setSelectedTemplateIds((prev) =>
+          prev.filter((id) => {
+            const tpl = byId.get(id);
+            return !tpl || matchesPlatformFilter(tpl.platforms, nextPlatform);
+          })
+        );
+      }
+    },
+    [resetValidationState, templatesQuery.data?.data]
+  );
+
+  const toggleTemplateSelection = useCallback((templateId: string) => {
+    setSelectedTemplateIds((prev) => {
+      if (prev.includes(templateId)) {
+        return prev.filter((id) => id !== templateId);
+      }
+      if (prev.length >= FLEET_STACK_MAX_SELECTION) {
+        return prev;
+      }
+      return [...prev, templateId];
+    });
+  }, []);
+
+  const setTemplateParams = useCallback(
+    (templateId: string, next: Record<string, unknown>) => {
+      setTemplateParamsById((prev) => ({ ...prev, [templateId]: next }));
+    },
+    []
+  );
+
+  const clearTemplateSelection = useCallback(() => {
+    setSelectedTemplateIds([]);
+  }, []);
+
   const isValidating =
     dryRunMutation.isPending || validateRawMutation.isPending;
   const isSaving =
     createConfigMutation.isPending || createRevisionMutation.isPending;
 
   const canValidate = useMemo(() => {
-    if (isValidating || isSaving) {
+    if (isValidating || isSaving || activeMode === 'templates') {
       return false;
     }
-    if (activeMode === 'templates') {
-      return false;
-    }
-    if (activeMode === 'yaml') {
+    if (effectiveSaveMode === 'yaml') {
       return syntaxErrors.length === 0 && rawYaml.trim().length > 0;
     }
     return isGraphDeployable(graph);
-  }, [activeMode, graph, isSaving, isValidating, rawYaml, syntaxErrors.length]);
+  }, [
+    activeMode,
+    effectiveSaveMode,
+    graph,
+    isSaving,
+    isValidating,
+    rawYaml,
+    syntaxErrors.length,
+  ]);
 
   const saveBlockerReason = useMemo(() => {
     if (activeMode === 'templates') {
-      return 'Instantiate a template or switch to Visual Builder / Raw YAML first.';
+      return 'Instantiate selected template(s) or switch to Visual Builder / Raw YAML.';
     }
     if (!isEdit && name.trim().length === 0) {
       return 'Enter a configuration name before saving.';
@@ -385,11 +516,21 @@ export function useConfigBuilderSession({
         );
         return;
       }
-      if (component.kind === 'exporter') {
+      if (
+        component.kind === 'exporter' &&
+        !isVisualExporterAllowed(component)
+      ) {
+        setCatalogNotice(
+          `Use Raw YAML mode to configure ${component.type} exporter.`
+        );
+        return;
+      }
+
+      if (component.kind === 'exporter' && component.type === 'otlp_http') {
         const existingManaged = graph.exporters.find((node) =>
           isManagedEgressNode('exporter', node)
         );
-        if (component.type === 'otlp_http' && existingManaged) {
+        if (existingManaged) {
           setSelectedNode({
             kind: 'exporter',
             key: getNodeKey(existingManaged),
@@ -397,24 +538,40 @@ export function useConfigBuilderSession({
           setCatalogNotice('Selected managed otlp_http exporter.');
           return;
         }
-        setCatalogNotice(
-          'Managed otlp_http egress is auto-wired. Use Raw YAML for custom exporters.'
-        );
-        return;
       }
 
       const targetSignal = pickCompatibleSignal(component, activeSignal);
-      const base = addGraphPipeline(graph, targetSignal);
-      const result = addGraphNode(base, component, targetSignal);
+      const currentTargetPipeline = findPipeline(
+        graph,
+        targetSignal,
+        targetSignal === activeSignal ? activePipelineId : null
+      );
+      const targetPipelineId = currentTargetPipeline
+        ? getPipelineId(currentTargetPipeline)
+        : targetSignal;
+
+      const base = currentTargetPipeline
+        ? graph
+        : addGraphPipeline(graph, targetSignal);
+      const result = addGraphNode(
+        base,
+        component,
+        targetSignal,
+        targetPipelineId
+      );
       if (!result) {
         return;
       }
 
-      const nextGraph = ensureManagedEgressInGraph(result.graph, targetSignal);
-      setGraph(nextGraph);
+      const nextGraph = ensureManagedEgressInGraph(
+        result.graph,
+        targetSignal,
+        targetPipelineId
+      );
+      commitVisualGraph(nextGraph);
       setActiveSignal(targetSignal);
+      setActivePipelineId(targetPipelineId);
       setSelectedNode(result.ref);
-      setDeduplicatedNotice(null);
 
       if (targetSignal !== activeSignal) {
         setCatalogNotice(
@@ -422,182 +579,203 @@ export function useConfigBuilderSession({
         );
       }
     },
-    [activeSignal, graph, platform]
+    [activePipelineId, activeSignal, commitVisualGraph, graph, platform]
   );
 
-  const handleSelectSignal = useCallback((signal: FleetComposerSignal) => {
-    setActiveSignal(signal);
+  const handleSelectSignal = useCallback(
+    (signal: FleetComposerSignal) => {
+      setActiveSignal(signal);
+      const first = findPipeline(graph, signal, null);
+      setActivePipelineId(first ? getPipelineId(first) : null);
+    },
+    [graph]
+  );
+
+  const handleSelectPipeline = useCallback((pipelineId: string) => {
+    setActivePipelineId(pipelineId);
+    const slash = pipelineId.indexOf('/');
+    const sig = (
+      slash === -1 ? pipelineId : pipelineId.slice(0, slash)
+    ) as FleetComposerSignal;
+    if (FLEET_COMPOSER_SIGNALS.includes(sig)) {
+      setActiveSignal(sig);
+    }
   }, []);
 
-  const handleEnsurePipeline = useCallback((signal: FleetComposerSignal) => {
-    setGraph((current) =>
-      ensureManagedEgressInGraph(addGraphPipeline(current, signal), signal)
-    );
-    setActiveSignal(signal);
-  }, []);
+  const handleEnsurePipeline = useCallback(
+    (signal: FleetComposerSignal) => {
+      const next = ensureManagedEgressInGraph(
+        addGraphPipeline(graph, signal),
+        signal,
+        signal
+      );
+      commitVisualGraph(next);
+      setActiveSignal(signal);
+      const created = findPipeline(next, signal, null);
+      setActivePipelineId(created ? getPipelineId(created) : signal);
+    },
+    [commitVisualGraph, graph]
+  );
 
-  const handleRemovePipeline = useCallback((signal: FleetComposerSignal) => {
-    setGraph((current) => removeGraphPipeline(current, signal));
-    setSelectedNode(null);
-  }, []);
+  const handleRemovePipeline = useCallback(
+    (signal: FleetComposerSignal, pipelineId?: string | null) => {
+      const next = removeGraphPipeline(graph, signal, pipelineId);
+      commitVisualGraph(next);
+      setSelectedNode(null);
+      const fallback = findPipeline(next, signal, null);
+      setActivePipelineId(fallback ? getPipelineId(fallback) : null);
+    },
+    [commitVisualGraph, graph]
+  );
 
   const handleConfigChange = useCallback(
     (ref: FleetNodeRef, nextConfig: Record<string, unknown>) => {
-      setGraph((current) => {
-        const existing = findGraphNode(current, ref);
-        if (existing && isManagedEgressNode(ref.kind, existing)) {
-          const guarded = { ...nextConfig };
-          for (const key of MANAGED_EGRESS_LOCKED_FIELDS) {
-            if (existing.config && key in existing.config) {
-              guarded[key] = existing.config[key];
-            } else {
-              delete guarded[key];
-            }
+      const existing = findGraphNode(graph, ref);
+      let nextGraph: FleetComposerGraph;
+      if (existing && isManagedEgressNode(ref.kind, existing)) {
+        const guarded = { ...nextConfig };
+        for (const key of MANAGED_EGRESS_LOCKED_FIELDS) {
+          if (existing.config && key in existing.config) {
+            guarded[key] = existing.config[key];
+          } else {
+            delete guarded[key];
           }
-          return updateGraphNodeConfig(current, ref, guarded);
         }
-        return updateGraphNodeConfig(current, ref, nextConfig);
-      });
+        nextGraph = updateGraphNodeConfig(graph, ref, guarded);
+      } else {
+        nextGraph = updateGraphNodeConfig(graph, ref, nextConfig);
+      }
+      commitVisualGraph(nextGraph);
     },
-    []
+    [commitVisualGraph, graph]
   );
 
   const handleToggleWire = useCallback(
-    (signal: FleetComposerSignal, ref: FleetNodeRef) => {
-      setGraph((current) => {
-        const existing = findGraphNode(current, ref);
-        if (
-          existing &&
-          isManagedEgressNode(ref.kind, existing) &&
-          getPipelineKeys(current, signal, ref.kind).includes(ref.key)
-        ) {
-          return current;
-        }
-        const withPipeline = addGraphPipeline(current, signal);
-        return toggleNodeInPipeline(withPipeline, signal, ref);
-      });
+    (
+      signal: FleetComposerSignal,
+      ref: FleetNodeRef,
+      pipelineId?: string | null
+    ) => {
+      const target = findPipeline(graph, signal, pipelineId);
+      const targetId = target ? getPipelineId(target) : signal;
+      const existing = findGraphNode(graph, ref);
+      if (
+        existing &&
+        isManagedEgressNode(ref.kind, existing) &&
+        getPipelineKeys(graph, signal, ref.kind, targetId).includes(ref.key)
+      ) {
+        return;
+      }
+      const withPipeline = target
+        ? graph
+        : ensureManagedEgressInGraph(
+            addGraphPipeline(graph, signal),
+            signal,
+            signal
+          );
+      commitVisualGraph(
+        toggleNodeInPipeline(withPipeline, signal, ref, targetId)
+      );
     },
-    []
+    [commitVisualGraph, graph]
   );
 
   const handleMoveProcessor = useCallback(
-    (signal: FleetComposerSignal, key: string, direction: 'up' | 'down') => {
-      setGraph((current) =>
-        moveProcessorInPipeline(current, signal, key, direction)
+    (
+      signal: FleetComposerSignal,
+      key: string,
+      direction: 'up' | 'down',
+      pipelineId?: string | null
+    ) => {
+      commitVisualGraph(
+        moveProcessorInPipeline(graph, signal, key, direction, pipelineId)
       );
     },
-    []
+    [commitVisualGraph, graph]
   );
 
-  const handleRemoveNode = useCallback((ref: FleetNodeRef) => {
-    setGraph((current) => {
-      const existing = findGraphNode(current, ref);
+  const handleRemoveNode = useCallback(
+    (ref: FleetNodeRef) => {
+      const existing = findGraphNode(graph, ref);
       if (existing && isManagedEgressNode(ref.kind, existing)) {
-        return current;
+        return;
       }
-      return removeGraphNode(current, ref);
-    });
-    setSelectedNode((prev) =>
-      prev && prev.kind === ref.kind && prev.key === ref.key ? null : prev
-    );
-  }, []);
+      commitVisualGraph(removeGraphNode(graph, ref));
+      setSelectedNode((prev) =>
+        prev && prev.kind === ref.kind && prev.key === ref.key ? null : prev
+      );
+    },
+    [commitVisualGraph, graph]
+  );
 
   const handleTemplateInstantiated = useCallback(
     (result: FleetTemplateInstantiateResult) => {
-      setGraph(result.draft_json);
+      const parsedPreview = parseYamlForComposerSync(result.raw_yaml_preview);
+      const nextGraph = parsedPreview.ok
+        ? parsedPreview.data.graph
+        : result.draft_json;
+      const nextPreserved = parsedPreview.ok
+        ? parsedPreview.data.preservedRawBlocks
+        : {};
+
+      setGraph(nextGraph);
+      setPreservedBlocks(nextPreserved);
       setRawYaml(result.raw_yaml_preview);
-      setRawDirty(false);
-      setLastDryRunYaml(result.raw_yaml_preview);
+      setRawDirty(true);
+      setYamlSyncError(null);
       setValidatedComponents(result.required_components ?? []);
       setValidatedEnvVars(result.referenced_env_vars ?? []);
-      setValidationDiagnostics([]);
-      setValidationResult(undefined);
-      setValidatedFingerprint(null);
-      setLastValidateSucceeded(null);
-      setDeduplicatedNotice(null);
+      resetValidationState();
       setSelectedNode(null);
-      const firstSignal = result.draft_json.pipelines?.[0]?.signal ?? 'metrics';
-      setActiveSignal(firstSignal);
+
+      const firstPipeline = nextGraph.pipelines[0];
+      if (firstPipeline) {
+        setActiveSignal(firstPipeline.signal);
+        setActivePipelineId(getPipelineId(firstPipeline));
+      } else {
+        setActivePipelineId(null);
+      }
+
       setActiveMode('visual');
       dryRunMutation.reset();
       validateRawMutation.reset();
     },
-    [dryRunMutation, validateRawMutation]
+    [dryRunMutation, resetValidationState, validateRawMutation]
   );
-
-  const applyOneWaySwitchToYaml = useCallback(async () => {
-    const candidate = lastDryRunYaml || serializedVisualYaml;
-    if (isGraphDeployable(graph)) {
-      try {
-        const compiled = await dryRunMutation.mutateAsync({
-          composer_json: sanitizeComposerGraphForApi(graph),
-        });
-        setLastDryRunYaml(compiled.data.raw_yaml);
-        setRawYaml(compiled.data.raw_yaml);
-        setValidatedComponents(compiled.data.required_components);
-        setValidatedEnvVars(compiled.data.referenced_env_vars ?? []);
-        setValidationDiagnostics(compiled.data.diagnostics ?? []);
-        setRawDirty(false);
-        setActiveMode('yaml');
-        return;
-      } catch {
-        // Fall through to local serialized YAML preview so user is never blocked.
-      }
-    }
-    if (candidate) {
-      setRawYaml(candidate);
-    }
-    setRawDirty(false);
-    setActiveMode('yaml');
-  }, [dryRunMutation, graph, lastDryRunYaml, serializedVisualYaml]);
 
   const handleRequestModeSwitch = useCallback(
     (target: ConfigBuilderMode) => {
       if (target === activeMode) {
         return;
       }
-      if (activeMode === 'yaml' && target !== 'yaml') {
-        if (isEdit || rawDirty) {
-          setPendingModeSwitch(target);
-          return;
-        }
-      }
-      if (activeMode === 'visual' && target === 'yaml') {
-        if (countGraphNodes(graph) > 0) {
-          void applyOneWaySwitchToYaml();
-          return;
-        }
-      }
       setActiveMode(target);
     },
-    [activeMode, applyOneWaySwitchToYaml, graph, isEdit, rawDirty]
+    [activeMode]
   );
 
-  const handleConfirmModeSwitch = useCallback(() => {
-    if (!pendingModeSwitch) {
-      return;
-    }
-    setActiveMode(pendingModeSwitch);
-    setPendingModeSwitch(null);
-    setValidatedFingerprint(null);
-    setLastValidateSucceeded(null);
-  }, [pendingModeSwitch]);
-
   const handleOpenYamlPreview = useCallback(async () => {
+    const requestId = ++previewRequestIdRef.current;
+    const localPreview =
+      rawYaml || serializeComposerToYaml(graph, preservedBlocks);
+
     setYamlPreview({
       isOpen: true,
-      yaml: serializedVisualYaml || lastDryRunYaml,
-      isLoading: isGraphDeployable(graph),
+      yaml: localPreview,
+      isLoading: effectiveSaveMode === 'visual' && isGraphDeployable(graph),
       error: null,
     });
-    if (!isGraphDeployable(graph)) {
+
+    if (effectiveSaveMode !== 'visual' || !isGraphDeployable(graph)) {
       return;
     }
+
     try {
       const compiled = await dryRunMutation.mutateAsync({
         composer_json: sanitizeComposerGraphForApi(graph),
       });
-      setLastDryRunYaml(compiled.data.raw_yaml);
+      if (previewRequestIdRef.current !== requestId) {
+        return;
+      }
       setValidatedComponents(compiled.data.required_components);
       setValidatedEnvVars(compiled.data.referenced_env_vars ?? []);
       setValidationDiagnostics(compiled.data.diagnostics ?? []);
@@ -608,36 +786,78 @@ export function useConfigBuilderSession({
         error: null,
       });
     } catch (error) {
+      if (previewRequestIdRef.current !== requestId) {
+        return;
+      }
       setYamlPreview({
         isOpen: true,
-        yaml: serializedVisualYaml,
+        yaml: localPreview,
         isLoading: false,
         error: isApiError(error)
           ? error.message
           : 'Unable to compile YAML preview with backend.',
       });
     }
-  }, [dryRunMutation, graph, lastDryRunYaml, serializedVisualYaml]);
+  }, [dryRunMutation, effectiveSaveMode, graph, preservedBlocks, rawYaml]);
+
+  const closeYamlPreview = useCallback(() => {
+    previewRequestIdRef.current += 1;
+    setYamlPreview((prev) => ({ ...prev, isOpen: false, isLoading: false }));
+  }, []);
 
   const handleContinueInRawYamlFromPreview = useCallback(() => {
-    if (yamlPreview.yaml) {
-      setRawYaml(yamlPreview.yaml);
-      setRawDirty(false);
-    }
-    setYamlPreview((prev) => ({ ...prev, isOpen: false }));
+    previewRequestIdRef.current += 1;
+    setYamlPreview((prev) => ({ ...prev, isOpen: false, isLoading: false }));
     setActiveMode('yaml');
-  }, [yamlPreview.yaml]);
-
-  const handleRawYamlChange = useCallback((next: string) => {
-    setRawYaml(next);
-    setRawDirty(true);
-    setDeduplicatedNotice(null);
   }, []);
 
-  const handleApplySecretFix = useCallback((finding: FleetSecretFinding) => {
-    setRawYaml((current) => replaceSecretFindingWithEnv(current, finding));
-    setRawDirty(true);
-  }, []);
+  /** Default 2-way sync: Raw YAML edits immediately parse into Visual without overwriting comments/formatting. */
+  const handleRawYamlChange = useCallback(
+    (nextYaml: string) => {
+      setRawYaml(nextYaml);
+      setRawDirty(true);
+      resetValidationState();
+
+      if (!nextYaml.trim()) {
+        setGraph(createEmptyComposerGraph());
+        setPreservedBlocks({});
+        setYamlSyncError(null);
+        setActivePipelineId(null);
+        setSelectedNode(null);
+        return;
+      }
+
+      const synced = parseYamlForComposerSync(nextYaml);
+      if (synced.ok) {
+        setGraph(synced.data.graph);
+        setPreservedBlocks(synced.data.preservedRawBlocks);
+        setYamlSyncError(null);
+        const currentPipeline = findPipeline(
+          synced.data.graph,
+          activeSignal,
+          activePipelineId
+        );
+        if (currentPipeline) {
+          setActivePipelineId(getPipelineId(currentPipeline));
+        } else if (synced.data.graph.pipelines[0]) {
+          setActiveSignal(synced.data.graph.pipelines[0].signal);
+          setActivePipelineId(getPipelineId(synced.data.graph.pipelines[0]));
+        } else {
+          setActivePipelineId(null);
+        }
+      } else {
+        setYamlSyncError(synced.error);
+      }
+    },
+    [activePipelineId, activeSignal, resetValidationState]
+  );
+
+  const handleApplySecretFix = useCallback(
+    (finding: FleetSecretFinding) => {
+      handleRawYamlChange(replaceSecretFindingWithEnv(rawYaml, finding));
+    },
+    [handleRawYamlChange, rawYaml]
+  );
 
   const handleJumpToLine = useCallback((line: number) => {
     setJumpTarget((prev) => ({ line, nonce: (prev?.nonce ?? 0) + 1 }));
@@ -651,9 +871,9 @@ export function useConfigBuilderSession({
     createRevisionMutation.reset();
     setDeduplicatedNotice(null);
 
-    if (activeMode === 'yaml') {
+    if (effectiveSaveMode === 'yaml') {
       const submittedYaml = rawYaml;
-      const submittedFingerprint = `yaml|${submittedYaml}`;
+      const submittedFingerprint = `yaml|${platform}|${submittedYaml}`;
       setLastValidateMode('yaml');
       validateRawMutation.mutate(
         { raw_yaml: submittedYaml },
@@ -676,13 +896,12 @@ export function useConfigBuilderSession({
     }
 
     const sanitized = sanitizeComposerGraphForApi(graph);
-    const submittedFingerprint = `visual|${JSON.stringify(sanitized)}`;
+    const submittedFingerprint = `visual|${platform}|${JSON.stringify(sanitized)}`;
     setLastValidateMode('visual');
     dryRunMutation.mutate(
       { composer_json: sanitized },
       {
         onSuccess: ({ data }) => {
-          setLastDryRunYaml(data.raw_yaml);
           setValidationResult({
             valid: data.valid,
             required_components: data.required_components,
@@ -702,12 +921,13 @@ export function useConfigBuilderSession({
       }
     );
   }, [
-    activeMode,
     canValidate,
     createConfigMutation,
     createRevisionMutation,
     dryRunMutation,
+    effectiveSaveMode,
     graph,
+    platform,
     rawYaml,
     validateRawMutation,
   ]);
@@ -824,19 +1044,20 @@ export function useConfigBuilderSession({
     description,
     setDescription,
     platform,
-    setPlatform,
+    setPlatform: handlePlatformChange,
     changeNote,
     setChangeNote,
     activeMode,
     handleRequestModeSwitch,
-    pendingModeSwitch,
-    clearPendingModeSwitch: () => setPendingModeSwitch(null),
-    handleConfirmModeSwitch,
     graph,
+    preservedItems,
+    yamlSyncError,
     activeSignal,
+    activePipelineId,
     selectedNode,
     setSelectedNode,
     handleSelectSignal,
+    handleSelectPipeline,
     handleEnsurePipeline,
     handleRemovePipeline,
     handleAddComponent,
@@ -844,6 +1065,11 @@ export function useConfigBuilderSession({
     handleToggleWire,
     handleMoveProcessor,
     handleRemoveNode,
+    selectedTemplateIds,
+    templateParamsById,
+    toggleTemplateSelection,
+    setTemplateParams,
+    clearTemplateSelection,
     handleTemplateInstantiated,
     rawYaml,
     handleRawYamlChange,
@@ -851,8 +1077,7 @@ export function useConfigBuilderSession({
     jumpTarget,
     handleJumpToLine,
     yamlPreview,
-    closeYamlPreview: () =>
-      setYamlPreview((prev) => ({ ...prev, isOpen: false })),
+    closeYamlPreview,
     handleOpenYamlPreview,
     handleContinueInRawYamlFromPreview,
     validationResult,
