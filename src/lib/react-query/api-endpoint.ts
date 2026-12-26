@@ -191,6 +191,11 @@ export const FLEET_CONFIG_ENDPOINTS = {
   INSTANTIATE_TEMPLATE: (templateId: string) =>
     `/api/v1/fleet/templates/${encodeURIComponent(templateId)}/instantiate`,
   COMPOSER_COMPILE: '/api/v1/fleet/composer/compile',
+  CONFIGURATIONS: '/api/v1/fleet/configurations',
+  CONFIGURATION_BY_ID: (configId: string) =>
+    `/api/v1/fleet/configurations/${encodeURIComponent(configId)}`,
+  CONFIGURATION_REVISIONS: (configId: string) =>
+    `/api/v1/fleet/configurations/${encodeURIComponent(configId)}/revisions`,
   REVISIONS: '/api/v1/fleet/revisions',
   REVISION_BY_ID: (revisionId: string) =>
     `/api/v1/fleet/revisions/${encodeURIComponent(revisionId)}`,
@@ -204,6 +209,12 @@ export const FLEET_CONFIG_ENDPOINTS = {
   DEPLOYMENTS: '/api/v1/fleet/deployments',
   DEPLOYMENT_BY_ID: (deploymentId: string) =>
     `/api/v1/fleet/deployments/${encodeURIComponent(deploymentId)}`,
+  DEPLOYMENT_TARGETS: (deploymentId: string) =>
+    `/api/v1/fleet/deployments/${encodeURIComponent(deploymentId)}/targets`,
+  DEPLOYMENT_RESUME: (deploymentId: string) =>
+    `/api/v1/fleet/deployments/${encodeURIComponent(deploymentId)}/resume`,
+  DEPLOYMENT_CANCEL: (deploymentId: string) =>
+    `/api/v1/fleet/deployments/${encodeURIComponent(deploymentId)}/cancel`,
   DEPLOYMENT_TARGET_ROLLBACK: (deploymentId: string, agentId: string) =>
     `/api/v1/fleet/deployments/${encodeURIComponent(deploymentId)}/targets/${encodeURIComponent(agentId)}/rollback`,
   POLICIES: '/api/v1/fleet/policies',

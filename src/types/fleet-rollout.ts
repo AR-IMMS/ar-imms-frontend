@@ -51,6 +51,7 @@ export type FleetDeploymentStatus =
   | 'SCHEDULED'
   | 'PAUSED'
   | 'ROLLED_BACK'
+  | 'CANCELLED'
   | 'UNSPECIFIED';
 
 export type FleetDeploymentTargetState =
@@ -71,21 +72,31 @@ export interface FleetDeploymentSummaryCounts {
 
 export interface FleetDeploymentListParams extends FleetCursorParams {
   status?: FleetDeploymentStatus | (string & {});
+  config_id?: string;
+  revision_id?: string;
+}
+
+export interface FleetDeploymentTargetListParams extends FleetCursorParams {
+  wave_index?: number;
+  state?: FleetDeploymentTargetState | (string & {});
+  assignment_state?: FleetDeploymentTargetAssignmentState | (string & {});
 }
 
 export interface FleetDeploymentSummary {
   deployment_id: string;
+  config_id?: string | null;
   revision_id: string;
+  revision_version?: number | null;
   revision_hash?: string;
   force_override?: boolean;
   strategy?: FleetRolloutStrategy | (string & {});
-  canary_percent?: number;
-  scheduled_at?: string;
+  canary_percent?: number | null;
+  scheduled_at?: string | null;
   current_wave?: number;
   total_waves?: number;
   auto_rollback?: boolean;
-  paused_reason?: string;
-  total_targets: number;
+  paused_reason?: string | null;
+  total_targets?: number;
   status: FleetDeploymentStatus | (string & {});
   summary?: Partial<FleetDeploymentSummaryCounts>;
   created_by?: string;
@@ -96,31 +107,36 @@ export interface FleetDeploymentSummary {
 
 export interface FleetDeploymentTarget {
   agent_id: string;
+  hostname?: string | null;
   managed_by?: FleetManagedBy | (string & {});
   state: FleetDeploymentTargetState | (string & {});
-  assignment_state?: FleetDeploymentTargetAssignmentState | (string & {});
-  skip_reason?: string;
+  assignment_state?:
+    FleetDeploymentTargetAssignmentState | (string & {}) | null;
+  skip_reason?: string | null;
+  can_rollback?: boolean;
   previous_revision_id?: string;
-  last_error?: string;
+  last_error?: string | null;
   wave_index?: number;
   updated_at?: string;
 }
 
 export interface FleetDeploymentDetail {
   deployment_id: string;
+  config_id?: string | null;
   revision_id: string;
+  revision_version?: number | null;
   revision_hash?: string;
   force_override?: boolean;
   strategy?: FleetRolloutStrategy | (string & {});
-  canary_percent?: number;
-  scheduled_at?: string;
+  canary_percent?: number | null;
+  scheduled_at?: string | null;
   current_wave?: number;
   total_waves?: number;
   auto_rollback?: boolean;
-  paused_reason?: string;
+  paused_reason?: string | null;
   status: FleetDeploymentStatus | (string & {});
   summary?: Partial<FleetDeploymentSummaryCounts>;
-  targets: FleetDeploymentTarget[];
+  targets?: FleetDeploymentTarget[];
   created_by?: string;
   created_at?: string;
   updated_at?: string;

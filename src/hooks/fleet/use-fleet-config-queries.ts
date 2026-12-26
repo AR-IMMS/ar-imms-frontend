@@ -13,10 +13,12 @@ import type {
   FleetAgentAuditListParams,
   FleetAuditListParams,
   FleetCatalogListParams,
+  FleetConfigurationListParams,
   FleetDiagnosticsParams,
   FleetRevisionListParams,
   FleetTemplateListParams,
 } from '@/types/fleet-config';
+import type { FleetCursorParams } from '@/types/fleet-inventory';
 
 export * from './use-fleet-rollout-queries';
 
@@ -64,6 +66,50 @@ export function useInfiniteFleetTemplateListQuery(
       lastPage.pagination.next_cursor ?? undefined,
     enabled,
     staleTime: FLEET_DEFAULT_STALE_TIME_MS,
+  });
+}
+
+export function useFleetConfigurationListQuery(
+  params: FleetConfigurationListParams = {},
+  enabled = true
+) {
+  return useQuery({
+    queryKey: queryKeys.fleetConfig.configurations.list(params),
+    queryFn: () => fleetConfigService.listConfigurations(params),
+    enabled,
+    staleTime: FLEET_DEFAULT_STALE_TIME_MS,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useFleetConfigurationQuery(configId: string, enabled = true) {
+  const normalizedConfigId = configId.trim();
+
+  return useQuery({
+    queryKey: queryKeys.fleetConfig.configurations.detail(normalizedConfigId),
+    queryFn: () => fleetConfigService.getConfiguration(normalizedConfigId),
+    enabled: Boolean(enabled && normalizedConfigId),
+    staleTime: FLEET_DEFAULT_STALE_TIME_MS,
+  });
+}
+
+export function useFleetConfigurationRevisionsQuery(
+  configId: string,
+  params: FleetCursorParams = {},
+  enabled = true
+) {
+  const normalizedConfigId = configId.trim();
+
+  return useQuery({
+    queryKey: queryKeys.fleetConfig.configurations.revisions(
+      normalizedConfigId,
+      params
+    ),
+    queryFn: () =>
+      fleetConfigService.listConfigurationRevisions(normalizedConfigId, params),
+    enabled: Boolean(enabled && normalizedConfigId),
+    staleTime: FLEET_DEFAULT_STALE_TIME_MS,
+    placeholderData: keepPreviousData,
   });
 }
 

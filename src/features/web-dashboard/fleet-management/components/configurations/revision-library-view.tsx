@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FileCode2, GitCompareArrows, Layers } from 'lucide-react';
 import { useFleetPermissions } from '@/hooks/fleet/use-fleet-permissions';
-import type { FleetRevisionSummary } from '@/types/fleet-config';
+import type { FleetConfigurationSummary } from '@/types/fleet-config';
 import { useFleetStore } from '../../hooks/useFleetStore';
 import { FLEET_ROUTES } from '../../lib/fleet-ui-constants';
 import { VisualComposerModal } from '../composer/visual-composer-modal';
@@ -32,8 +32,8 @@ export default function RevisionLibraryView() {
 
   const library = useRevisionLibrary(canReadFleet);
 
-  function handleBulkDeploy(revision: FleetRevisionSummary) {
-    setSelectedDeployRevisionId(revision.revision_id);
+  function handleBulkDeploy(config: FleetConfigurationSummary) {
+    setSelectedDeployRevisionId(config.latest_revision_id);
     router.push(FLEET_ROUTES.deployments);
   }
 
@@ -89,9 +89,15 @@ export default function RevisionLibraryView() {
           <>
             <div className="shrink-0 space-y-3">
               <RevisionLibraryFilters
+                platform={library.platform}
                 source={library.source}
                 searchValue={library.searchValue}
                 isExactLookup={library.isExactUuidLookup}
+                onPlatformChange={(next) => {
+                  library.setPlatform(next);
+                  library.pagination.reset();
+                  setSelectedRevisionId(null);
+                }}
                 onSourceChange={(next) => {
                   library.setSource(next);
                   library.pagination.reset();
@@ -99,6 +105,7 @@ export default function RevisionLibraryView() {
                 }}
                 onSearchChange={(val) => {
                   library.setSearchValue(val);
+                  library.pagination.reset();
                   setSelectedRevisionId(null);
                 }}
               />
@@ -115,7 +122,7 @@ export default function RevisionLibraryView() {
 
             <div className="flex flex-1 min-h-0 flex-col">
               <RevisionLibraryTable
-                revisions={library.visibleRevisions}
+                configurations={library.visibleConfigurations}
                 selectedRevisionId={selectedRevisionId}
                 cloningId={library.cloningId}
                 isLoading={library.tableLoading}
@@ -125,12 +132,12 @@ export default function RevisionLibraryView() {
                 canWriteConfig={canWriteFleetConfig}
                 canDeploy={canExecuteRollout}
                 onRetry={library.retry}
-                onSelect={(id) =>
-                  setSelectedRevisionId(selectedRevisionId === id ? null : id)
+                onSelect={(configId) =>
+                  router.push(FLEET_ROUTES.configurationDetail(configId))
                 }
-                onClone={(rev) => void library.handleCloneRaw(rev)}
-                onCloneToComposer={(rev) =>
-                  void library.handleCloneToComposer(rev)
+                onClone={(cfg) => void library.handleCloneRaw(cfg)}
+                onCloneToComposer={(cfg) =>
+                  void library.handleCloneToComposer(cfg)
                 }
                 onDeploy={handleBulkDeploy}
                 onCreate={() => openRawYamlModal()}
@@ -141,7 +148,7 @@ export default function RevisionLibraryView() {
               <div className="shrink-0">
                 <FleetCursorPagination
                   pageIndex={library.pagination.pageIndex}
-                  itemCount={library.visibleRevisions.length}
+                  itemCount={library.visibleConfigurations.length}
                   hasPrevious={library.pagination.hasPrevious}
                   nextCursor={library.pagination.nextCursor}
                   canQuery={canReadFleet}
@@ -169,8 +176,12 @@ export default function RevisionLibraryView() {
 
       {compareOpen && canReadFleet ? (
         <RevisionCompareModal
-          initialBaseId={library.visibleRevisions[1]?.revision_id ?? ''}
-          initialTargetId={library.visibleRevisions[0]?.revision_id ?? ''}
+          initialBaseId={
+            library.visibleConfigurations[1]?.latest_revision_id ?? ''
+          }
+          initialTargetId={
+            library.visibleConfigurations[0]?.latest_revision_id ?? ''
+          }
           onClose={() => setCompareOpen(false)}
         />
       ) : null}

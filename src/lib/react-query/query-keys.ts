@@ -16,7 +16,9 @@ import type {
   FleetAgentAuditListParams,
   FleetAuditListParams,
   FleetCatalogListParams,
+  FleetConfigurationListParams,
   FleetDeploymentListParams,
+  FleetDeploymentTargetListParams,
   FleetDiagnosticsParams,
   FleetPolicyListParams,
   FleetRevisionListParams,
@@ -193,6 +195,22 @@ export const queryKeys = {
       list: (params: FleetTemplateListParams = {}) =>
         ['fleet-config', 'templates', 'list', params] as const,
     },
+    configurations: {
+      all: ['fleet-config', 'configurations'] as const,
+      list: (params: FleetConfigurationListParams = {}) =>
+        ['fleet-config', 'configurations', 'list', params] as const,
+      detail: (configId: string) =>
+        ['fleet-config', 'configurations', 'detail', configId] as const,
+      revisions: (configId: string, params: FleetRevisionListParams = {}) =>
+        [
+          'fleet-config',
+          'configurations',
+          'detail',
+          configId,
+          'revisions',
+          params,
+        ] as const,
+    },
     revisions: {
       all: ['fleet-config', 'revisions'] as const,
       list: (params: FleetRevisionListParams = {}) =>
@@ -211,6 +229,18 @@ export const queryKeys = {
         ['fleet-config', 'deployments', 'list', params] as const,
       detail: (deploymentId: string) =>
         ['fleet-config', 'deployments', 'detail', deploymentId] as const,
+      targets: (
+        deploymentId: string,
+        params: FleetDeploymentTargetListParams = {}
+      ) =>
+        [
+          'fleet-config',
+          'deployments',
+          'detail',
+          deploymentId,
+          'targets',
+          params,
+        ] as const,
     },
     policies: {
       all: ['fleet-config', 'policies'] as const,

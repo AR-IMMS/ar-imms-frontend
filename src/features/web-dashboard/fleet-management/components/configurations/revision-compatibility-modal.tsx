@@ -10,11 +10,15 @@ import {
 } from '@/hooks/fleet/use-fleet-inventory-queries';
 import { isApiError } from '@/lib/utils/parseProblemResponse';
 import { fleetInventoryService } from '@/services/fleet-inventory/fleet-inventory-service';
-import type { FleetRevision } from '@/types/fleet-config';
+import type {
+  FleetConfigurationPlatform,
+  FleetRevision,
+} from '@/types/fleet-config';
 import type {
   FleetAgent,
   FleetCompatibilityCheckResult,
 } from '@/types/fleet-inventory';
+import { FLEET_OS_LABEL } from '../../lib/fleet-constants';
 import { FLEET_SEARCH_DEBOUNCE_MS } from '../../lib/fleet-ui-constants';
 import { formatComponentRef } from '../../lib/fleet-utils';
 import { AgentCompatibilityHeaderBadge } from '../agent-detail/agent-compatibility-card';
@@ -33,12 +37,14 @@ type CheckRowState =
   | { status: 'error'; error: string };
 
 interface RevisionCompatibilityModalProps {
-  revision: FleetRevision;
+  revision: Pick<FleetRevision, 'revision_id' | 'required_components'>;
+  platformFilter?: FleetConfigurationPlatform;
   onClose: () => void;
 }
 
 export function RevisionCompatibilityModal({
   revision,
+  platformFilter,
   onClose,
 }: RevisionCompatibilityModalProps) {
   const [searchValue, setSearchValue] = useState('');
@@ -54,7 +60,12 @@ export function RevisionCompatibilityModal({
   }, [searchValue]);
 
   const agentsQuery = useFleetAgentListQuery(
-    { limit: COMPAT_AGENT_LIST_LIMIT },
+    {
+      limit: COMPAT_AGENT_LIST_LIMIT,
+      ...(platformFilter
+        ? { os: platformFilter, trust_status: 'ACTIVE' as const }
+        : {}),
+    },
     true
   );
   const agents = useMemo(
@@ -73,6 +84,20 @@ export function RevisionCompatibilityModal({
     Boolean(exactAgentId) && !hasExactInList
   );
 
+  const excludedExactReason = useMemo(() => {
+    if (!platformFilter || !exactAgentQuery.data?.data || hasExactInList) {
+      return null;
+    }
+    const candidate = exactAgentQuery.data.data;
+    if (candidate.trust_status !== 'ACTIVE') {
+      return `Agent ${candidate.agent_id.slice(0, 8)} is excluded because its trust status is ${candidate.trust_status}.`;
+    }
+    if (candidate.os?.toLowerCase() !== platformFilter) {
+      return `Agent ${candidate.agent_id.slice(0, 8)} is excluded because its OS (${candidate.os ?? 'unknown'}) does not match ${FLEET_OS_LABEL[platformFilter]}.`;
+    }
+    return null;
+  }, [exactAgentQuery.data?.data, hasExactInList, platformFilter]);
+
   const visibleAgents: FleetAgent[] = useMemo(() => {
     const term = debouncedSearch.toLowerCase();
     const listMatches = term
@@ -83,11 +108,17 @@ export function RevisionCompatibilityModal({
         )
       : agents;
 
-    if (exactAgentQuery.data?.data && !hasExactInList) {
+    if (exactAgentQuery.data?.data && !hasExactInList && !excludedExactReason) {
       return [exactAgentQuery.data.data, ...listMatches];
     }
     return listMatches;
-  }, [agents, debouncedSearch, exactAgentQuery.data?.data, hasExactInList]);
+  }, [
+    agents,
+    debouncedSearch,
+    exactAgentQuery.data?.data,
+    excludedExactReason,
+    hasExactInList,
+  ]);
 
   async function handleCheckAgent(agentId: string) {
     setChecks((prev) => ({ ...prev, [agentId]: { status: 'pending' } }));
@@ -132,7 +163,21 @@ export function RevisionCompatibilityModal({
             </span>{' '}
             required components
           </span>
+          {platformFilter ? (
+            <span className="inline-flex items-center rounded border border-primary/35 bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-medium text-primary">
+              Filtered: {FLEET_OS_LABEL[platformFilter]} · Active agents only
+            </span>
+          ) : null}
         </div>
+
+        {excludedExactReason ? (
+          <p
+            role="note"
+            className="rounded-md border border-amber/35 bg-amber/10 px-3 py-2 text-xs text-amber"
+          >
+            {excludedExactReason}
+          </p>
+        ) : null}
 
         <div className="relative">
           <Search

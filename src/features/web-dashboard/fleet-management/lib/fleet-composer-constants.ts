@@ -13,8 +13,10 @@ export const FLEET_REVISION_SOURCE_LABEL: Record<FleetRevisionSource, string> =
 
 export const FLEET_REVISION_SOURCE_STYLES: Record<FleetRevisionSource, string> =
   {
-    COMPOSER: 'border-primary/35 bg-primary/10 text-primary',
-    RAW_YAML: 'border-border bg-surface-2 text-foreground',
+    COMPOSER:
+      'border-indigo-400/35 bg-indigo-500/15 text-indigo-300 light:border-indigo-600/30 light:bg-indigo-500/10 light:text-indigo-700',
+    RAW_YAML:
+      'border-sky-500/30 bg-sky-500/12 text-sky-300 light:border-sky-600/30 light:bg-sky-500/10 light:text-sky-700',
   };
 
 export const FLEET_REVISION_SOURCE_OPTIONS: ReadonlyArray<{

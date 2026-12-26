@@ -131,15 +131,94 @@ export interface FleetComposeDryRunResponse {
   diagnostics?: string[];
 }
 
+export type FleetConfigurationPlatform = 'linux' | 'windows';
+
+/** Returned by paginated `GET /api/v1/fleet/configurations`. */
+export interface FleetConfigurationSummary {
+  config_id: string;
+  name: string;
+  description: string | null;
+  platform: FleetConfigurationPlatform;
+  latest_version: number;
+  latest_revision_id: string;
+  latest_revision_sha256: string;
+  latest_source: FleetRevisionSource;
+  latest_required_components: FleetComponentRef[];
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FleetConfigurationRevisionSummary {
+  revision_id: string;
+  config_id: string;
+  version: number;
+  sha256: string;
+  required_components: FleetComponentRef[];
+  source: FleetRevisionSource;
+  status: FleetRevisionStatus;
+  change_note: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export interface FleetConfigurationRevisionDetail extends FleetConfigurationRevisionSummary {
+  raw_yaml: string;
+  referenced_env_vars: string[];
+  deduplicated?: boolean;
+}
+
+export interface FleetConfigurationDetail {
+  config_id: string;
+  name: string;
+  description: string | null;
+  platform: FleetConfigurationPlatform;
+  latest_version: number;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  latest_revision: FleetConfigurationRevisionDetail;
+}
+
+export interface FleetConfigurationListParams extends FleetCursorParams {
+  platform?: FleetConfigurationPlatform;
+  source?: FleetRevisionSource;
+  search?: string;
+}
+
+export interface FleetCreateConfigurationRequest {
+  name: string;
+  description?: string;
+  platform: FleetConfigurationPlatform;
+  change_note?: string;
+  raw_yaml?: string;
+  composer_json?: FleetComposerGraph | string;
+}
+
+export interface FleetUpdateConfigurationRequest {
+  name?: string;
+  description?: string | null;
+}
+
+export interface FleetCreateConfigurationRevisionRequest {
+  raw_yaml?: string;
+  composer_json?: FleetComposerGraph | string;
+  change_note?: string;
+}
+
 /** Returned by paginated `GET /api/v1/fleet/revisions` (omits `raw_yaml`). */
 export interface FleetRevisionSummary {
   revision_id: string;
+  config_id?: string | null;
+  version?: number | null;
+  name?: string | null;
   sha256: string;
   required_components: FleetComponentRef[];
   referenced_env_vars?: string[];
   source?: FleetRevisionSource;
   status: FleetRevisionStatus;
-  description?: string;
+  description?: string | null;
+  change_note?: string | null;
   created_by?: string;
   created_at?: string;
   deduplicated?: boolean;
