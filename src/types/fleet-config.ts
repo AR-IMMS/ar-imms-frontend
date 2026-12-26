@@ -41,7 +41,13 @@ export interface FleetJsonSchema {
 export type FleetPlatform = 'linux' | 'windows' | (string & {});
 
 export type FleetTemplateStack =
-  'redis' | 'postgresql' | 'docker' | 'host' | 'application' | (string & {});
+  | 'redis'
+  | 'postgresql'
+  | 'mongodb'
+  | 'docker'
+  | 'host'
+  | 'application'
+  | (string & {});
 
 export interface FleetCatalogComponent {
   kind: FleetComponentKind;
@@ -79,13 +85,14 @@ export interface FleetTemplateInstantiateRequest {
 }
 
 export interface FleetComposerNode {
-  id?: string;
+  name?: string;
   type: string;
   config?: Record<string, unknown>;
 }
 
 export interface FleetComposerPipeline {
   signal: FleetComposerSignal;
+  name?: string;
   receivers: string[];
   processors?: string[];
   exporters: string[];
@@ -93,6 +100,7 @@ export interface FleetComposerPipeline {
 
 export interface FleetComposerGraph {
   schema_version: FleetComposerSchemaVersion;
+  extensions?: FleetComposerNode[];
   receivers: FleetComposerNode[];
   processors?: FleetComposerNode[];
   exporters: FleetComposerNode[];

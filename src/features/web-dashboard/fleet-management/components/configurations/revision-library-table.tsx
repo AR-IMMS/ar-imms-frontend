@@ -7,7 +7,6 @@ import {
   Eye,
   FileCode2,
   Hash,
-  Layers,
   Loader2,
   MoreVertical,
   Rocket,
@@ -112,7 +111,6 @@ interface RevisionLibraryTableProps {
   onRetry: () => void;
   onSelect: (_configId: string) => void;
   onClone: (_config: FleetConfigurationSummary) => void;
-  onCloneToComposer: (_config: FleetConfigurationSummary) => void;
   onDeploy: (_config: FleetConfigurationSummary) => void;
   onCreate: () => void;
 }
@@ -130,7 +128,6 @@ export function RevisionLibraryTable({
   onRetry,
   onSelect,
   onClone,
-  onCloneToComposer,
   onDeploy,
   onCreate,
 }: RevisionLibraryTableProps) {
@@ -305,11 +302,7 @@ export function RevisionLibraryTable({
                           <button
                             type="button"
                             disabled={isCloning}
-                            onClick={() =>
-                              config.latest_source === 'COMPOSER'
-                                ? onCloneToComposer(config)
-                                : onClone(config)
-                            }
+                            onClick={() => onClone(config)}
                             className={ROW_ACTION_BUTTON}
                           >
                             {isCloning ? (
@@ -365,30 +358,17 @@ export function RevisionLibraryTable({
                                 <span>View details</span>
                               </DropdownMenu.Item>
                               {canWriteConfig ? (
-                                <>
-                                  <DropdownMenu.Item
-                                    disabled={isCloning}
-                                    className={MENU_ITEM_CLASS}
-                                    onSelect={() => onCloneToComposer(config)}
-                                  >
-                                    <Layers
-                                      className="size-3.5 text-muted-foreground"
-                                      aria-hidden="true"
-                                    />
-                                    <span>Clone to Visual Composer</span>
-                                  </DropdownMenu.Item>
-                                  <DropdownMenu.Item
-                                    disabled={isCloning}
-                                    className={MENU_ITEM_CLASS}
-                                    onSelect={() => onClone(config)}
-                                  >
-                                    <FileCode2
-                                      className="size-3.5 text-muted-foreground"
-                                      aria-hidden="true"
-                                    />
-                                    <span>Clone to Raw YAML</span>
-                                  </DropdownMenu.Item>
-                                </>
+                                <DropdownMenu.Item
+                                  disabled={isCloning}
+                                  className={MENU_ITEM_CLASS}
+                                  onSelect={() => onClone(config)}
+                                >
+                                  <Copy
+                                    className="size-3.5 text-muted-foreground"
+                                    aria-hidden="true"
+                                  />
+                                  <span>Clone as New Config</span>
+                                </DropdownMenu.Item>
                               ) : null}
                               <DropdownMenu.Separator className="my-1 h-px bg-border" />
                               <DropdownMenu.Item

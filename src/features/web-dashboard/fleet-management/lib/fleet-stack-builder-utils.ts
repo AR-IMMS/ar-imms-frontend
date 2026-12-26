@@ -14,6 +14,7 @@ const STACK_ORDER: readonly FleetTemplateStack[] = [
   'host',
   'redis',
   'postgresql',
+  'mongodb',
   'docker',
   'application',
 ];
@@ -22,6 +23,7 @@ export const STACK_GROUP_LABEL: Record<string, string> = {
   host: 'Host',
   redis: 'Redis',
   postgresql: 'PostgreSQL',
+  mongodb: 'MongoDB',
   docker: 'Docker',
   application: 'Application',
 };
