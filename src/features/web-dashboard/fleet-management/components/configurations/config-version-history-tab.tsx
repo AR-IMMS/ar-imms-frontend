@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useFleetConfigurationRevisionsQuery } from '@/hooks/fleet/use-fleet-config-queries';
+import { useCursorPagination } from '../../hooks/useCursorPagination';
 import { FLEET_REVISIONS_PAGE_LIMIT } from '../../lib/fleet-constants';
 import { formatFleetTimestamp } from '../../lib/fleet-ui-constants';
 import { FleetActorIdentity } from '../shared/fleet-actor-identity';
@@ -88,29 +89,15 @@ export function ConfigVersionHistoryTab({
   onCompareRevision,
   onDeployRevision,
 }: ConfigVersionHistoryTabProps) {
-  const [cursor, setCursor] = useState<string | undefined>(undefined);
-  const [history, setHistory] = useState<Array<string | undefined>>([]);
+  const pagination = useCursorPagination();
 
   const revisionsQuery = useFleetConfigurationRevisionsQuery(configId, {
     limit: FLEET_REVISIONS_PAGE_LIMIT,
-    ...(cursor ? { cursor } : {}),
+    ...(pagination.cursor ? { cursor: pagination.cursor } : {}),
   });
 
   const revisions = revisionsQuery.data?.data ?? [];
   const nextCursor = revisionsQuery.data?.pagination.next_cursor ?? null;
-
-  function goToNext() {
-    if (!nextCursor) return;
-    setHistory((prev) => [...prev, cursor]);
-    setCursor(nextCursor);
-  }
-
-  function goToPrevious() {
-    if (history.length === 0) return;
-    const prevCursor = history[history.length - 1];
-    setHistory((prev) => prev.slice(0, -1));
-    setCursor(prevCursor);
-  }
 
   return (
     <div className="space-y-3">
@@ -253,16 +240,17 @@ export function ConfigVersionHistoryTab({
       </div>
 
       <FleetCursorPagination
-        pageIndex={history.length}
+        pageIndex={pagination.pageIndex}
         itemCount={revisions.length}
-        hasPrevious={history.length > 0}
+        hasPrevious={pagination.hasPrevious}
         nextCursor={nextCursor}
         canQuery
+        itemLabel={{ singular: 'version', plural: 'versions' }}
         isLoading={revisionsQuery.isLoading}
         isFetching={revisionsQuery.isFetching}
         isError={revisionsQuery.isError}
-        onPrevious={goToPrevious}
-        onNext={goToNext}
+        onPrevious={pagination.goToPrevious}
+        onNext={() => pagination.goToNext(nextCursor)}
       />
     </div>
   );

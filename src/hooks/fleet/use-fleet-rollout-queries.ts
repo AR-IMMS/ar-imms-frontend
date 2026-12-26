@@ -105,6 +105,7 @@ export function useFleetDeploymentQuery(
       }
       return options?.refetchInterval ?? false;
     },
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -139,6 +140,7 @@ export function useFleetDeploymentTargetsQuery(
       }
       return false;
     },
+    refetchIntervalInBackground: false,
   });
 }
 

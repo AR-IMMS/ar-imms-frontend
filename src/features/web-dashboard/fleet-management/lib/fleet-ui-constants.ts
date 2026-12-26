@@ -23,6 +23,7 @@ import {
   FLEET_AGENT_MANAGED_BY_LABEL,
   FLEET_CONFIG_STATE_LABEL,
   FLEET_CONNECTIVITY_LABEL,
+  FLEET_DEPLOYMENT_STATUS_LABEL,
   FLEET_OS_LABEL,
   FLEET_TRUST_STATUS_LABEL,
 } from './fleet-constants';
@@ -196,11 +197,25 @@ export const FLEET_DEPLOYMENT_STATUS_STYLES: Record<
   IN_PROGRESS: 'border-amber/35 bg-amber/10 text-amber',
   COMPLETED: 'border-neon-green/35 bg-neon-green/10 text-neon-green',
   COMPLETED_WITH_FAILURES: 'border-critical/35 bg-critical/10 text-critical',
-  SCHEDULED: 'border-primary/35 bg-primary/10 text-primary',
+  SCHEDULED: 'border-sky-500/35 bg-sky-500/10 text-sky-400 light:text-sky-700',
   PAUSED: 'border-amber/35 bg-amber/10 text-amber',
   ROLLED_BACK: 'border-critical/35 bg-critical/10 text-critical',
   CANCELLED: 'border-border bg-surface-2 text-muted-foreground',
   UNSPECIFIED: 'border-border bg-surface-2 text-muted-foreground',
+};
+
+export const FLEET_DEPLOYMENT_STATUS_DOT_STYLES: Record<
+  FleetDeploymentStatus,
+  string
+> = {
+  IN_PROGRESS: 'bg-amber',
+  COMPLETED: 'bg-neon-green',
+  COMPLETED_WITH_FAILURES: 'bg-critical',
+  SCHEDULED: 'bg-sky-400 light:bg-sky-600',
+  PAUSED: 'bg-amber',
+  ROLLED_BACK: 'bg-critical',
+  CANCELLED: 'bg-muted-foreground',
+  UNSPECIFIED: 'bg-muted-foreground',
 };
 
 export const FLEET_DEPLOYMENT_TARGET_STATE_STYLES: Record<
@@ -225,15 +240,20 @@ export const FLEET_DEPLOYMENT_TARGET_ASSIGNMENT_STATE_STYLES: Record<
 export const FLEET_DEPLOYMENT_STATUS_FILTER_OPTIONS: ReadonlyArray<{
   value: FleetDeploymentStatus;
   label: string;
-}> = [
-  { value: 'IN_PROGRESS', label: 'In Progress' },
-  { value: 'SCHEDULED', label: 'Scheduled' },
-  { value: 'PAUSED', label: 'Paused' },
-  { value: 'COMPLETED', label: 'Completed' },
-  { value: 'COMPLETED_WITH_FAILURES', label: 'Completed with Failures' },
-  { value: 'ROLLED_BACK', label: 'Rolled Back' },
-  { value: 'CANCELLED', label: 'Cancelled' },
-];
+}> = (
+  [
+    'IN_PROGRESS',
+    'SCHEDULED',
+    'PAUSED',
+    'COMPLETED',
+    'COMPLETED_WITH_FAILURES',
+    'ROLLED_BACK',
+    'CANCELLED',
+  ] as const
+).map((value) => ({
+  value,
+  label: FLEET_DEPLOYMENT_STATUS_LABEL[value],
+}));
 
 export const FLEET_DEPLOYMENT_TARGET_STATE_OPTIONS: ReadonlyArray<{
   value: FleetDeploymentTargetState;
@@ -319,6 +339,24 @@ export function formatFleetTimestamp(value?: string | null): string {
   return new Intl.DateTimeFormat('en-GB', {
     dateStyle: 'short',
     timeStyle: 'short',
+  }).format(parsed);
+}
+
+export function formatFleetShortTimestamp(value?: string | null): string {
+  if (!value) {
+    return '—';
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return value;
+  }
+
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
   }).format(parsed);
 }
 

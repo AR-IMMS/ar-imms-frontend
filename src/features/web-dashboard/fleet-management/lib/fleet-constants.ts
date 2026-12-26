@@ -163,14 +163,14 @@ export const FLEET_DEPLOYMENT_STATUS_LABEL: Record<
   FleetDeploymentStatus,
   string
 > = {
-  IN_PROGRESS: 'IN PROGRESS',
-  COMPLETED: 'COMPLETED',
-  COMPLETED_WITH_FAILURES: 'COMPLETED WITH FAILURES',
-  SCHEDULED: 'SCHEDULED',
-  PAUSED: 'PAUSED',
-  ROLLED_BACK: 'ROLLED BACK',
-  CANCELLED: 'CANCELLED',
-  UNSPECIFIED: 'UNSPECIFIED',
+  IN_PROGRESS: 'Rolling out',
+  COMPLETED: 'Succeeded',
+  COMPLETED_WITH_FAILURES: 'Completed with errors',
+  SCHEDULED: 'Scheduled',
+  PAUSED: 'Paused',
+  ROLLED_BACK: 'Rolled back',
+  CANCELLED: 'Cancelled',
+  UNSPECIFIED: 'Unspecified',
 };
 
 export const FLEET_ROLLOUT_STRATEGY_LABEL: Record<
@@ -201,6 +201,7 @@ export const FLEET_SKIP_REASON_LABEL: Record<string, string> = {
   OWNED_BY_MANUAL: 'Manual lock',
   AGENT_NOT_FOUND_OR_REVOKED: 'Agent not found or revoked',
   INCOMPATIBLE_RUNTIME: 'Incompatible runtime',
+  DEPLOYMENT_CANCELLED: 'Deployment cancelled',
   MISSING_ENV_VARS: 'Missing required env vars',
   SUPERSEDED_BY_NEWER_DEPLOYMENT: 'Superseded by newer deployment',
   AUTO_ROLLBACK: 'Auto-rollback triggered',

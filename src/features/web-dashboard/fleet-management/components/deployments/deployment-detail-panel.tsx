@@ -5,7 +5,11 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Activity, RefreshCw, Rocket, RotateCcw, X } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { useFleetPermissions } from '@/hooks/fleet/use-fleet-permissions';
-import { useRollbackFleetDeploymentTargetMutation } from '@/hooks/fleet/use-fleet-rollout-mutations';
+import {
+  useCancelFleetDeploymentMutation,
+  useResumeFleetDeploymentMutation,
+  useRollbackFleetDeploymentTargetMutation,
+} from '@/hooks/fleet/use-fleet-rollout-mutations';
 import {
   useFleetDeploymentQuery,
   useFleetDeploymentTargetsQuery,
@@ -15,7 +19,10 @@ import type { FleetDeploymentTarget } from '@/types/fleet-rollout';
 import { useFleetAgentLookup } from '../../hooks/useFleetAgentLookup';
 import { useFleetStore } from '../../hooks/useFleetStore';
 import {
+  canCancelDeployment,
+  canResumeDeployment,
   extractDeploymentCounts,
+  formatShortDeploymentId,
   isDeploymentInProgress,
 } from '../../lib/fleet-deployment-utils';
 import { FLEET_ROUTES } from '../../lib/fleet-ui-constants';
@@ -51,7 +58,14 @@ export function DeploymentDetailPanel({
 
   const [rollbackTarget, setRollbackTarget] =
     useState<FleetDeploymentTarget | null>(null);
+  const [lifecycleAction, setLifecycleAction] = useState<
+    'resume' | 'cancel' | null
+  >(null);
   const rollbackIdempotencyRef = useRef<{
+    signature: string;
+    key: string;
+  } | null>(null);
+  const lifecycleIdempotencyRef = useRef<{
     signature: string;
     key: string;
   } | null>(null);
@@ -70,6 +84,8 @@ export function DeploymentDetailPanel({
     }
   );
   const rollbackMutation = useRollbackFleetDeploymentTargetMutation();
+  const resumeMutation = useResumeFleetDeploymentMutation();
+  const cancelMutation = useCancelFleetDeploymentMutation();
 
   const targets = useMemo(
     () => targetsQuery.data?.data ?? deployment?.targets ?? [],
@@ -83,7 +99,7 @@ export function DeploymentDetailPanel({
   const inProgress = isDeploymentInProgress(deployment?.status);
 
   useEffect(() => {
-    if (rollbackTarget || hasExternalModalOpen) {
+    if (rollbackTarget || lifecycleAction || hasExternalModalOpen) {
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -93,7 +109,7 @@ export function DeploymentDetailPanel({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [hasExternalModalOpen, onClose, rollbackTarget]);
+  }, [hasExternalModalOpen, lifecycleAction, onClose, rollbackTarget]);
 
   const counts = useMemo(
     () =>
@@ -149,6 +165,51 @@ export function DeploymentDetailPanel({
       : 'Target rollback failed.'
     : undefined;
 
+  function handleConfirmLifecycleAction() {
+    if (!lifecycleAction) {
+      return;
+    }
+    const signature = `${lifecycleAction}:${deploymentId}`;
+    if (
+      !lifecycleIdempotencyRef.current ||
+      lifecycleIdempotencyRef.current.signature !== signature
+    ) {
+      lifecycleIdempotencyRef.current = {
+        signature,
+        key: createFleetIdempotencyKey(),
+      };
+    }
+
+    const mutation =
+      lifecycleAction === 'resume' ? resumeMutation : cancelMutation;
+    mutation.mutate(
+      {
+        deploymentId,
+        idempotencyKey: lifecycleIdempotencyRef.current.key,
+      },
+      {
+        onSuccess: () => {
+          lifecycleIdempotencyRef.current = null;
+          setLifecycleAction(null);
+        },
+      }
+    );
+  }
+
+  const activeLifecycleMutation =
+    lifecycleAction === 'resume' ? resumeMutation : cancelMutation;
+  const lifecycleError = activeLifecycleMutation.isError
+    ? isApiError(activeLifecycleMutation.error)
+      ? activeLifecycleMutation.error.message
+      : `Failed to ${lifecycleAction ?? 'update'} deployment.`
+    : undefined;
+
+  const shortDeploymentId = formatShortDeploymentId(deploymentId);
+  const canResume =
+    canExecuteRollout && canResumeDeployment(deployment?.status);
+  const canCancel =
+    canExecuteRollout && canCancelDeployment(deployment?.status);
+
   return (
     <>
       <div
@@ -194,7 +255,7 @@ export function DeploymentDetailPanel({
                 id={headingId}
                 className="truncate font-mono text-base font-semibold text-foreground"
               >
-                Deployment {deploymentId.slice(0, 8)}
+                Deployment {shortDeploymentId}
               </h2>
 
               <div className="flex items-center gap-1.5">
@@ -235,6 +296,34 @@ export function DeploymentDetailPanel({
           {deployment ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
+                {canResume ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resumeMutation.reset();
+                      cancelMutation.reset();
+                      lifecycleIdempotencyRef.current = null;
+                      setLifecycleAction('resume');
+                    }}
+                    className="inline-flex h-8 cursor-pointer items-center rounded-md border border-primary/50 bg-primary/10 px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Resume Rollout
+                  </button>
+                ) : null}
+                {canCancel ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resumeMutation.reset();
+                      cancelMutation.reset();
+                      lifecycleIdempotencyRef.current = null;
+                      setLifecycleAction('cancel');
+                    }}
+                    className="inline-flex h-8 cursor-pointer items-center rounded-md border border-border bg-surface-2 px-3 text-xs font-medium text-muted-foreground transition-colors hover:border-critical/50 hover:text-critical focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Cancel Rollout
+                  </button>
+                ) : null}
                 {canExecuteRollout && failedAgentIds.length > 0 ? (
                   <button
                     type="button"
@@ -317,6 +406,33 @@ export function DeploymentDetailPanel({
             setRollbackTarget(null);
           }}
           onConfirm={handleConfirmRollback}
+        />
+      ) : null}
+      {lifecycleAction ? (
+        <FleetConfirmDialog
+          title={
+            lifecycleAction === 'resume'
+              ? 'Resume paused rollout?'
+              : 'Cancel rollout?'
+          }
+          description={
+            lifecycleAction === 'resume'
+              ? `Rollout ${shortDeploymentId} will transition back to Rolling out and continue dispatching remaining queued waves.`
+              : `Queued targets in rollout ${shortDeploymentId} will be marked SKIPPED (DEPLOYMENT_CANCELLED). Already-dispatched targets keep their current assignment.`
+          }
+          confirmLabel={
+            lifecycleAction === 'resume' ? 'Resume Rollout' : 'Cancel Rollout'
+          }
+          tone={lifecycleAction === 'resume' ? 'primary' : 'danger'}
+          errorMessage={lifecycleError}
+          isPending={activeLifecycleMutation.isPending}
+          onCancel={() => {
+            resumeMutation.reset();
+            cancelMutation.reset();
+            lifecycleIdempotencyRef.current = null;
+            setLifecycleAction(null);
+          }}
+          onConfirm={handleConfirmLifecycleAction}
         />
       ) : null}
     </>

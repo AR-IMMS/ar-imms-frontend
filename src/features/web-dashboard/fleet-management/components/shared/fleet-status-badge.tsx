@@ -34,6 +34,7 @@ import {
 import {
   FLEET_ASSIGNMENT_STATE_STYLES,
   FLEET_CONNECTIVITY_STYLES,
+  FLEET_DEPLOYMENT_STATUS_DOT_STYLES,
   FLEET_DEPLOYMENT_STATUS_STYLES,
   FLEET_DEPLOYMENT_TARGET_ASSIGNMENT_STATE_STYLES,
   FLEET_DEPLOYMENT_TARGET_STATE_STYLES,
@@ -178,8 +179,12 @@ export function FleetDeploymentStatusBadge({
 }) {
   if (!status) {
     return (
-      <span className="inline-flex items-center rounded border border-border bg-surface-2 px-2 py-0.5 font-mono uppercase text-xs text-muted-foreground">
-        Unknown
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-muted-foreground">
+        <span
+          aria-hidden="true"
+          className="size-1.5 shrink-0 rounded-full bg-muted-foreground"
+        />
+        <span>Unknown</span>
       </span>
     );
   }
@@ -188,11 +193,26 @@ export function FleetDeploymentStatusBadge({
   const styleClass = isKnown
     ? FLEET_DEPLOYMENT_STATUS_STYLES[status as FleetDeploymentStatus]
     : 'border-border bg-surface-2 text-muted-foreground';
+  const dotClass = isKnown
+    ? FLEET_DEPLOYMENT_STATUS_DOT_STYLES[status as FleetDeploymentStatus]
+    : 'bg-muted-foreground';
   const label = isKnown
     ? FLEET_DEPLOYMENT_STATUS_LABEL[status as FleetDeploymentStatus]
     : status;
 
-  return <span className={`${BASE_BADGE_CLASS} ${styleClass}`}>{label}</span>;
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${styleClass}`}
+    >
+      <span
+        aria-hidden="true"
+        className={`size-1.5 shrink-0 rounded-full ${dotClass} ${
+          status === 'IN_PROGRESS' ? 'animate-pulse' : ''
+        }`}
+      />
+      <span>{label}</span>
+    </span>
+  );
 }
 
 export function FleetDeploymentTargetStateBadge({

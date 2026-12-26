@@ -101,6 +101,127 @@ export function isDeploymentInProgress(status?: string | null): boolean {
   return status === 'IN_PROGRESS';
 }
 
+/**
+ * Returns the trailing 8 characters of a deployment/revision ID so sequential
+ * or prefix-shared UUIDs remain visually distinct in tables.
+ */
+export function formatShortDeploymentId(id: string): string {
+  const trimmed = id.trim();
+  if (trimmed.length <= 8) {
+    return trimmed;
+  }
+  return trimmed.slice(-8);
+}
+
+export function canResumeDeployment(status?: string | null): boolean {
+  return status === 'PAUSED';
+}
+
+export function canCancelDeployment(status?: string | null): boolean {
+  return (
+    status === 'SCHEDULED' || status === 'PAUSED' || status === 'IN_PROGRESS'
+  );
+}
+
+/**
+ * Converts backend 0-based `current_wave` to 1-based operator display (e.g. `1/2`).
+ */
+export function formatDeploymentWave(
+  currentWave?: number | null,
+  totalWaves?: number | null
+): string | null {
+  if (
+    typeof totalWaves !== 'number' ||
+    !Number.isFinite(totalWaves) ||
+    totalWaves <= 0
+  ) {
+    return null;
+  }
+  const safeTotal = Math.trunc(totalWaves);
+  const zeroBased =
+    typeof currentWave === 'number' && Number.isFinite(currentWave)
+      ? Math.max(0, Math.trunc(currentWave))
+      : 0;
+  const displayWave = Math.min(zeroBased + 1, safeTotal);
+  return `${displayWave}/${safeTotal}`;
+}
+
+export function formatDeploymentStrategy(
+  deployment: Pick<
+    FleetDeploymentSummary,
+    'strategy' | 'canary_percent' | 'current_wave' | 'total_waves'
+  >
+): string {
+  const strategy = deployment.strategy ?? 'immediate';
+  if (strategy === 'canary') {
+    return typeof deployment.canary_percent === 'number' &&
+      deployment.canary_percent > 0
+      ? `Canary (${deployment.canary_percent}%)`
+      : 'Canary';
+  }
+  if (strategy === 'rolling') {
+    const wave = formatDeploymentWave(
+      deployment.current_wave,
+      deployment.total_waves
+    );
+    return wave ? `Rolling (Wave ${wave})` : 'Rolling';
+  }
+  return 'Immediate';
+}
+
+export interface RolloutProgressSegments {
+  total: number;
+  converged: number;
+  error: number;
+  skipped: number;
+  inFlight: number;
+  convergedPct: number;
+  errorPct: number;
+  skippedPct: number;
+  inFlightPct: number;
+}
+
+/**
+ * Computes percentage widths for the segmented rollout progress bar, clamping
+ * overflow proportionally if individual counters ever exceed `total`.
+ */
+export function computeRolloutProgressSegments(
+  counts: FleetDeploymentCounts
+): RolloutProgressSegments {
+  const total = Math.max(0, counts.total);
+  const converged = Math.max(0, counts.converged);
+  const error = Math.max(0, counts.error);
+  const skipped = Math.max(0, counts.skipped);
+  const inFlight = Math.max(0, counts.pending + counts.queued);
+
+  if (total <= 0) {
+    return {
+      total: 0,
+      converged,
+      error,
+      skipped,
+      inFlight,
+      convergedPct: 0,
+      errorPct: 0,
+      skippedPct: 0,
+      inFlightPct: 0,
+    };
+  }
+
+  const denominator = Math.max(total, converged + error + skipped + inFlight);
+  return {
+    total,
+    converged,
+    error,
+    skipped,
+    inFlight,
+    convergedPct: (converged / denominator) * 100,
+    errorPct: (error / denominator) * 100,
+    skippedPct: (skipped / denominator) * 100,
+    inFlightPct: (inFlight / denominator) * 100,
+  };
+}
+
 export function canRollbackDeploymentTarget(
   target: FleetDeploymentTarget
 ): boolean {
@@ -140,6 +261,13 @@ export function toDeploymentSummaryRow(
     revision_version: detail.revision_version,
     revision_hash: detail.revision_hash,
     force_override: detail.force_override,
+    strategy: detail.strategy,
+    canary_percent: detail.canary_percent,
+    scheduled_at: detail.scheduled_at,
+    current_wave: detail.current_wave,
+    total_waves: detail.total_waves,
+    auto_rollback: detail.auto_rollback,
+    paused_reason: detail.paused_reason,
     total_targets: counts.total,
     status: detail.status,
     summary: detail.summary,
