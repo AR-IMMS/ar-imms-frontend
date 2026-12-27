@@ -15,7 +15,7 @@ registerHooks({
   },
 });
 
-const { buildGrafanaPanelUrlWithBase, validateGrafanaBaseUrl } =
+const { buildGrafanaPanelUrlWithBase, DEFAULT_GRAFANA_BASE_URL, validateGrafanaBaseUrl } =
   await import('../src/lib/grafana/build-grafana-url.ts');
 const { getTabsForScope, resolveActiveTab } = await import(
   '../src/features/web-dashboard/monitoring/lib/grafana-catalog.ts'
@@ -25,6 +25,7 @@ const { mergeGrafanaVariables, resolveMonitoringBinding } = await import(
 );
 
 test('validateGrafanaBaseUrl rejects unsupported protocols and trims trailing slashes', () => {
+  assert.equal(DEFAULT_GRAFANA_BASE_URL, 'http://100.85.87.94:13000');
   assert.equal(
     validateGrafanaBaseUrl('https://msi.tailfd1840.ts.net///'),
     'https://msi.tailfd1840.ts.net'
@@ -74,6 +75,15 @@ test('buildGrafanaPanelUrlWithBase encodes d-solo path, variables, theme, and om
     })
   );
   assert.equal(offUrl.searchParams.has('refresh'), false);
+
+  const defaultRefreshUrl = new URL(
+    buildGrafanaPanelUrlWithBase(DEFAULT_GRAFANA_BASE_URL, {
+      dashboardUid: 'arimms-fleet-host-infra',
+      dashboardSlug: '37ea3c6',
+      panelId: 'panel-104',
+    })
+  );
+  assert.equal(defaultRefreshUrl.searchParams.get('refresh'), '15s');
 });
 
 test('grafana catalog deduplicates panels cleanly by monitoring scope', () => {
@@ -149,6 +159,8 @@ test('resolveMonitoringBinding defaults to $__all and switches cleanly when BE h
   const hostVars = mergeGrafanaVariables(overviewTabs[0], beMapped);
   const pipelineVars = mergeGrafanaVariables(overviewTabs[3], beMapped);
   assert.equal(hostVars.host, 'worker-01');
+  assert.equal(hostVars.node_id, '$__all');
+  assert.equal(hostVars.agent_id, '$__all');
   assert.equal(Object.hasOwn(pipelineVars, 'host'), false);
   assert.equal(pipelineVars.interval, '$__auto');
 });

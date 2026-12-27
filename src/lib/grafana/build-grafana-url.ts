@@ -1,4 +1,4 @@
-export const DEFAULT_GRAFANA_BASE_URL = 'https://msi.tailfd1840.ts.net';
+export const DEFAULT_GRAFANA_BASE_URL = 'http://100.85.87.94:13000';
 
 export type GrafanaTheme = 'light' | 'dark';
 

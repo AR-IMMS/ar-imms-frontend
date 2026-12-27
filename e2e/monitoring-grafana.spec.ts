@@ -87,7 +87,7 @@ const AGENT_RUNTIME = {
 };
 
 async function setupMonitoringMocks(page: Page) {
-  await page.route('https://msi.tailfd1840.ts.net/**', async (route) => {
+  await page.route('http://100.85.87.94:13000/**', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'text/html',
@@ -301,7 +301,7 @@ test.describe('Grafana Embedded Infrastructure Monitoring', () => {
 
     const firstHostSrc = await page.locator('iframe').first().getAttribute('src');
     expect(firstHostSrc).toContain(
-      'https://msi.tailfd1840.ts.net/d-solo/arimms-fleet-host-infra/37ea3c6'
+      'http://100.85.87.94:13000/d-solo/arimms-fleet-host-infra/37ea3c6'
     );
     expect(firstHostSrc).toContain('var-host=%24__all');
 

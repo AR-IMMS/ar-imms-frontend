@@ -44,7 +44,13 @@ export const GRAFANA_MONITORING_TABS: readonly GrafanaTabSpec[] = [
     dashboardUid: HOST_DASHBOARD.uid,
     dashboardSlug: HOST_DASHBOARD.slug,
     defaultRefresh: '15s',
-    defaultVariables: { os_type: '$__all', host: '$__all', interval: '$__auto' },
+    defaultVariables: {
+      os_type: '$__all',
+      host: '$__all',
+      node_id: '$__all',
+      agent_id: '$__all',
+      interval: '$__auto',
+    },
     supportsHostVariable: true,
     scopes: ALL_SCOPES,
     sections: [
