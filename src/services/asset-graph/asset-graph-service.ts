@@ -11,6 +11,18 @@ import type {
   CreateAssetGraphRelationRequest,
   GraphEdge,
 } from '@/types/asset-graph';
+import {
+  normalizeAssetGraphSnapshot,
+  normalizeBlastRadiusResult,
+  normalizeGraphEdge,
+} from './asset-graph-normalizer';
+
+export {
+  normalizeAssetGraphSnapshot,
+  normalizeBlastRadiusResult,
+  normalizeGraphEdge,
+  normalizeGraphNode,
+} from './asset-graph-normalizer';
 
 const ASSET_GRAPH_SERVICE_NAME = 'asset' as const;
 
@@ -19,34 +31,31 @@ export const assetGraphService = {
     params: AssetGraphSnapshotParams = {}
   ): Promise<AssetGraphSnapshot> => {
     const qs = buildQueryString(params);
-    return httpRequestSingle<AssetGraphSnapshot>(
+    return httpRequestSingle<unknown>(
       `${ASSET_GRAPH_ENDPOINTS.SNAPSHOT}${qs}`,
       { service: ASSET_GRAPH_SERVICE_NAME, method: 'GET' }
-    ).then(({ data }) => data);
+    ).then(({ data }) => normalizeAssetGraphSnapshot(data));
   },
 
-  getBlastRadius: (
-    assetRef: string,
-    depth = 2
-  ): Promise<BlastRadiusResult> => {
+  getBlastRadius: (assetRef: string, depth = 2): Promise<BlastRadiusResult> => {
     const qs = buildQueryString({ depth });
-    return httpRequestSingle<BlastRadiusResult>(
+    return httpRequestSingle<unknown>(
       `${ASSET_GRAPH_ENDPOINTS.BLAST_RADIUS(assetRef)}${qs}`,
       { service: ASSET_GRAPH_SERVICE_NAME, method: 'GET' }
-    ).then(({ data }) => data);
+    ).then(({ data }) => normalizeBlastRadiusResult(data, depth));
   },
 
   createRelation: (
     payload: CreateAssetGraphRelationRequest,
     idempotencyKey?: string
   ): Promise<GraphEdge> =>
-    httpRequestSingle<GraphEdge>(ASSET_GRAPH_ENDPOINTS.RELATIONS, {
+    httpRequestSingle<unknown>(ASSET_GRAPH_ENDPOINTS.RELATIONS, {
       service: ASSET_GRAPH_SERVICE_NAME,
       method: 'POST',
       json: payload,
       idempotencyKey,
       retry: { limit: 0 },
-    }).then(({ data }) => data),
+    }).then(({ data }) => normalizeGraphEdge(data)),
 
   deleteRelation: (relationId: string): Promise<void> =>
     httpDeleteNoContent(ASSET_GRAPH_ENDPOINTS.RELATION_BY_ID(relationId), {
