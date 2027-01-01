@@ -60,10 +60,14 @@ export function BulkDismissCandidatesModal({
   return (
     <ModalLayout
       title={`Bulk Dismiss ${incidentIds.length} Candidate(s)`}
-      subtitle="Only CANDIDATE incidents can be dismissed. Confirmed or resolved records are safely skipped."
+      isPending={mutation.isPending}
       onClose={onClose}
       maxWidth="max-w-lg"
     >
+      <p className="mb-3 text-xs text-muted-foreground">
+        Only CANDIDATE incidents can be dismissed. Confirmed or resolved records
+        are safely skipped.
+      </p>
       {result ? (
         <div className="space-y-4">
           <p className="text-sm text-foreground">

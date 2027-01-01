@@ -110,10 +110,14 @@ export function RequestScheduleProposalModal({
   return (
     <ModalLayout
       title="Request AI Schedule Proposal"
-      subtitle="Human-reviewed request (BR-09). Scheduling Agent proposes candidate maintenance windows only — no window is created without approval."
+      isPending={mutation.isPending}
       onClose={onClose}
       maxWidth="max-w-lg"
     >
+      <p className="mb-3 text-xs text-muted-foreground">
+        Human-reviewed request (BR-09). Scheduling Agent proposes candidate
+        maintenance windows only — no window is created without approval.
+      </p>
       {proposalId ? (
         <div className="space-y-4">
           <div className="flex items-center gap-2 rounded-md border border-border bg-surface-2 px-3 py-2 text-xs">

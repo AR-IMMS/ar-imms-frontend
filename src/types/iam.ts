@@ -36,6 +36,9 @@ export type IamPermissionCode =
   | 'maintenance:manage'
   | 'maintenance:execute'
   | 'maintenance:verify'
+  | 'scheduling:read'
+  | 'scheduling:manage'
+  | 'scheduling:override'
   | 'audit:read';
 
 export type IamPresenceStatus = 'ONLINE' | 'BUSY' | 'AWAY' | 'OFFLINE';
