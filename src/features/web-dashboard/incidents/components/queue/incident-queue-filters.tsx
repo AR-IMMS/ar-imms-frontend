@@ -10,6 +10,7 @@ import {
   INCIDENT_SEVERITIES,
   INCIDENT_STATUSES,
   type IncidentSeverity,
+  type IncidentSortOption,
   type IncidentStatus,
   type ListIncidentsParams,
 } from '@/types/incident';
@@ -18,20 +19,34 @@ import {
   INCIDENT_STATUS_META,
 } from '../../lib/incident-constants';
 
+const SORT_OPTIONS: ReadonlyArray<{
+  value: IncidentSortOption;
+  label: string;
+}> = [
+  { value: 'severity_desc', label: 'Sort: Severity ↓' },
+  { value: 'opened_at_desc', label: 'Sort: Newest opened' },
+  { value: 'updated_at_desc', label: 'Sort: Recently updated' },
+  { value: 'incident_id_asc', label: 'Sort: Incident ID' },
+];
+
 export interface IncidentQueueFiltersValue {
   status: IncidentStatus | 'ALL';
   severity: IncidentSeverity | 'ALL';
   siteId: string;
+  rackId: string;
   assetRef: string;
   search: string;
+  sort: IncidentSortOption;
 }
 
 export const INITIAL_INCIDENT_FILTERS: IncidentQueueFiltersValue = {
   status: 'ALL',
   severity: 'ALL',
   siteId: '',
+  rackId: '',
   assetRef: '',
   search: '',
+  sort: 'severity_desc',
 };
 
 export function parseInitialIncidentFilters(
@@ -51,6 +66,7 @@ export function parseInitialIncidentFilters(
         ? (rawSeverity as IncidentSeverity)
         : 'ALL',
     siteId: searchParams.get('site_id') ?? '',
+    rackId: searchParams.get('rack_id') ?? '',
     assetRef: searchParams.get('asset_ref') ?? '',
   };
 }
@@ -62,18 +78,26 @@ export function toListIncidentsParams(
     ...(filters.status !== 'ALL' ? { status: filters.status } : {}),
     ...(filters.severity !== 'ALL' ? { severity: filters.severity } : {}),
     ...(filters.siteId.trim() ? { site_id: filters.siteId.trim() } : {}),
+    ...(filters.rackId.trim() ? { rack_id: filters.rackId.trim() } : {}),
     ...(filters.assetRef.trim() ? { asset_ref: filters.assetRef.trim() } : {}),
+    sort: filters.sort,
   };
 }
 
 export function IncidentQueueFilters({
   value,
   canReadAssetTopology,
+  selectedCandidateCount = 0,
+  canManageIncidents = false,
+  onOpenBulkDismiss,
   onChange,
   onReset,
 }: {
   value: IncidentQueueFiltersValue;
   canReadAssetTopology: boolean;
+  selectedCandidateCount?: number;
+  canManageIncidents?: boolean;
+  onOpenBulkDismiss?: () => void;
   onChange: (_next: IncidentQueueFiltersValue) => void;
   onReset: () => void;
 }) {
@@ -90,12 +114,13 @@ export function IncidentQueueFilters({
     value.status !== 'ALL' ||
     value.severity !== 'ALL' ||
     value.siteId.trim().length > 0 ||
+    value.rackId.trim().length > 0 ||
     value.assetRef.trim().length > 0 ||
     value.search.trim().length > 0;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="relative min-w-[220px] flex-1 max-w-xs">
+      <div className="relative min-w-[200px] flex-1 max-w-xs">
         <Search
           className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
@@ -105,7 +130,7 @@ export function IncidentQueueFilters({
           aria-label="Search incidents in current view"
           value={value.search}
           onChange={(e) => onChange({ ...value, search: e.target.value })}
-          placeholder="Search title, ID, or asset_ref…"
+          placeholder="Search incidents, assets, racks…"
           className="h-9 w-full rounded-md border border-input bg-surface-1 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
@@ -169,18 +194,35 @@ export function IncidentQueueFilters({
           value={value.siteId}
           onChange={(e) => onChange({ ...value, siteId: e.target.value })}
           placeholder="site_id…"
-          className="h-9 w-36 rounded-md border border-input bg-surface-1 px-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-9 w-28 rounded-md border border-input bg-surface-1 px-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       )}
 
-      <input
-        type="text"
-        aria-label="Filter by asset_ref"
-        value={value.assetRef}
-        onChange={(e) => onChange({ ...value, assetRef: e.target.value })}
-        placeholder="asset_ref (e.g. asset:node-01)"
-        className="h-9 w-52 rounded-md border border-input bg-surface-1 px-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      />
+      <select
+        aria-label="Sort incidents"
+        value={value.sort}
+        onChange={(e) =>
+          onChange({ ...value, sort: e.target.value as IncidentSortOption })
+        }
+        className="h-9 rounded-md border border-input bg-surface-1 px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {SORT_OPTIONS.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+
+      {value.rackId.trim() ? (
+        <button
+          type="button"
+          onClick={() => onChange({ ...value, rackId: '' })}
+          className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2.5 font-mono text-xs text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span>Rack: {value.rackId}</span>
+          <X className="size-3.5" aria-hidden="true" />
+        </button>
+      ) : null}
 
       {hasActiveFilter ? (
         <button
@@ -190,6 +232,16 @@ export function IncidentQueueFilters({
         >
           <X className="size-3.5" aria-hidden="true" />
           <span>Clear</span>
+        </button>
+      ) : null}
+
+      {canManageIncidents && selectedCandidateCount > 0 && onOpenBulkDismiss ? (
+        <button
+          type="button"
+          onClick={onOpenBulkDismiss}
+          className="ml-auto inline-flex h-9 cursor-pointer items-center rounded-md border border-amber/50 bg-amber/15 px-3 text-xs font-semibold text-amber transition-colors hover:bg-amber/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Bulk Dismiss ({selectedCandidateCount})
         </button>
       ) : null}
     </div>
