@@ -1,51 +1,57 @@
 'use client';
+
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useState } from 'react';
-import { useTicketPriorities } from '@/hooks/tickets/use-ticket-priorities';
 import { useRouter } from 'next/navigation';
-import TicketPriorityIcon from './ticket-priority-icon';
-import TicketEvidenceGallery from './ticket-evidence-gallery';
-import { DetailSection } from '@/components/common/detail-section';
+import { useQueryClient } from '@tanstack/react-query';
 import {
-  Activity,
-  Boxes,
-  Clock3,
-  LockKeyhole,
-  MessageSquareText,
+  Archive,
+  ArrowLeft,
+  CheckCircle2,
   Pencil,
+  Plus,
+  RefreshCw,
   RotateCcw,
-  Ticket as TicketIcon,
-  UserRound,
-  UsersRound,
-  Zap,
-  Trash2,
-  ArchiveRestore,
-  Paperclip,
 } from 'lucide-react';
+import { useAuth } from '@/hooks/auth/use-auth';
+import { useIncidentAssetNames } from '@/hooks/incidents/use-incident-asset-names';
+import { useTicketOperation } from '@/hooks/tickets/use-ticket-mutations';
+import { useTicketPriorities } from '@/hooks/tickets/use-ticket-priorities';
 import {
   useTicketArticlesQuery,
   useTicketLinksQuery,
   useTicketOwnerQuery,
   useTicketResponsibilityNames,
+  useTicketTimelineQuery,
 } from '@/hooks/tickets/use-ticket-queries';
-import { useTicketOperation } from '@/hooks/tickets/use-ticket-mutations';
-import { useAuth } from '@/hooks/auth/use-auth';
 import { ticketAccess } from '@/lib/auth/ticket-access';
+import { queryKeys } from '@/lib/react-query/query-keys';
 import { nextProgress } from '@/services/tickets/ticket-contract';
 import { ticketError } from '@/services/tickets/ticket-operation';
-import { ticketStates, type Ticket, type TicketAction } from '@/types/ticket';
-import TicketAssetCards from './ticket-asset-cards';
-import TicketEditor, { actionLabels } from './ticket-editor';
+import type { Ticket, TicketAction } from '@/types/ticket';
 import {
-  badgeClass,
-  panelClass,
-  ticketPriority,
+  replaceAssetRefsInText,
+  type AssetNameMap,
+} from '../../incidents/lib/incident-asset-display';
+import {
   formatDateTime,
-  primaryButton,
+  humanStateLabel,
   secondaryButton,
-  statusText,
   statusTone,
+  ticketPriority,
 } from '../lib/ticket-ui';
+import TicketAssetCards from './ticket-asset-cards';
+import {
+  TicketAssetAnchorPill,
+  renderTextWithAssetChips,
+} from './ticket-asset-pill';
+import TicketDetailInspectorRail from './ticket-detail-inspector-rail';
+import TicketDiscussionFeed, {
+  type TicketFeedItem,
+} from './ticket-discussion-feed';
+import TicketEditor, { actionLabels } from './ticket-editor';
+import TicketEvidenceGallery from './ticket-evidence-gallery';
+import TicketPriorityIcon from './ticket-priority-icon';
 
 function PendingAction({
   action,
@@ -61,7 +67,7 @@ function PendingAction({
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber/40 bg-amber/10 p-3 text-sm"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber/40 bg-amber/10 p-3 text-xs text-foreground"
     >
       <span>
         {actionLabels[action]} is awaiting confirmation.
@@ -69,72 +75,141 @@ function PendingAction({
           ? ' Request ID: ' + operation.pending.requestId
           : ''}
       </span>
-      <button className={secondaryButton} onClick={onOpen}>
+      <button type="button" className={secondaryButton} onClick={onOpen}>
         Review pending request
       </button>
     </div>
   );
 }
 
-const actionIcons = {
-  create: TicketIcon,
-  update: Pencil,
-  responsibilities: UsersRound,
-  progress: Activity,
-  article: MessageSquareText,
-  links: Boxes,
-  close: LockKeyhole,
-  reopen: RotateCcw,
-  archive: Trash2,
-  restore: ArchiveRestore,
-  evidence: Paperclip,
-};
-
-export default function TicketDetailPanel({ ticket }: { ticket: Ticket }) {
+export default function TicketDetailPanel({
+  ticket,
+  backHref = '/tickets',
+}: {
+  ticket: Ticket;
+  backHref?: string;
+}) {
   const { user } = useAuth();
   const router = useRouter();
-  const priority = ticketPriority(
-    ticket.priorityId,
-    useTicketPriorities().data ?? []
-  );
+  const cache = useQueryClient();
+  const priorityCatalog = useTicketPriorities().data ?? [];
+  const priority = ticketPriority(ticket.priorityId, priorityCatalog);
   const access = ticketAccess(user);
   const responsibilities = useTicketResponsibilityNames(ticket.id, access.read);
   const [editor, setEditor] = useState<TicketAction | null>(null);
-  const owner = useTicketOwnerQuery(
-    ticket,
-    access.close || (access.reopen && !access.manage)
+  const articleOp = useTicketOperation('article', ticket.id);
+
+  const isDirectOwner = Boolean(
+    user?.user_id && ticket.businessOwner?.user_id === user.user_id
   );
+  const needsOwnerLookup =
+    ticket.businessOwner === undefined &&
+    (access.close || (access.reopen && !access.manage));
+  const owner = useTicketOwnerQuery(ticket, needsOwnerLookup);
   const links = useTicketLinksQuery(ticket.id, access.read);
   const articles = useTicketArticlesQuery(ticket.id, access.read);
-  const notes = articles.data?.pages.flatMap((page) => page.items) ?? [];
-  const canClose =
-    access.close &&
-    ticket.state === 'OPEN' &&
-    owner.data === true &&
-    !owner.isError &&
-    !owner.isFetching;
-  const canReopen =
-    access.reopen &&
-    (access.manage ||
-      (owner.data === true && !owner.isError && !owner.isFetching));
-  const actionButton = (action: TicketAction, primary = false) => {
-    const Icon = actionIcons[action];
-    return (
-      <button
-        className={
-          action === 'archive'
-            ? secondaryButton + ' border-critical/40 text-critical'
-            : primary
-              ? primaryButton
-              : secondaryButton
-        }
-        onClick={() => setEditor(action)}
-      >
-        <Icon className="size-4" aria-hidden />
-        {actionLabels[action]}
-      </button>
-    );
-  };
+  const timeline = useTicketTimelineQuery(ticket.id, access.read);
+
+  const allArticles = useMemo(
+    () => articles.data?.pages.flatMap((page) => page.items) ?? [],
+    [articles.data]
+  );
+  const timelineEntries = useMemo(
+    () => timeline.data?.pages.flatMap((page) => page.items) ?? [],
+    [timeline.data]
+  );
+
+  const initialDescriptionArticle = useMemo(
+    () => allArticles.find((a) => a.isInitialDescription) ?? null,
+    [allArticles]
+  );
+  const descriptionText =
+    ticket.description ?? initialDescriptionArticle?.body ?? null;
+
+  const feedItems = useMemo<TicketFeedItem[]>(() => {
+    const items: TicketFeedItem[] = [];
+    for (const article of allArticles) {
+      if (article.isInitialDescription) continue;
+      items.push({
+        kind: 'article',
+        at: article.createdAt,
+        key: `art-${article.id}`,
+        article,
+      });
+    }
+    for (const entry of timelineEntries) {
+      items.push({
+        kind: 'timeline',
+        at: entry.occurredAt,
+        key: `tl-${entry.id}`,
+        entry,
+      });
+    }
+    return items.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  }, [allArticles, timelineEntries]);
+
+  const linkedAssets = useMemo(
+    () => links.data?.assets ?? [],
+    [links.data?.assets]
+  );
+  const linkedAssetNames = useMemo(() => {
+    const names = linkedAssets.map((a) => a.name);
+    if (ticket.assetSummary?.primary_name) {
+      names.push(ticket.assetSummary.primary_name);
+    }
+    return names;
+  }, [linkedAssets, ticket.assetSummary]);
+
+  const incidentTitleHasUuid = Boolean(
+    links.data?.incident?.title &&
+    /\basset:[0-9a-f-]{36}\b/i.test(links.data.incident.title)
+  );
+  const fetchedAssetNameMap = useIncidentAssetNames(
+    incidentTitleHasUuid && access.assets
+  );
+  const incidentAssetNameMap = useMemo<AssetNameMap>(() => {
+    const merged: AssetNameMap = { ...fetchedAssetNameMap };
+    for (const asset of linkedAssets) {
+      const record = { id: asset.id, name: asset.name };
+      merged[asset.id] = record;
+      merged[asset.id.toLowerCase()] = record;
+      merged[`asset:${asset.id}`] = record;
+      merged[`asset:${asset.id.toLowerCase()}`] = record;
+    }
+    return merged;
+  }, [fetchedAssetNameMap, linkedAssets]);
+  const resolvedIncidentTitle = links.data?.incident
+    ? replaceAssetRefsInText(links.data.incident.title, incidentAssetNameMap)
+    : '';
+  const incidentHighlightNames = useMemo(() => {
+    const names = new Set<string>(linkedAssetNames);
+    for (const rec of Object.values(incidentAssetNameMap)) {
+      if (rec.name) names.add(rec.name);
+    }
+    return [...names];
+  }, [incidentAssetNameMap, linkedAssetNames]);
+
+  const primaryAssetName =
+    linkedAssets[0]?.name ?? ticket.assetSummary?.primary_name ?? null;
+  const primaryAssetType = linkedAssets[0]?.asset_type ?? null;
+  const extraAssetCount = Math.max(
+    0,
+    (linkedAssets.length ||
+      links.data?.assetIds.length ||
+      ticket.assetSummary?.count ||
+      0) - 1
+  );
+
+  const isBusinessOwner =
+    isDirectOwner ||
+    (ticket.businessOwner === undefined &&
+      owner.data === true &&
+      !owner.isError &&
+      !owner.isFetching);
+  const canClose = access.close && ticket.state === 'OPEN' && isBusinessOwner;
+  const canReopen = access.reopen && (access.manage || isBusinessOwner);
+  const nextStep = access.work ? nextProgress(ticket.state) : null;
+
   const recovery: TicketAction[] = [
     ...(access.manage
       ? (['update', 'responsibilities', 'archive'] as const)
@@ -142,69 +217,143 @@ export default function TicketDetailPanel({ ticket }: { ticket: Ticket }) {
     ...(canReopen ? (['reopen'] as const) : []),
     ...(access.manage && access.assets ? (['links'] as const) : []),
     ...(access.work ? (['progress', 'article'] as const) : []),
-    ...(access.close && owner.data === true && !owner.isError
-      ? (['close'] as const)
-      : []),
+    ...(access.close && isBusinessOwner ? (['close'] as const) : []),
   ];
+
+  const assigneeLabel =
+    ticket.assignee?.display_name ??
+    responsibilities.data?.assignee_name ??
+    (responsibilities.isLoading ? 'Loading…' : 'Unassigned');
+  const ownerLabel =
+    ticket.businessOwner?.display_name ??
+    responsibilities.data?.business_owner_name ??
+    (owner.data === true && !owner.isError && !owner.isFetching
+      ? 'You'
+      : responsibilities.isLoading
+        ? 'Loading…'
+        : 'Unassigned');
+  const openedByLabel =
+    ticket.openedBy?.display_name ?? ownerLabel ?? 'Operator';
+
+  const affectedAssetsCard = (
+    <section className="rounded-lg border border-border bg-surface-1 p-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Affected Assets (
+          {linkedAssets.length || links.data?.assetIds.length || 0})
+        </h2>
+        {access.manage && access.assets && links.isSuccess ? (
+          <button
+            type="button"
+            onClick={() => setEditor('links')}
+            className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Plus className="size-3.5" aria-hidden="true" />
+            <span>Link Asset</span>
+          </button>
+        ) : null}
+      </div>
+      {links.isPending ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          Loading assets...
+        </p>
+      ) : links.isError ? (
+        <p role="alert" className="text-xs text-critical">
+          {ticketError(links.error)}{' '}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => void links.refetch()}
+          >
+            Retry
+          </button>
+        </p>
+      ) : (
+        <TicketAssetCards
+          ids={links.data.assetIds}
+          assets={links.data.assets}
+        />
+      )}
+    </section>
+  );
+
   return (
-    <>
-      <section
-        className={
-          panelClass + ' relative overflow-hidden bg-surface-1 p-4 sm:p-6'
-        }
-      >
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-primary/10 text-primary sm:size-12">
-              <TicketIcon aria-hidden className="size-5" />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+        <div className="flex min-w-0 items-center gap-2 text-sm">
+          <Link
+            href={backHref}
+            className="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            <span>Tickets</span>
+          </Link>
+          <span className="text-muted-foreground/50">/</span>
+          <span className="font-mono font-semibold text-foreground">
+            #{ticket.number}
+          </span>
+          {access.readOnly ? (
+            <span className="ml-1 inline-flex items-center rounded border border-border bg-surface-2 px-2 py-0.5 font-mono text-xs font-medium text-muted-foreground">
+              Read-Only
             </span>
-            <div className="min-w-0">
-              <p className="label-mono text-xs text-primary">
-                #{ticket.number}
-              </p>
-              <h2 className="mt-1 break-words text-xl font-semibold sm:text-2xl">
-                {ticket.title}
-              </h2>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <span
-              className={
-                badgeClass + ' ' + statusTone[ticket.state ?? 'CLOSED']
-              }
-            >
-              {statusText(ticket)}
-            </span>
-            <span
-              className={badgeClass + ' items-center gap-1.5 ' + priority.badge}
-            >
-              <TicketPriorityIcon tone={priority.tone} />
-              {priority.label}
-            </span>
-          </div>
+          ) : null}
         </div>
-        <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
-          {[
-            ['Created', ticket.createdAt],
-            ['Updated', ticket.updatedAt],
-          ].map(([label, date]) => (
-            <div
-              key={label}
-              className="flex items-center gap-3 rounded-lg border border-border bg-surface-2 p-3"
+
+        <div className="flex flex-wrap items-center gap-2">
+          {access.manage ? (
+            <button
+              type="button"
+              onClick={() => setEditor('update')}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Clock3 className="size-4 text-primary" aria-hidden />
-              <div>
-                <dt className="label-mono text-xs text-muted-foreground">
-                  {label}
-                </dt>
-                <dd>
-                  <time dateTime={date}>{formatDateTime(date)}</time>
-                </dd>
-              </div>
-            </div>
-          ))}
-        </dl>
-      </section>
+              <Pencil className="size-3.5" aria-hidden="true" />
+              <span>Edit</span>
+            </button>
+          ) : null}
+          {access.manage ? (
+            <button
+              type="button"
+              onClick={() => setEditor('archive')}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-critical/40 hover:text-critical focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Archive className="size-3.5" aria-hidden="true" />
+              <span>Archive</span>
+            </button>
+          ) : null}
+          {canClose ? (
+            <button
+              type="button"
+              onClick={() => setEditor('close')}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-neon-green/40 hover:text-neon-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <CheckCircle2 className="size-3.5" aria-hidden="true" />
+              <span>Close Ticket</span>
+            </button>
+          ) : null}
+          {canReopen && ticket.state === 'CLOSED' ? (
+            <button
+              type="button"
+              onClick={() => setEditor('reopen')}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+              <span>Reopen</span>
+            </button>
+          ) : null}
+          <button
+            type="button"
+            aria-label="Refresh ticket"
+            title="Refresh"
+            onClick={() =>
+              void cache.invalidateQueries({ queryKey: queryKeys.tickets.all })
+            }
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-border bg-surface-1 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <RefreshCw className="size-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
       {recovery.map((action) => (
         <PendingAction
           key={action}
@@ -213,263 +362,128 @@ export default function TicketDetailPanel({ ticket }: { ticket: Ticket }) {
           onOpen={() => setEditor(action)}
         />
       ))}
-      {(access.manage ||
-        (access.work && nextProgress(ticket.state)) ||
-        canClose ||
-        (canReopen && ticket.state === 'CLOSED')) && (
-        <DetailSection
-          title="Quick Actions"
-          icon={<Zap className="size-4 text-primary" />}
-        >
-          <div className="p-4">
-            <div className="flex flex-wrap gap-2">
-              {access.work &&
-                nextProgress(ticket.state) &&
-                actionButton('progress', true)}
-              {access.manage && actionButton('update')}
-              {access.manage && actionButton('archive')}
-              {access.manage && actionButton('responsibilities')}
-              {access.manage &&
-                access.assets &&
-                links.isSuccess &&
-                actionButton('links')}
-              {canClose && actionButton('close')}
-              {canReopen && ticket.state === 'CLOSED' && actionButton('reopen')}
-            </div>
-          </div>
-        </DetailSection>
-      )}
-      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(21rem,0.62fr)]">
-        <div role="region" aria-label="Article history" className="min-w-0">
-          <DetailSection
-            title="Article history"
-            icon={<MessageSquareText className="size-4 text-primary" />}
-            className="min-w-0"
-          >
-            <div className="p-4">
-              {access.work && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-primary/5 p-3">
-                  <p className="text-sm text-muted-foreground">
-                    Record a handoff or progress update.
-                  </p>
-                  {actionButton('article')}
-                </div>
-              )}
-              {articles.isPending ? (
-                <div role="status" className="mt-4 space-y-2">
-                  <span className="sr-only">Loading Articles</span>
-                  <div className="h-16 animate-pulse rounded-lg bg-surface-2" />
-                  <div className="h-16 animate-pulse rounded-lg bg-surface-2" />
-                </div>
-              ) : articles.isError ? (
-                <p role="alert" className="mt-4 text-sm">
-                  {ticketError(articles.error)}{' '}
-                  <button
-                    className="underline"
-                    onClick={() => void articles.refetch()}
-                  >
-                    Retry
-                  </button>
-                </p>
-              ) : notes.length === 0 ? (
-                <p className="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
-                  No Articles yet.
-                </p>
-              ) : (
-                <ol className="mt-5 space-y-3 border-l border-border pl-4">
-                  {notes.map((note) => (
-                    <li
-                      key={note.id}
-                      className="relative rounded-lg border border-border bg-surface-2 p-3 before:absolute before:-left-[22px] before:top-4 before:size-2.5 before:rounded-full before:border before:border-cyan/50 before:bg-surface-1"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                        <span className="font-medium text-primary">
-                          {note.internal ? 'Internal ' + note.type : note.type}
-                        </span>
-                        <time dateTime={note.createdAt}>
-                          {formatDateTime(note.createdAt)}
-                        </time>
-                      </div>
-                      <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed">
-                        {note.body ?? 'Text unavailable for this Article.'}
-                      </p>
-                    </li>
-                  ))}
-                </ol>
-              )}
-              {articles.hasNextPage && (
+
+      <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-6">
+          <header className="space-y-3">
+            <h1 className="break-words text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              {ticket.title}
+            </h1>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-xs font-medium whitespace-nowrap ${statusTone[ticket.state ?? 'CLOSED']}`}
+              >
+                {humanStateLabel(ticket.state, ticket.stateId)}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-xs font-medium whitespace-nowrap ${priority.badge}`}
+              >
+                <TicketPriorityIcon tone={priority.tone} />
+                {priority.label}
+              </span>
+              {primaryAssetName ? (
+                <TicketAssetAnchorPill
+                  name={primaryAssetName}
+                  assetType={primaryAssetType}
+                  extraCount={extraAssetCount}
+                />
+              ) : null}
+              {nextStep ? (
                 <button
-                  className={'mt-4 ' + secondaryButton}
-                  disabled={articles.isFetching}
-                  onClick={() => void articles.fetchNextPage()}
+                  type="button"
+                  onClick={() => setEditor('progress')}
+                  className="inline-flex h-6 cursor-pointer items-center rounded border border-primary/40 bg-primary/10 px-2 font-mono text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  Load more Articles
+                  Move to {humanStateLabel(nextStep, ticket.stateId)}
                 </button>
-              )}
+              ) : null}
             </div>
-          </DetailSection>
-        </div>
-        <div className="min-w-0 space-y-5">
-          <div role="region" aria-label="Workflow Control" className="min-w-0">
-            <DetailSection
-              title="Workflow Control"
-              icon={<Activity className="size-4 text-primary" />}
-            >
-              <div className="p-4">
-                <ol
-                  aria-label="Ticket states"
-                  className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4"
-                >
-                  {ticketStates.map((state) => (
-                    <li
-                      key={state}
-                      aria-current={state === ticket.state ? 'step' : undefined}
-                      className={
-                        'rounded-lg border px-2 py-2 text-center font-mono text-xs ' +
-                        (state === ticket.state
-                          ? statusTone[state]
-                          : 'border-border bg-surface-2 text-muted-foreground')
-                      }
-                    >
-                      {state}
-                    </li>
-                  ))}
-                </ol>
-                <div className="mt-4 space-y-1 text-xs text-muted-foreground">
-                  <p>Progress: NEW → OPEN → PENDING → OPEN</p>
-                  <p>Closure: OPEN → CLOSED · Reopen: CLOSED → OPEN</p>
-                </div>
-                {!ticket.state && (
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    Lifecycle actions require verified state IDs.
-                  </p>
-                )}
-                {access.close && ticket.state === 'OPEN' && owner.isError && (
-                  <p
-                    role="status"
-                    className="mt-3 text-xs text-muted-foreground"
-                  >
-                    Unable to verify Business Owner.{' '}
-                    <button
-                      className="text-primary underline"
-                      onClick={() => void owner.refetch()}
-                    >
-                      Retry verification
-                    </button>
-                  </p>
-                )}
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {access.work && nextProgress(ticket.state) && (
-                    <span className="text-xs text-primary">
-                      Next progress step: {nextProgress(ticket.state)}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </DetailSection>
+
+            <p className="text-xs text-muted-foreground">
+              Opened by{' '}
+              <span className="font-medium text-foreground">
+                {openedByLabel}
+              </span>{' '}
+              ·{' '}
+              <time dateTime={ticket.createdAt}>
+                {formatDateTime(ticket.createdAt)}
+              </time>
+              {ticket.pendingUntil ? (
+                <>
+                  {' '}
+                  · Pending until{' '}
+                  <time dateTime={ticket.pendingUntil} className="font-mono">
+                    {formatDateTime(ticket.pendingUntil)}
+                  </time>
+                </>
+              ) : null}
+            </p>
+          </header>
+
+          <div className="xl:hidden">{affectedAssetsCard}</div>
+
+          <section className="space-y-2 border-t border-border pt-5">
+            <h2 className="text-sm font-semibold text-foreground">
+              Description
+            </h2>
+            {descriptionText ? (
+              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/90">
+                {renderTextWithAssetChips(descriptionText, linkedAssetNames)}
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                No description provided.
+              </p>
+            )}
+          </section>
+
+          <div className="border-t border-border pt-5">
+            <TicketEvidenceGallery
+              ticketId={ticket.id}
+              writable={access.work}
+            />
           </div>
-          <DetailSection
-            title="Responsibilities"
-            icon={<UsersRound className="size-4 text-primary" />}
-          >
-            <div className="p-4">
-              <dl className="grid gap-2">
-                {[
-                  [
-                    'Business Owner',
-                    responsibilities.data?.business_owner_name ??
-                      (owner.data === true &&
-                      !owner.isError &&
-                      !owner.isFetching
-                        ? 'You are the Business Owner'
-                        : responsibilities.isLoading
-                          ? 'Loading...'
-                          : 'Identity unavailable'),
-                  ],
-                  [
-                    'Assignee',
-                    responsibilities.data?.assignee_name ??
-                      (responsibilities.isLoading
-                        ? 'Loading...'
-                        : 'Identity unavailable'),
-                  ],
-                ].map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="flex items-center gap-3 rounded-lg border border-border bg-surface-2 p-3"
-                  >
-                    <UserRound
-                      className="size-4 shrink-0 text-primary"
-                      aria-hidden
-                    />
-                    <div className="min-w-0">
-                      <dt className="label-mono text-xs text-muted-foreground">
-                        {label}
-                      </dt>
-                      <dd className="break-words text-sm">{value}</dd>
-                    </div>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </DetailSection>
-          <DetailSection
-            title="Business links"
-            icon={<Boxes className="size-4 text-primary" />}
-          >
-            <div className="p-4">
-              {links.isPending ? (
-                <p role="status" className="mt-3 text-sm">
-                  Loading links...
-                </p>
-              ) : links.isError ? (
-                <p role="alert" className="mt-3 text-sm">
-                  {ticketError(links.error)}{' '}
-                  <button
-                    className="underline"
-                    onClick={() => void links.refetch()}
-                  >
-                    Retry
-                  </button>
-                </p>
-              ) : (
-                <div className="space-y-3 text-sm">
-                  <TicketAssetCards ids={links.data.assetIds} />
-                  {links.data.incidentId && (
-                    <div className="flex flex-wrap items-center gap-1.5 break-all">
-                      <span className="text-muted-foreground">Incident:</span>
-                      <Link
-                        href={`/incidents/${encodeURIComponent(links.data.incidentId)}`}
-                        className="font-mono text-xs text-primary hover:underline"
-                      >
-                        {links.data.incidentId}
-                      </Link>
-                    </div>
-                  )}
-                  {links.data.maintenanceIds.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 break-all">
-                      <span className="text-muted-foreground">
-                        Maintenance:
-                      </span>
-                      {links.data.maintenanceIds.map((activityId) => (
-                        <Link
-                          key={activityId}
-                          href={`/maintenance?activityId=${encodeURIComponent(activityId)}`}
-                          className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-primary hover:bg-surface-3"
-                        >
-                          {activityId}
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </DetailSection>
+
+          <TicketDiscussionFeed
+            ticketId={ticket.id}
+            userId={user?.user_id}
+            canWork={access.work}
+            canManage={access.manage}
+            feedItems={feedItems}
+            linkedAssetNames={linkedAssetNames}
+            priorityCatalog={priorityCatalog}
+            isLoading={articles.isPending && timeline.isPending}
+            isError={articles.isError}
+            error={articles.error}
+            hasNextPage={articles.hasNextPage}
+            isFetchingNextPage={articles.isFetching}
+            articlePending={articleOp.isPending}
+            articleHasUnresolved={Boolean(articleOp.pending)}
+            onRetry={() => void articles.refetch()}
+            onLoadMore={() => void articles.fetchNextPage()}
+            onSubmitComment={async (body) => {
+              await articleOp.submit({ body });
+            }}
+          />
         </div>
+
+        <TicketDetailInspectorRail
+          ticket={ticket}
+          linksData={links.data}
+          priority={priority}
+          assigneeLabel={assigneeLabel}
+          ownerLabel={ownerLabel}
+          canManage={access.manage}
+          canWork={access.work}
+          resolvedIncidentTitle={resolvedIncidentTitle}
+          incidentHighlightNames={incidentHighlightNames}
+          affectedAssetsCard={affectedAssetsCard}
+          onOpenEditor={setEditor}
+        />
       </div>
-      <TicketEvidenceGallery ticketId={ticket.id} writable={access.work} />
-      {editor && (
+
+      {editor ? (
         <TicketEditor
           key={editor}
           action={editor}
@@ -482,7 +496,7 @@ export default function TicketDetailPanel({ ticket }: { ticket: Ticket }) {
               : undefined
           }
         />
-      )}
-    </>
+      ) : null}
+    </div>
   );
 }
