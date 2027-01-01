@@ -1,6 +1,5 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -9,6 +8,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { AiChatTimelineTurn, AiToolCardState } from '@/types/ai-chat';
+import { AiMarkdownRenderer } from './ai-markdown-renderer';
 
 interface AiChatMessageTimelineProps {
   turns: AiChatTimelineTurn[];
@@ -21,80 +21,6 @@ interface AiChatMessageTimelineProps {
     _incidentId: string | null,
     _assetRef: string | null
   ) => void;
-}
-
-function formatInlineCode(text: string): ReactNode[] {
-  const parts = text.split(/(`[^`]+`)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
-      return (
-        <code
-          key={idx}
-          className="rounded border border-border bg-surface-2 px-1 py-0.5 font-mono text-[11px] text-primary"
-        >
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    return part;
-  });
-}
-
-function SafeMarkdownBlock({
-  text,
-  streaming,
-}: {
-  text: string;
-  streaming: boolean;
-}) {
-  const lines = text.split('\n');
-  return (
-    <div className="space-y-1.5 text-xs leading-relaxed text-foreground">
-      {lines.map((line, idx) => {
-        const trimmed = line.trim();
-        const isLast = idx === lines.length - 1;
-        const cursor =
-          streaming && isLast ? (
-            <span
-              aria-hidden="true"
-              className="ml-0.5 inline-block h-3.5 w-1.5 align-middle bg-primary motion-safe:animate-pulse"
-            />
-          ) : null;
-
-        if (!trimmed) {
-          return <div key={idx} className="h-1" />;
-        }
-        if (trimmed.startsWith('### ') || trimmed.startsWith('## ')) {
-          const heading = trimmed.replace(/^#{2,3}\s+/, '');
-          return (
-            <p key={idx} className="pt-1 font-semibold text-foreground">
-              {formatInlineCode(heading)}
-              {cursor}
-            </p>
-          );
-        }
-        if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-          return (
-            <p key={idx} className="flex gap-1.5 pl-1 text-foreground/90">
-              <span className="text-muted-foreground" aria-hidden="true">
-                •
-              </span>
-              <span className="min-w-0 flex-1">
-                {formatInlineCode(trimmed.slice(2))}
-                {cursor}
-              </span>
-            </p>
-          );
-        }
-        return (
-          <p key={idx} className="text-foreground/90">
-            {formatInlineCode(trimmed)}
-            {cursor}
-          </p>
-        );
-      })}
-    </div>
-  );
 }
 
 function ToolCallCard({ card }: { card: AiToolCardState }) {
@@ -221,7 +147,7 @@ export function AiChatMessageTimeline({
             ) : null}
 
             {turn.answerMarkdown ? (
-              <SafeMarkdownBlock
+              <AiMarkdownRenderer
                 text={turn.answerMarkdown}
                 streaming={turn.isStreamingAnswer}
               />

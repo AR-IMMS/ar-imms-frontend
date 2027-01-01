@@ -76,7 +76,11 @@ export function AiSreCopilotDrawer({
   useEffect(() => {
     if (!isOpen) return undefined;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (
+        e.key === 'Escape' &&
+        !e.defaultPrevented &&
+        !document.querySelector('dialog[open]')
+      ) {
         onClose();
       }
     };
