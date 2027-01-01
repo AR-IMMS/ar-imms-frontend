@@ -353,7 +353,11 @@ export default function TicketEditor({
                   })}
                   <div className="space-y-2">
                     {priorityOptions.length ? (
-                      <fieldset className="grid grid-cols-2 gap-2">
+                      <fieldset
+                        className={`grid grid-cols-2 gap-2 ${
+                          priorityOptions.length === 3 ? 'sm:grid-cols-3' : ''
+                        }`}
+                      >
                         <legend className="mb-2 text-sm font-medium">
                           Priority <span className="text-primary">*</span>
                         </legend>

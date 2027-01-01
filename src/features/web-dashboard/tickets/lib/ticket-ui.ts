@@ -54,3 +54,47 @@ export function formatDateTime(value: string) {
     timeStyle: 'short',
   }).format(new Date(value));
 }
+
+export function formatRelativeTime(value: string): string {
+  const ms = Date.now() - Date.parse(value);
+  if (!Number.isFinite(ms)) return formatDateTime(value);
+  const seconds = Math.floor(ms / 1000);
+  if (seconds < 45) return 'Just now';
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 14) return `${days}d ago`;
+  return formatDateTime(value);
+}
+
+export function userInitials(name: string | null | undefined): string {
+  const cleaned = (name ?? '').trim();
+  if (!cleaned) return '??';
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
+}
+
+export function humanStateLabel(
+  state: Ticket['state'],
+  stateId: number
+): string {
+  if (state === 'NEW') return 'New';
+  if (state === 'OPEN') return 'Open';
+  if (state === 'PENDING') return 'Pending';
+  if (state === 'CLOSED') return 'Closed';
+  return 'State #' + stateId;
+}
+
+export const priorityTextTone: Record<TicketPriorityMetadata['color'], string> =
+  {
+    green: 'text-neon-green',
+    neutral: 'text-muted-foreground',
+    cyan: 'text-primary',
+    amber: 'text-amber',
+    critical: 'text-critical',
+  };
