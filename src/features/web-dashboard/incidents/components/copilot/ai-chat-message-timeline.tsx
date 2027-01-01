@@ -1,12 +1,15 @@
 'use client';
 
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
   ArrowUpRight,
   BookOpen,
+  Check,
   CheckCircle2,
   ChevronRight,
+  Copy,
   Globe,
   Link2,
   Loader2,
@@ -32,6 +35,108 @@ interface AiChatMessageTimelineProps {
     _incidentId: string | null,
     _assetRef: string | null
   ) => void;
+}
+
+let lastCopyAnnouncement = '';
+
+function legacyCopyText(text: string): boolean {
+  const previousFocus =
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+  const field = document.createElement('textarea');
+  field.value = text;
+  field.setAttribute('readonly', '');
+  field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
+  document.body.append(field);
+  field.select();
+  try {
+    return document.execCommand('copy');
+  } finally {
+    field.remove();
+    previousFocus?.focus({ preventScroll: true });
+  }
+}
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (!text) return false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall back to execCommand on restricted origins or denied permissions.
+  }
+  return legacyCopyText(text);
+}
+
+function CopyMarkdownButton({ markdown }: { markdown: string }) {
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [announcement, setAnnouncement] = useState('');
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopy = useCallback(async () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+    }
+    const ok = await copyTextToClipboard(markdown);
+    let message = ok ? 'Copied' : 'Copy failed';
+    if (message === lastCopyAnnouncement) {
+      message += '\u00A0';
+    }
+    lastCopyAnnouncement = message;
+    setStatus(ok ? 'copied' : 'failed');
+    setAnnouncement(message);
+    timerRef.current = setTimeout(() => {
+      setStatus('idle');
+      setAnnouncement('');
+    }, 2000);
+  }, [markdown]);
+
+  const toneClass =
+    status === 'copied'
+      ? 'border-neon-green/40 bg-neon-green/10 text-neon-green'
+      : status === 'failed'
+        ? 'border-critical/40 bg-critical/10 text-critical'
+        : 'border-border bg-surface-2 text-muted-foreground hover:bg-surface-3 hover:text-foreground';
+
+  return (
+    <span className="inline-flex items-center">
+      <button
+        type="button"
+        onClick={() => void handleCopy()}
+        title="Copy response as Markdown"
+        className={`inline-flex min-h-7 min-w-7 cursor-pointer items-center gap-1 rounded border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${toneClass}`}
+      >
+        {status === 'copied' ? (
+          <Check className="size-3.5 shrink-0" aria-hidden="true" />
+        ) : status === 'failed' ? (
+          <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+        ) : (
+          <Copy className="size-3.5 shrink-0" aria-hidden="true" />
+        )}
+        <span>
+          {status === 'copied'
+            ? 'Copied'
+            : status === 'failed'
+              ? 'Copy failed'
+              : 'Copy'}
+        </span>
+      </button>
+      <span role="status" className="sr-only">
+        {announcement}
+      </span>
+    </span>
+  );
 }
 
 function ToolCallCard({ card }: { card: AiToolCardState }) {
@@ -105,9 +210,16 @@ export function AiChatMessageTimeline({
         const assetRef = turn.contextAssetRef ?? activeAssetRef;
         const isFinished =
           turn.status === 'COMPLETED' || turn.status === 'FAILED';
+        const resolvedAnswerMarkdown = turn.answerMarkdown
+          ? replaceAssetRefsInText(turn.answerMarkdown, assetNameMap)
+          : '';
+        const trimmedAnswerMarkdown = resolvedAnswerMarkdown.trim();
+        const canCopyAnswer =
+          Boolean(trimmedAnswerMarkdown) && !turn.isStreamingAnswer;
         const showActions =
           turn.status === 'COMPLETED' &&
           (Boolean(incidentId && canManageIncidents) || canManageScheduling);
+        const showFooterActions = canCopyAnswer || showActions;
 
         return (
           <div key={turn.run_id} className="space-y-2.5">
@@ -158,9 +270,9 @@ export function AiChatMessageTimeline({
               </div>
             ) : null}
 
-            {turn.answerMarkdown ? (
+            {resolvedAnswerMarkdown ? (
               <AiMarkdownRenderer
-                text={replaceAssetRefsInText(turn.answerMarkdown, assetNameMap)}
+                text={resolvedAnswerMarkdown}
                 streaming={turn.isStreamingAnswer}
               />
             ) : null}
@@ -269,9 +381,12 @@ export function AiChatMessageTimeline({
               </p>
             ) : null}
 
-            {showActions ? (
+            {showFooterActions ? (
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                {incidentId && canManageIncidents ? (
+                {canCopyAnswer ? (
+                  <CopyMarkdownButton markdown={trimmedAnswerMarkdown} />
+                ) : null}
+                {showActions && incidentId && canManageIncidents ? (
                   <button
                     type="button"
                     onClick={() => onReviewTicketDraft(incidentId)}
@@ -280,7 +395,7 @@ export function AiChatMessageTimeline({
                     Review Ticket Draft…
                   </button>
                 ) : null}
-                {canManageScheduling ? (
+                {showActions && canManageScheduling ? (
                   <button
                     type="button"
                     onClick={() =>
