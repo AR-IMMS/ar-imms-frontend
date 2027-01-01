@@ -82,19 +82,11 @@ export function getRequiredRoutePermissions(
   return requirement?.permissions ?? null;
 }
 
-function isTicketPath(pathname: string): boolean {
-  return pathname === '/tickets' || pathname.startsWith('/tickets/');
-}
-
 export function canAccessRoutePath(
   user: IamCurrentPrincipal | null | undefined,
   pathname: string
 ): boolean {
   if (!user || user.status !== 'ACTIVE') {
-    return false;
-  }
-  // Temporary rule: IT_ADMIN has no Ticket workspace access and redirects to /403
-  if (isTicketPath(pathname) && isAdminUser(user)) {
     return false;
   }
   const permissions = getRequiredRoutePermissions(pathname);

@@ -152,7 +152,9 @@ function buildSections(user: IamCurrentPrincipal | null): NavSection[] {
         }
         if (!canAccessRoutePath(user, item.to)) return [];
         if (item.to === '/tickets') {
-          return ticketTarget ? [{ ...item, to: ticketTarget }] : [];
+          return ticketTarget
+            ? [{ ...item, to: ticketTarget, activePrefix: '/tickets' }]
+            : [];
         }
         return [item];
       }),

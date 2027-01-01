@@ -18,6 +18,7 @@ export type NavItem = {
   icon: LucideIcon;
   label: string;
   to: string;
+  activePrefix?: string;
   badge?: string;
   children?: NavSubItem[];
 };
@@ -211,7 +212,7 @@ export function SidebarSection({
             <NavLink
               key={item.label}
               {...item}
-              active={isActivePath(pathname, item.to)}
+              active={isActivePath(pathname, item.activePrefix ?? item.to)}
               isCollapsed={isCollapsed}
             />
           )

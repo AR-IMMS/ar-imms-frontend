@@ -11,12 +11,15 @@ import {
   httpPatchSingle,
   httpPostBlob,
   httpPostSingle,
+  httpPutSingle,
 } from '@/lib/http/http-methods';
 import {
   articleReceiptDto,
   cursorDto,
   ticketInputs,
   ticketListSchema,
+  ticketMentionDto,
+  ticketSummaryDto,
   type ListTicketsParams,
   type Ticket,
   type TicketAction,
@@ -27,6 +30,7 @@ import {
   mapArticle,
   mapLinks,
   mapTicket,
+  mapTimelineEntry,
   stateIdsSchema,
   ticketQuery,
 } from './ticket-contract';
@@ -58,6 +62,29 @@ async function httpPatch<T>(
   request: ExtendedHttpOptions
 ) {
   return (await httpPatchSingle<T>(url, body, request)).data;
+}
+
+async function httpPut<T>(
+  url: string,
+  body: unknown,
+  request: ExtendedHttpOptions
+) {
+  return (await httpPutSingle<T>(url, body, request)).data;
+}
+
+function newIdempotencyKey(): string {
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.randomUUID === 'function'
+  ) {
+    return 'tkt-' + crypto.randomUUID().replace(/-/g, '');
+  }
+  return (
+    'tkt-' +
+    Date.now().toString(36) +
+    '-' +
+    Math.random().toString(36).slice(2, 12)
+  );
 }
 async function page<T>(
   url: string,
@@ -300,6 +327,39 @@ async function uploadEvidenceBytes(
 
 export const ticketService = {
   list,
+  summary: async () =>
+    ticketSummaryDto.parse(
+      await httpGet<unknown>(endpoints.TICKETS + '/summary', options())
+    ),
+  timeline: (id: number, cursor?: string) =>
+    page(
+      ticketPath(id) + '/timeline' + ticketQuery({ cursor, page_size: 25 }),
+      mapTimelineEntry
+    ),
+  mentions: async (id: number) =>
+    z
+      .object({ mentions: z.array(ticketMentionDto) })
+      .parse(await httpGet<unknown>(ticketPath(id) + '/mentions', options())),
+  addMention: async (id: number, userId: string, key = newIdempotencyKey()) =>
+    httpPost<unknown>(
+      ticketPath(id) + '/mentions',
+      { user_id: userId },
+      { ...options(), idempotencyKey: key, retry: { limit: 1, methods: [] } }
+    ),
+  setTags: async (id: number, tags: string[], key = newIdempotencyKey()) =>
+    z
+      .object({ tags: z.array(z.string()) })
+      .parse(
+        await httpPut<unknown>(
+          ticketPath(id) + '/tags',
+          { tags },
+          {
+            ...options(),
+            idempotencyKey: key,
+            retry: { limit: 1, methods: [] },
+          }
+        )
+      ),
   states: async () =>
     stateIdsSchema.parse(
       await httpGet<unknown>(endpoints.TICKETS + '/metadata/states', options())

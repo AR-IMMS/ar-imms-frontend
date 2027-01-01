@@ -16,6 +16,38 @@ export function useTicketStates() {
   });
 }
 
+export function useTicketSummaryQuery(enabled = true) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['tickets', 'summary', user?.user_id],
+    queryFn: ticketService.summary,
+    enabled: enabled && Boolean(user?.user_id),
+    staleTime: 15_000,
+    retry: 1,
+  });
+}
+
+export function useTicketTimelineQuery(id: number, enabled = true) {
+  const { user } = useAuth();
+  return useInfiniteQuery({
+    queryKey: ['tickets', 'timeline', user?.user_id, id],
+    queryFn: ({ pageParam }) => ticketService.timeline(id, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    enabled: enabled && Boolean(user?.user_id),
+  });
+}
+
+export function useTicketMentionsQuery(id: number, enabled = true) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['tickets', 'mentions', user?.user_id, id],
+    queryFn: () => ticketService.mentions(id),
+    enabled: enabled && Boolean(user?.user_id),
+    retry: false,
+  });
+}
+
 export function useTicketsQuery(params: ListTicketsParams, enabled = true) {
   const { data: states } = useTicketStates();
   const { user } = useAuth();
