@@ -20,5 +20,7 @@ export function useIncidentPermissions() {
     canManageAssetGraph: hasPermission(user, 'asset:manage'),
     canReadTickets: hasPermission(user, 'ticket:read'),
     canCreateTickets: hasPermission(user, 'ticket:create'),
+    canReadScheduling: hasPermission(user, 'scheduling:read'),
+    canManageScheduling: hasPermission(user, 'scheduling:manage'),
   };
 }

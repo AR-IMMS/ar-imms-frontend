@@ -121,6 +121,7 @@ export interface IncidentSummary {
   derived_severity: IncidentSeverity;
   site_id: string | null;
   room_id: string | null;
+  rack_id?: string | null;
   root_asset_ref: string | null;
   asset_refs: string[];
   alert_count: number;
@@ -218,13 +219,22 @@ export interface IncidentTicketDraft {
   created_at: string;
 }
 
+export type IncidentSortOption =
+  | 'severity_desc'
+  | 'opened_at_desc'
+  | 'opened_at_asc'
+  | 'updated_at_desc'
+  | 'incident_id_asc';
+
 export interface ListIncidentsParams {
   cursor?: string | null;
   page_size?: number | null;
   status?: IncidentStatus | null;
   severity?: IncidentSeverity | null;
   site_id?: string | null;
+  rack_id?: string | null;
   asset_ref?: string | null;
+  sort?: IncidentSortOption | null;
 }
 
 export interface ListNormalizedAlertsParams {
@@ -243,6 +253,24 @@ export interface ConfirmIncidentRequest {
 
 export interface DismissIncidentRequest {
   reason: string;
+}
+
+export interface BulkDismissIncidentsRequest {
+  incident_ids: string[];
+  reason: string;
+}
+
+export interface BulkDismissSkippedItem {
+  incident_id: string;
+  code: 'NOT_FOUND' | 'STATE_CONFLICT';
+  message: string;
+}
+
+export interface BulkDismissIncidentsResponse {
+  dismissed_incident_ids: string[];
+  dismissed_count: number;
+  skipped_count: number;
+  skipped: BulkDismissSkippedItem[];
 }
 
 export interface OverrideIncidentSeverityRequest {

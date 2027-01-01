@@ -6,6 +6,8 @@ import {
 import buildQueryString from '@/lib/utils/buildQueryString';
 import type { MetaResponse, Pagination } from '@/types/api';
 import type {
+  BulkDismissIncidentsRequest,
+  BulkDismissIncidentsResponse,
   CloseIncidentRequest,
   ConfirmIncidentRequest,
   DismissIncidentRequest,
@@ -88,6 +90,21 @@ export const incidentService = {
       idempotencyKey,
       retry: { limit: 0 },
     }).then(({ data }) => data),
+
+  bulkDismissIncidents: (
+    payload: BulkDismissIncidentsRequest,
+    idempotencyKey?: string
+  ): Promise<BulkDismissIncidentsResponse> =>
+    httpRequestSingle<BulkDismissIncidentsResponse>(
+      INCIDENT_ENDPOINTS.BULK_DISMISS,
+      {
+        service: INCIDENT_SERVICE_NAME,
+        method: 'POST',
+        json: payload,
+        idempotencyKey,
+        retry: { limit: 0 },
+      }
+    ).then(({ data }) => data),
 
   overrideSeverity: (
     incidentId: string,

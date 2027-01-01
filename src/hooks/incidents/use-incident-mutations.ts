@@ -4,6 +4,7 @@ import { queryClient } from '@/lib/react-query/query-client';
 import { queryKeys } from '@/lib/react-query/query-keys';
 import { incidentService } from '@/services/incidents/incident-service';
 import type {
+  BulkDismissIncidentsRequest,
   CloseIncidentRequest,
   ConfirmIncidentRequest,
   DismissIncidentRequest,
@@ -65,6 +66,28 @@ export function useDismissIncidentMutation() {
     onSuccess: (detail) => {
       syncIncidentDetailCache(detail);
       toast.success(`Incident ${detail.incident_id} dismissed.`);
+    },
+  });
+}
+
+export function useBulkDismissIncidentsMutation() {
+  return useMutation({
+    mutationFn: ({
+      payload,
+      idempotencyKey,
+    }: {
+      payload: BulkDismissIncidentsRequest;
+      idempotencyKey?: string;
+    }) => incidentService.bulkDismissIncidents(payload, idempotencyKey),
+    onSuccess: (res) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.incidents.all });
+      if (res.skipped_count > 0) {
+        toast.warning(
+          `Dismissed ${res.dismissed_count} candidate(s); skipped ${res.skipped_count}.`
+        );
+      } else {
+        toast.success(`Dismissed ${res.dismissed_count} candidate(s).`);
+      }
     },
   });
 }
