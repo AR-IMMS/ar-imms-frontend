@@ -7,6 +7,7 @@ import { useTicketStates } from '@/hooks/tickets/use-ticket-queries';
 import { withStateCatalog } from '@/services/tickets/ticket-contract';
 import TicketPriorityIcon from './ticket-priority-icon';
 import { useAuth } from '@/hooks/auth/use-auth';
+import { ticketAccess } from '@/lib/auth/ticket-access';
 import { ticketService } from '@/services/tickets/ticket-service';
 import { ticketError } from '@/services/tickets/ticket-operation';
 import {
@@ -24,6 +25,7 @@ import type { Ticket } from '@/types/ticket';
 
 export default function ArchivedTicketList() {
   const { user } = useAuth();
+  const canRestore = ticketAccess(user).manage;
   const catalog = useTicketPriorities();
   const { data: states } = useTicketStates();
   const [restore, setRestore] = useState<Ticket | null>(null);
@@ -115,13 +117,15 @@ export default function ArchivedTicketList() {
                 </p>
                 <p className="break-words text-sm">{archive.archive_reason}</p>
                 <div className="flex flex-wrap gap-2">
-                  <button
-                    className={secondaryButton}
-                    onClick={() => setRestore(ticket)}
-                  >
-                    <ArchiveRestore className="size-4" aria-hidden />
-                    Restore Ticket
-                  </button>
+                  {canRestore ? (
+                    <button
+                      className={secondaryButton}
+                      onClick={() => setRestore(ticket)}
+                    >
+                      <ArchiveRestore className="size-4" aria-hidden />
+                      Restore Ticket
+                    </button>
+                  ) : null}
                   <button
                     className={secondaryButton}
                     onClick={() =>
