@@ -5,6 +5,11 @@ import { ArrowUpRight, Eye, ShieldAlert, Sparkles } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { Tooltip } from '@/components/common/tooltip';
 import type { IncidentSummary } from '@/types/incident';
+import {
+  replaceAssetRefsInText,
+  resolveAssetDisplayName,
+  type AssetNameMap,
+} from '../../lib/incident-asset-display';
 import { INCIDENT_ROUTES } from '../../lib/incident-constants';
 import {
   formatRelativeTime,
@@ -26,6 +31,7 @@ interface IncidentQueueTableProps {
   selectedIncidentId: string | null;
   selectedCandidateIds: Set<string>;
   canManageIncidents: boolean;
+  assetNameMap?: AssetNameMap;
   isLoading: boolean;
   isError: boolean;
   error: unknown;
@@ -44,6 +50,7 @@ export function IncidentQueueTable({
   selectedIncidentId,
   selectedCandidateIds,
   canManageIncidents,
+  assetNameMap = {},
   isLoading,
   isError,
   error,
@@ -134,10 +141,15 @@ export function IncidentQueueTable({
                 const isChecked = selectedCandidateIds.has(
                   incident.incident_id
                 );
-                const scopeLine = [
-                  incident.root_asset_ref ?? 'Unassigned',
-                  incident.rack_id,
-                ]
+                const resolvedAsset = resolveAssetDisplayName(
+                  incident.root_asset_ref,
+                  assetNameMap
+                );
+                const displayTitle = replaceAssetRefsInText(
+                  incident.title,
+                  assetNameMap
+                );
+                const scopeLine = [resolvedAsset.label, incident.rack_id]
                   .filter(Boolean)
                   .join(' · ');
 
@@ -177,7 +189,7 @@ export function IncidentQueueTable({
                     <td className="px-3 py-2.5 align-middle">
                       <div className="max-w-sm space-y-0.5">
                         <div className="font-medium text-foreground">
-                          {incident.title}
+                          {displayTitle}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
                           <CopyableUserId
@@ -185,7 +197,12 @@ export function IncidentQueueTable({
                             size="xs"
                           />
                           <span>·</span>
-                          <span className="truncate">{scopeLine}</span>
+                          <span
+                            className="truncate"
+                            title={resolvedAsset.rawRef ?? undefined}
+                          >
+                            {scopeLine}
+                          </span>
                         </div>
                       </div>
                     </td>
@@ -218,7 +235,7 @@ export function IncidentQueueTable({
                     <td className="px-3 py-2.5 align-middle text-right font-mono tabular-nums text-foreground">
                       {incident.alert_count}
                     </td>
-                    <td className="px-3 py-2.5 align-middle text-right font-mono tabular-nums text-muted-foreground">
+                    <td className="whitespace-nowrap px-3 py-2.5 align-middle text-right font-mono tabular-nums text-muted-foreground">
                       <Tooltip
                         enabled
                         content={formatUtcTimestamp(incident.opened_at)}

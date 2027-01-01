@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BellRing, Network, RefreshCw, Sparkles } from 'lucide-react';
 import { useCursorPagination } from '@/features/web-dashboard/fleet-management/hooks/useCursorPagination';
 import { useAiChat } from '@/hooks/ai-chat/use-ai-chat';
+import { useIncidentAssetNames } from '@/hooks/incidents/use-incident-asset-names';
 import { useIncidentPermissions } from '@/hooks/incidents/use-incident-permissions';
 import {
   useIncidentDetailQuery,
@@ -87,6 +88,7 @@ export default function IncidentQueueView() {
 
   const pagination = useCursorPagination();
   const stream = useIncidentEventStream(permissions.canReadIncidents);
+  const assetNameMap = useIncidentAssetNames(permissions.canReadAssetGraph);
   const aiChat = useAiChat(copilotOpen && permissions.canReadIncidents);
 
   const activeWindowsQuery = useActiveMaintenanceWindowsQuery(
@@ -394,6 +396,7 @@ export default function IncidentQueueView() {
             selectedIncidentId={selectedIncidentId}
             selectedCandidateIds={selectedCandidateIds}
             canManageIncidents={permissions.canManageIncidents}
+            assetNameMap={assetNameMap}
             isLoading={incidentsQuery.isLoading}
             isError={incidentsQuery.isError}
             error={incidentsQuery.error}
@@ -447,6 +450,7 @@ export default function IncidentQueueView() {
           lastCompletedAnnouncement={aiChat.lastCompletedAnnouncement}
           contextIncidentId={copilotContext.incidentId}
           contextAssetRef={copilotContext.assetRef}
+          assetNameMap={assetNameMap}
           canManageIncidents={permissions.canManageIncidents}
           canManageScheduling={permissions.canManageScheduling}
           onClose={() => setCopilotOpen(false)}

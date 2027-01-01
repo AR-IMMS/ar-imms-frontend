@@ -7,6 +7,10 @@ import type {
   AiChatStreamConnectionState,
   AiChatTimelineTurn,
 } from '@/types/ai-chat';
+import {
+  resolveAssetDisplayName,
+  type AssetNameMap,
+} from '../../lib/incident-asset-display';
 import { AiChatMessageTimeline } from './ai-chat-message-timeline';
 
 interface AiSreCopilotDrawerProps {
@@ -19,6 +23,7 @@ interface AiSreCopilotDrawerProps {
   lastCompletedAnnouncement: string;
   contextIncidentId: string | null;
   contextAssetRef: string | null;
+  assetNameMap?: AssetNameMap;
   canManageIncidents: boolean;
   canManageScheduling: boolean;
   onClose: () => void;
@@ -60,6 +65,7 @@ export function AiSreCopilotDrawer({
   lastCompletedAnnouncement,
   contextIncidentId,
   contextAssetRef,
+  assetNameMap = {},
   canManageIncidents,
   canManageScheduling,
   onClose,
@@ -102,7 +108,10 @@ export function AiSreCopilotDrawer({
   }
 
   const streamMeta = STREAM_STATE_META[streamState];
-  const contextLabel = [contextIncidentId, contextAssetRef]
+  const resolvedContextAsset = contextAssetRef
+    ? resolveAssetDisplayName(contextAssetRef, assetNameMap).label
+    : null;
+  const contextLabel = [contextIncidentId, resolvedContextAsset]
     .filter(Boolean)
     .join(' · ');
 
@@ -224,6 +233,7 @@ export function AiSreCopilotDrawer({
             canManageScheduling={canManageScheduling}
             activeIncidentId={contextIncidentId}
             activeAssetRef={contextAssetRef}
+            assetNameMap={assetNameMap}
             onReviewTicketDraft={onReviewTicketDraft}
             onRequestScheduleProposal={onRequestScheduleProposal}
           />

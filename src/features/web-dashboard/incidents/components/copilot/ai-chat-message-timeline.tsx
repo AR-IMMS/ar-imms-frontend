@@ -1,14 +1,24 @@
 'use client';
 
+import Link from 'next/link';
 import {
   AlertTriangle,
+  ArrowUpRight,
+  BookOpen,
   CheckCircle2,
   ChevronRight,
+  Globe,
+  Link2,
   Loader2,
   XCircle,
 } from 'lucide-react';
 import type { AiChatTimelineTurn, AiToolCardState } from '@/types/ai-chat';
+import {
+  replaceAssetRefsInText,
+  type AssetNameMap,
+} from '../../lib/incident-asset-display';
 import { AiMarkdownRenderer } from './ai-markdown-renderer';
+import { resolveCitationLink } from './ai-markdown-utils';
 
 interface AiChatMessageTimelineProps {
   turns: AiChatTimelineTurn[];
@@ -16,6 +26,7 @@ interface AiChatMessageTimelineProps {
   canManageScheduling: boolean;
   activeIncidentId: string | null;
   activeAssetRef: string | null;
+  assetNameMap?: AssetNameMap;
   onReviewTicketDraft: (_incidentId: string) => void;
   onRequestScheduleProposal: (
     _incidentId: string | null,
@@ -83,6 +94,7 @@ export function AiChatMessageTimeline({
   canManageScheduling,
   activeIncidentId,
   activeAssetRef,
+  assetNameMap = {},
   onReviewTicketDraft,
   onRequestScheduleProposal,
 }: AiChatMessageTimelineProps) {
@@ -148,7 +160,7 @@ export function AiChatMessageTimeline({
 
             {turn.answerMarkdown ? (
               <AiMarkdownRenderer
-                text={turn.answerMarkdown}
+                text={replaceAssetRefsInText(turn.answerMarkdown, assetNameMap)}
                 streaming={turn.isStreamingAnswer}
               />
             ) : null}
@@ -175,16 +187,76 @@ export function AiChatMessageTimeline({
             ) : null}
 
             {turn.citations.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {turn.citations.map((cit, idx) => (
-                  <span
-                    key={`${cit.doc_id ?? cit.title ?? idx}`}
-                    className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground"
-                    title={cit.title ?? cit.source_uri ?? undefined}
-                  >
-                    [{cit.doc_id ?? cit.title ?? `ref-${idx + 1}`}]
-                  </span>
-                ))}
+              <div className="space-y-1.5 pt-1">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Sources ({turn.citations.length})
+                </p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {turn.citations.map((cit, idx) => {
+                    const resolved = resolveCitationLink(cit);
+                    const key = `${cit.source_uri ?? cit.doc_id ?? cit.title ?? idx}`;
+                    const displayLabel = replaceAssetRefsInText(
+                      resolved.label,
+                      assetNameMap
+                    );
+
+                    if (resolved.kind === 'web' && resolved.href) {
+                      return (
+                        <a
+                          key={key}
+                          href={resolved.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={resolved.href}
+                          className="inline-flex max-w-[230px] items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2 py-1 text-[11px] text-foreground/90 transition-colors hover:border-primary/50 hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <Globe
+                            className="size-3 shrink-0 text-primary"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate font-medium">
+                            {resolved.domain ?? displayLabel}
+                          </span>
+                          <ArrowUpRight
+                            className="size-3 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                        </a>
+                      );
+                    }
+
+                    if (resolved.href) {
+                      return (
+                        <Link
+                          key={key}
+                          href={resolved.href}
+                          title={displayLabel}
+                          className="inline-flex max-w-[240px] items-center gap-1 rounded-md border border-border bg-surface-2 px-2 py-1 text-[11px] text-foreground/90 transition-colors hover:border-primary/50 hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <Link2
+                            className="size-3 shrink-0 text-primary"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{displayLabel}</span>
+                        </Link>
+                      );
+                    }
+
+                    return (
+                      <span
+                        key={key}
+                        title={cit.title ?? cit.doc_id ?? undefined}
+                        className="inline-flex max-w-[220px] items-center gap-1 rounded-md border border-border bg-surface-2 px-2 py-1 font-mono text-[11px] text-muted-foreground"
+                      >
+                        <BookOpen
+                          className="size-3 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{displayLabel}</span>
+                      </span>
+                    );
+                  })}
+                </div>
               </div>
             ) : null}
 
