@@ -26,6 +26,7 @@ import {
   INCIDENT_ROUTES,
   type IncidentQueueBucket,
 } from '../../lib/incident-constants';
+import { resolveAssetDisplayName } from '../../lib/incident-asset-display';
 import { useIncidentStore } from '../../hooks/useIncidentStore';
 import { AiSreCopilotDrawer } from '../copilot/ai-sre-copilot-drawer';
 import { BulkDismissCandidatesModal } from '../modals/bulk-dismiss-modal';
@@ -164,14 +165,19 @@ export default function IncidentQueueView() {
         return false;
       }
       if (!term) return true;
+      const resolvedLabel = resolveAssetDisplayName(
+        item.root_asset_ref,
+        assetNameMap
+      ).label.toLowerCase();
       return (
         item.incident_id.toLowerCase().includes(term) ||
         item.title.toLowerCase().includes(term) ||
         (item.root_asset_ref ?? '').toLowerCase().includes(term) ||
+        resolvedLabel.includes(term) ||
         (item.rack_id ?? '').toLowerCase().includes(term)
       );
     });
-  }, [bucketDef, filters.search, rawIncidents]);
+  }, [assetNameMap, bucketDef, filters.search, rawIncidents]);
 
   const candidateCount = useMemo(
     () => rawIncidents.filter((i) => i.status === 'CANDIDATE').length,
@@ -481,6 +487,7 @@ export default function IncidentQueueView() {
           incidentId={selectedIncidentId}
           canManageIncidents={permissions.canManageIncidents}
           hasExternalModalOpen={Boolean(activeModal)}
+          assetNameMap={assetNameMap}
           onClose={() => setSelectedIncidentId(null)}
           onOpenModal={setActiveModal}
         />

@@ -6,6 +6,7 @@ import { BellOff, ChevronDown, ChevronRight } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { Tooltip } from '@/components/common/tooltip';
 import type { NormalizedAlert } from '@/types/incident';
+import { type AssetNameMap } from '../../lib/incident-asset-display';
 import { INCIDENT_ROUTES } from '../../lib/incident-constants';
 import {
   formatRelativeTime,
@@ -13,6 +14,7 @@ import {
 } from '../../lib/incident-formatters';
 import {
   AlertStatusBadge,
+  IncidentAssetPill,
   IncidentSeverityBadge,
   LinkStatusBadge,
   SignalClassBadge,
@@ -25,6 +27,7 @@ import {
 
 interface NormalizedAlertsTableProps {
   alerts: NormalizedAlert[];
+  assetNameMap?: AssetNameMap;
   isLoading?: boolean;
   isError?: boolean;
   error?: unknown;
@@ -35,6 +38,7 @@ interface NormalizedAlertsTableProps {
 
 export function NormalizedAlertsTable({
   alerts,
+  assetNameMap = {},
   isLoading = false,
   isError = false,
   error,
@@ -145,7 +149,9 @@ export function NormalizedAlertsTable({
                             <span className="font-mono font-medium text-foreground">
                               {alert.rule_uid}
                             </span>
-                            <SignalClassBadge signalClass={alert.signal_class} />
+                            <SignalClassBadge
+                              signalClass={alert.signal_class}
+                            />
                           </div>
                           {alert.signal_class === 'availability' ? (
                             <div className="text-xs text-amber">
@@ -157,8 +163,17 @@ export function NormalizedAlertsTable({
                       <td className="px-3 py-2.5 align-top">
                         <div className="space-y-1">
                           <LinkStatusBadge linkStatus={alert.link_status} />
-                          <div className="font-mono text-foreground">
-                            {alert.asset_ref ?? 'No verified asset mapping'}
+                          <div>
+                            {alert.asset_ref ? (
+                              <IncidentAssetPill
+                                assetRef={alert.asset_ref}
+                                assetNameMap={assetNameMap}
+                              />
+                            ) : (
+                              <span className="font-mono text-muted-foreground">
+                                No verified asset mapping
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>

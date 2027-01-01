@@ -13,6 +13,11 @@ import type {
   IncidentTicketDraft,
 } from '@/types/incident';
 import {
+  extractUnlinkedHostFromTitle,
+  resolveAssetDisplayName,
+  type AssetNameMap,
+} from '../../lib/incident-asset-display';
+import {
   INCIDENT_DRAFT_STORAGE_KEY,
   INCIDENT_ROUTES,
 } from '../../lib/incident-constants';
@@ -21,12 +26,15 @@ import {
   formatUtcTimestamp,
 } from '../../lib/incident-formatters';
 import {
+  IncidentAssetPill,
+  IncidentRackPill,
   RecoveryObservedBadge,
   SignalClassBadge,
 } from '../shared/incident-badges';
 
 export function IncidentContextRail({
   detail,
+  assetNameMap = {},
   latestDraft,
   recentEvents,
   canReadTickets,
@@ -35,6 +43,7 @@ export function IncidentContextRail({
   onOpenTicketDraftModal,
 }: {
   detail: IncidentDetail;
+  assetNameMap?: AssetNameMap;
   latestDraft: IncidentTicketDraft | null;
   recentEvents: IncidentSseEvent[];
   canReadTickets: boolean;
@@ -42,6 +51,12 @@ export function IncidentContextRail({
   canPrepareTicketDraft: boolean;
   onOpenTicketDraftModal: () => void;
 }) {
+  const primaryAssetRef = detail.root_asset_ref ?? detail.asset_refs[0] ?? null;
+  const resolvedAsset = resolveAssetDisplayName(primaryAssetRef, assetNameMap);
+  const effectiveRackId = detail.rack_id ?? resolvedAsset.rackId;
+  const unlinkedHost = !primaryAssetRef
+    ? extractUnlinkedHostFromTitle(detail.title)
+    : null;
   const ticketQuery = useQuery({
     queryKey: queryKeys.tickets.detail('incident-rail', detail.ticket_id ?? 0),
     queryFn: () => ticketService.get(detail.ticket_id!),
@@ -84,24 +99,28 @@ export function IncidentContextRail({
             </dd>
           </div>
           <div className="space-y-1">
-            <dt className="text-muted-foreground">Root Asset Ref</dt>
-            <dd className="font-mono text-foreground">
-              {detail.root_asset_ref ?? 'Unassigned'}
+            <dt className="text-muted-foreground">Root Asset</dt>
+            <dd className="flex flex-wrap items-center gap-1.5">
+              <IncidentAssetPill
+                assetRef={primaryAssetRef}
+                assetNameMap={assetNameMap}
+                fallbackHost={unlinkedHost}
+              />
+              <IncidentRackPill rackId={effectiveRackId} />
             </dd>
           </div>
           <div className="space-y-1">
-            <dt className="text-muted-foreground">Asset Refs</dt>
+            <dt className="text-muted-foreground">Affected Assets</dt>
             <dd className="flex flex-wrap gap-1.5">
               {detail.asset_refs.length === 0 ? (
                 <span className="text-muted-foreground">None</span>
               ) : (
                 detail.asset_refs.map((ref) => (
-                  <span
+                  <IncidentAssetPill
                     key={ref}
-                    className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-foreground"
-                  >
-                    {ref}
-                  </span>
+                    assetRef={ref}
+                    assetNameMap={assetNameMap}
+                  />
                 ))
               )}
             </dd>

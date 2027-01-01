@@ -1,7 +1,11 @@
 'use client';
 
-import { CheckCircle2, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, Layers, Server, ShieldAlert } from 'lucide-react';
 import { Tooltip } from '@/components/common/tooltip';
+import {
+  resolveAssetDisplayName,
+  type AssetNameMap,
+} from '../../lib/incident-asset-display';
 import type {
   AlertStatus,
   ChecklistRisk,
@@ -219,6 +223,96 @@ export function SseStatusPill({
         className={`size-2 shrink-0 rounded-full ${meta.dotClass}`}
       />
       <span>{meta.label}</span>
+    </span>
+  );
+}
+
+export function IncidentAssetPill({
+  assetRef,
+  assetNameMap = {},
+  fallbackHost,
+  extraCount = 0,
+  emptyLabel = 'Unassigned',
+  className = '',
+}: {
+  assetRef: string | null | undefined;
+  assetNameMap?: AssetNameMap;
+  fallbackHost?: string | null;
+  extraCount?: number;
+  emptyLabel?: string;
+  className?: string;
+}) {
+  const resolved = resolveAssetDisplayName(assetRef, assetNameMap);
+  const host = fallbackHost?.trim() || null;
+
+  let pill: React.ReactNode;
+  if (resolved.rawRef) {
+    const tooltipText = resolved.isResolved
+      ? `${resolved.label} (${resolved.rawRef})`
+      : `Unresolved asset ref: ${resolved.rawRef}`;
+    pill = (
+      <span
+        title={tooltipText}
+        className={`inline-flex max-w-[280px] min-w-0 items-center gap-1 rounded border border-entity-node/35 bg-entity-node/10 px-1.5 py-0.5 font-mono text-xs font-medium leading-4 text-entity-node ${className}`}
+      >
+        <Server className="size-3 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+          {resolved.label}
+        </span>
+      </span>
+    );
+  } else if (host) {
+    pill = (
+      <span
+        title={`Unlinked alert target: ${host} (not mapped to an inventory asset)`}
+        className={`inline-flex max-w-[280px] min-w-0 items-center gap-1 rounded border border-dashed border-amber/40 bg-amber/8 px-1.5 py-0.5 font-mono text-xs font-medium leading-4 text-amber ${className}`}
+      >
+        <Server className="size-3 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+          {host}
+        </span>
+      </span>
+    );
+  } else {
+    pill = (
+      <span className={`font-mono text-xs text-muted-foreground ${className}`}>
+        {emptyLabel}
+      </span>
+    );
+  }
+
+  if (extraCount <= 0) {
+    return pill;
+  }
+
+  return (
+    <span className="inline-flex max-w-full min-w-0 items-center gap-1">
+      {pill}
+      <span className="inline-flex shrink-0 items-center rounded border border-entity-node/30 bg-entity-node/10 px-1.5 py-0.5 font-mono text-xs font-medium leading-4 tabular-nums text-entity-node">
+        +{extraCount}
+      </span>
+    </span>
+  );
+}
+
+export function IncidentRackPill({
+  rackId,
+}: {
+  rackId: string | null | undefined;
+}) {
+  const value = rackId?.trim();
+  if (!value) {
+    return null;
+  }
+  return (
+    <span
+      title={`Rack ${value}`}
+      className="inline-flex max-w-[160px] min-w-0 items-center gap-1 rounded border border-entity-rack/35 bg-entity-rack/10 px-1.5 py-0.5 font-mono text-xs font-medium leading-4 text-entity-rack"
+    >
+      <Layers className="size-3 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+        {value}
+      </span>
     </span>
   );
 }

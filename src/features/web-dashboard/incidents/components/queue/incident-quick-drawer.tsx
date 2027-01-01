@@ -7,10 +7,18 @@ import CopyableUserId from '@/components/common/copyable-user-id';
 import { useIncidentDetailQuery } from '@/hooks/incidents/use-incident-queries';
 import type { IncidentSummary } from '@/types/incident';
 import {
+  extractUnlinkedHostFromTitle,
+  replaceAssetRefsInText,
+  resolveAssetDisplayName,
+  type AssetNameMap,
+} from '../../lib/incident-asset-display';
+import {
   getAllowedIncidentActions,
   INCIDENT_ROUTES,
 } from '../../lib/incident-constants';
 import {
+  IncidentAssetPill,
+  IncidentRackPill,
   IncidentSeverityBadge,
   IncidentStatusBadge,
   RecoveryObservedBadge,
@@ -32,17 +40,36 @@ export function IncidentQuickDrawer({
   incidentId,
   canManageIncidents,
   hasExternalModalOpen,
+  assetNameMap = {},
   onClose,
   onOpenModal,
 }: {
   incidentId: string;
   canManageIncidents: boolean;
   hasExternalModalOpen: boolean;
+  assetNameMap?: AssetNameMap;
   onClose: () => void;
   onOpenModal: (_req: QuickDrawerModalRequest) => void;
 }) {
   const detailQuery = useIncidentDetailQuery(incidentId, Boolean(incidentId));
   const detail = detailQuery.data;
+  const primaryAssetRef = detail
+    ? (detail.root_asset_ref ?? detail.asset_refs[0] ?? null)
+    : null;
+  const displayTitle = detail
+    ? replaceAssetRefsInText(detail.title, assetNameMap)
+    : 'Loading incident…';
+  const resolvedAsset = resolveAssetDisplayName(primaryAssetRef, assetNameMap);
+  const effectiveRackId = detail
+    ? (detail.rack_id ?? resolvedAsset.rackId)
+    : null;
+  const unlinkedHost =
+    detail && !primaryAssetRef
+      ? extractUnlinkedHostFromTitle(displayTitle)
+      : null;
+  const extraAssetCount = detail
+    ? Math.max(0, detail.asset_refs.length - (primaryAssetRef ? 1 : 0))
+    : 0;
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -76,7 +103,7 @@ export function IncidentQuickDrawer({
           <div className="min-w-0 space-y-1.5">
             <CopyableUserId value={incidentId} size="xs" />
             <h2 className="text-base font-semibold text-foreground text-balance">
-              {detail?.title ?? 'Loading incident…'}
+              {displayTitle}
             </h2>
             {detail ? (
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -85,6 +112,13 @@ export function IncidentQuickDrawer({
                   derivedSeverity={detail.derived_severity}
                 />
                 <IncidentStatusBadge status={detail.status} />
+                <IncidentAssetPill
+                  assetRef={primaryAssetRef}
+                  assetNameMap={assetNameMap}
+                  fallbackHost={unlinkedHost}
+                  extraCount={extraAssetCount}
+                />
+                <IncidentRackPill rackId={effectiveRackId} />
                 <RecoveryObservedBadge observed={detail.recovery_observed} />
               </div>
             ) : null}
@@ -114,7 +148,9 @@ export function IncidentQuickDrawer({
             {actions.canConfirm ? (
               <button
                 type="button"
-                onClick={() => onOpenModal({ type: 'confirm', incident: detail })}
+                onClick={() =>
+                  onOpenModal({ type: 'confirm', incident: detail })
+                }
                 className="inline-flex h-8 cursor-pointer items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Confirm & Dispatch AI SRE
@@ -123,7 +159,9 @@ export function IncidentQuickDrawer({
             {actions.canDismiss ? (
               <button
                 type="button"
-                onClick={() => onOpenModal({ type: 'dismiss', incident: detail })}
+                onClick={() =>
+                  onOpenModal({ type: 'dismiss', incident: detail })
+                }
                 className="inline-flex h-8 cursor-pointer items-center rounded-md border border-critical/40 bg-critical/10 px-3 text-xs font-medium text-critical transition-colors hover:bg-critical/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Dismiss
@@ -132,7 +170,9 @@ export function IncidentQuickDrawer({
             {actions.canResolve ? (
               <button
                 type="button"
-                onClick={() => onOpenModal({ type: 'resolve', incident: detail })}
+                onClick={() =>
+                  onOpenModal({ type: 'resolve', incident: detail })
+                }
                 className="inline-flex h-8 cursor-pointer items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Resolve Incident
@@ -172,7 +212,10 @@ export function IncidentQuickDrawer({
           ) : detailQuery.isLoading || !detail ? (
             <IncidentTableSkeleton rows={4} />
           ) : (
-            <IncidentQuickDrawerBody detail={detail} />
+            <IncidentQuickDrawerBody
+              detail={detail}
+              assetNameMap={assetNameMap}
+            />
           )}
         </div>
       </aside>

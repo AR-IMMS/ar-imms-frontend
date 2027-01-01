@@ -9,10 +9,18 @@ import type {
   IncidentStreamConnectionState,
 } from '@/types/incident';
 import {
+  extractUnlinkedHostFromTitle,
+  replaceAssetRefsInText,
+  resolveAssetDisplayName,
+  type AssetNameMap,
+} from '../../lib/incident-asset-display';
+import {
   getAllowedIncidentActions,
   INCIDENT_ROUTES,
 } from '../../lib/incident-constants';
 import {
+  IncidentAssetPill,
+  IncidentRackPill,
   IncidentSeverityBadge,
   IncidentStatusBadge,
   RecoveryObservedBadge,
@@ -29,6 +37,7 @@ export type WarRoomHeaderModalAction =
 export function IncidentWarRoomHeader({
   incidentId,
   detail,
+  assetNameMap = {},
   connectionState,
   canManageIncidents,
   isFetching,
@@ -37,6 +46,7 @@ export function IncidentWarRoomHeader({
 }: {
   incidentId: string;
   detail?: IncidentDetail;
+  assetNameMap?: AssetNameMap;
   connectionState: IncidentStreamConnectionState;
   canManageIncidents: boolean;
   isFetching: boolean;
@@ -46,6 +56,23 @@ export function IncidentWarRoomHeader({
   const actions = detail
     ? getAllowedIncidentActions(detail.status, canManageIncidents)
     : null;
+  const primaryAssetRef = detail
+    ? (detail.root_asset_ref ?? detail.asset_refs[0] ?? null)
+    : null;
+  const displayTitle = detail
+    ? replaceAssetRefsInText(detail.title, assetNameMap)
+    : 'Loading Incident War Room…';
+  const resolvedAsset = resolveAssetDisplayName(primaryAssetRef, assetNameMap);
+  const effectiveRackId = detail
+    ? (detail.rack_id ?? resolvedAsset.rackId)
+    : null;
+  const unlinkedHost =
+    detail && !primaryAssetRef
+      ? extractUnlinkedHostFromTitle(displayTitle)
+      : null;
+  const extraAssetCount = detail
+    ? Math.max(0, detail.asset_refs.length - (primaryAssetRef ? 1 : 0))
+    : 0;
 
   return (
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-1 px-5 py-3">
@@ -63,7 +90,7 @@ export function IncidentWarRoomHeader({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-base font-semibold tracking-tight text-foreground text-balance">
-            {detail?.title ?? 'Loading Incident War Room…'}
+            {displayTitle}
           </h1>
           {detail ? (
             <>
@@ -72,6 +99,13 @@ export function IncidentWarRoomHeader({
                 derivedSeverity={detail.derived_severity}
               />
               <IncidentStatusBadge status={detail.status} />
+              <IncidentAssetPill
+                assetRef={primaryAssetRef}
+                assetNameMap={assetNameMap}
+                fallbackHost={unlinkedHost}
+                extraCount={extraAssetCount}
+              />
+              <IncidentRackPill rackId={effectiveRackId} />
               <RecoveryObservedBadge observed={detail.recovery_observed} />
             </>
           ) : null}
@@ -84,7 +118,9 @@ export function IncidentWarRoomHeader({
             {actions.canConfirm ? (
               <button
                 type="button"
-                onClick={() => onOpenModal({ type: 'confirm', incident: detail })}
+                onClick={() =>
+                  onOpenModal({ type: 'confirm', incident: detail })
+                }
                 className="inline-flex h-8 cursor-pointer items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90"
               >
                 Confirm & Start AI SRE
@@ -93,7 +129,9 @@ export function IncidentWarRoomHeader({
             {actions.canDismiss ? (
               <button
                 type="button"
-                onClick={() => onOpenModal({ type: 'dismiss', incident: detail })}
+                onClick={() =>
+                  onOpenModal({ type: 'dismiss', incident: detail })
+                }
                 className="inline-flex h-8 cursor-pointer items-center rounded-md border border-critical/40 bg-critical/10 px-3 text-xs font-medium text-critical hover:bg-critical/15"
               >
                 Dismiss
@@ -111,7 +149,9 @@ export function IncidentWarRoomHeader({
             {actions.canResolve ? (
               <button
                 type="button"
-                onClick={() => onOpenModal({ type: 'resolve', incident: detail })}
+                onClick={() =>
+                  onOpenModal({ type: 'resolve', incident: detail })
+                }
                 className="inline-flex h-8 cursor-pointer items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:opacity-90"
               >
                 Resolve Incident

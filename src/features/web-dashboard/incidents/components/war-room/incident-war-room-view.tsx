@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRetryIncidentInvestigationMutation } from '@/hooks/incidents/use-incident-mutations';
+import { useIncidentAssetNames } from '@/hooks/incidents/use-incident-asset-names';
 import { useIncidentPermissions } from '@/hooks/incidents/use-incident-permissions';
 import { useIncidentDetailQuery } from '@/hooks/incidents/use-incident-queries';
 import { useIncidentEventStream } from '@/hooks/incidents/use-incident-stream';
@@ -84,6 +85,7 @@ export default function IncidentWarRoomView({
   );
 
   const detail = detailQuery.data;
+  const assetNameMap = useIncidentAssetNames(permissions.canReadAssetGraph);
   const maintenanceProbeQuery = useMaintenanceActivitiesQuery(
     { incident_id: detail?.incident_id },
     Boolean(detail && permissions.canReadMaintenance)
@@ -124,6 +126,7 @@ export default function IncidentWarRoomView({
       <IncidentWarRoomHeader
         incidentId={incidentId}
         detail={detail}
+        assetNameMap={assetNameMap}
         connectionState={stream.connectionState}
         canManageIncidents={permissions.canManageIncidents}
         isFetching={detailQuery.isFetching}
@@ -193,6 +196,7 @@ export default function IncidentWarRoomView({
                 ) : activeTab === 'alerts' ? (
                   <NormalizedAlertsTable
                     alerts={detail.alerts}
+                    assetNameMap={assetNameMap}
                     hideIncidentColumn
                   />
                 ) : activeTab === 'blast-radius' ? (
@@ -217,6 +221,7 @@ export default function IncidentWarRoomView({
 
               <IncidentContextRail
                 detail={detail}
+                assetNameMap={assetNameMap}
                 latestDraft={latestDraft}
                 recentEvents={stream.recentEvents}
                 canReadTickets={permissions.canReadTickets}

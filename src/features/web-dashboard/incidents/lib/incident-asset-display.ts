@@ -11,6 +11,7 @@ export interface ResolvedAssetDisplay {
   label: string;
   rawRef: string | null;
   assetId: string | null;
+  rackId: string | null;
   isResolved: boolean;
 }
 
@@ -18,6 +19,28 @@ const UUID_PATTERN =
   '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 const ASSET_PREFIX_UUID_RE = new RegExp(`\\basset:(${UUID_PATTERN})\\b`, 'g');
 const EXACT_ASSET_UUID_RE = new RegExp(`^(?:asset:)?(${UUID_PATTERN})$`, 'i');
+const TITLE_HOST_SUFFIX_RE = /\bon\s+([a-zA-Z0-9][a-zA-Z0-9._-]{1,120})\s*$/;
+const PLACEHOLDER_HOSTS = new Set([
+  'unresolved-target',
+  'unknown',
+  'unassigned',
+  'none',
+  'n/a',
+]);
+
+export function extractUnlinkedHostFromTitle(
+  title: string | null | undefined
+): string | null {
+  if (!title) {
+    return null;
+  }
+  const match = TITLE_HOST_SUFFIX_RE.exec(title.trim());
+  const host = match?.[1]?.trim();
+  if (!host || PLACEHOLDER_HOSTS.has(host.toLowerCase())) {
+    return null;
+  }
+  return host;
+}
 
 export function extractAssetUuid(
   ref: string | null | undefined
@@ -65,6 +88,7 @@ export function resolveAssetDisplayName(
       label: 'Unassigned',
       rawRef: null,
       assetId: null,
+      rackId: null,
       isResolved: false,
     };
   }
@@ -77,6 +101,7 @@ export function resolveAssetDisplayName(
       label,
       rawRef: trimmed,
       assetId: record.id,
+      rackId: record.rackId ?? null,
       isResolved: true,
     };
   }
@@ -85,6 +110,7 @@ export function resolveAssetDisplayName(
       label: `Asset ${uuid.slice(0, 8)}…`,
       rawRef: trimmed,
       assetId: uuid,
+      rackId: null,
       isResolved: false,
     };
   }
@@ -92,6 +118,7 @@ export function resolveAssetDisplayName(
     label: trimmed,
     rawRef: trimmed,
     assetId: uuid,
+    rackId: null,
     isResolved: false,
   };
 }

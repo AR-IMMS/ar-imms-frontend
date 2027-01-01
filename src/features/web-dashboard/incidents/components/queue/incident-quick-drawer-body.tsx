@@ -4,11 +4,18 @@ import { AlertTriangle, Bell, Cpu, Layers } from 'lucide-react';
 import { DetailSection } from '@/components/common/detail-section';
 import type { IncidentDetail } from '@/types/incident';
 import {
+  extractUnlinkedHostFromTitle,
+  resolveAssetDisplayName,
+  type AssetNameMap,
+} from '../../lib/incident-asset-display';
+import {
   formatConfidencePercent,
   formatUtcTimestamp,
 } from '../../lib/incident-formatters';
 import {
   AlertStatusBadge,
+  IncidentAssetPill,
+  IncidentRackPill,
   InvestigationReportStatusBadge,
   InvestigationRunStatusBadge,
   LinkStatusBadge,
@@ -16,8 +23,10 @@ import {
 
 export function IncidentQuickDrawerBody({
   detail,
+  assetNameMap = {},
 }: {
   detail: IncidentDetail;
+  assetNameMap?: AssetNameMap;
 }) {
   const latestReport = detail.investigations.at(-1) ?? null;
   const latestRun =
@@ -28,6 +37,16 @@ export function IncidentQuickDrawerBody({
   const unresolvedCount = detail.alerts.filter(
     (a) => a.link_status === 'UNRESOLVED'
   ).length;
+  const primaryAssetRef = detail.root_asset_ref ?? detail.asset_refs[0] ?? null;
+  const resolvedAsset = resolveAssetDisplayName(primaryAssetRef, assetNameMap);
+  const effectiveRackId = detail.rack_id ?? resolvedAsset.rackId;
+  const unlinkedHost = !primaryAssetRef
+    ? extractUnlinkedHostFromTitle(detail.title)
+    : null;
+  const extraAssetCount = Math.max(
+    0,
+    detail.asset_refs.length - (primaryAssetRef ? 1 : 0)
+  );
 
   return (
     <>
@@ -38,9 +57,15 @@ export function IncidentQuickDrawerBody({
       >
         <dl className="grid grid-cols-2 gap-3 p-3.5 text-xs">
           <div>
-            <dt className="text-muted-foreground">Root Asset Ref</dt>
-            <dd className="mt-0.5 font-mono text-foreground">
-              {detail.root_asset_ref ?? 'Unassigned'}
+            <dt className="text-muted-foreground">Root Asset</dt>
+            <dd className="mt-1 flex flex-wrap items-center gap-1.5">
+              <IncidentAssetPill
+                assetRef={primaryAssetRef}
+                assetNameMap={assetNameMap}
+                fallbackHost={unlinkedHost}
+                extraCount={extraAssetCount}
+              />
+              <IncidentRackPill rackId={effectiveRackId} />
             </dd>
           </div>
           <div>
@@ -138,10 +163,11 @@ export function IncidentQuickDrawerBody({
 
             {topHypothesis ? (
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-semibold text-foreground">
-                    {topHypothesis.root_asset_ref}
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <IncidentAssetPill
+                    assetRef={topHypothesis.root_asset_ref}
+                    assetNameMap={assetNameMap}
+                  />
                   <span className="font-mono tabular-nums text-primary">
                     {formatConfidencePercent(topHypothesis.confidence)}{' '}
                     confidence
@@ -187,9 +213,16 @@ export function IncidentQuickDrawerBody({
                   <div className="truncate font-mono text-foreground">
                     {alert.rule_uid}
                   </div>
-                  <div className="truncate font-mono text-muted-foreground">
-                    {alert.asset_ref ?? 'Unresolved asset'} · ×
-                    {alert.occurrence_count}
+                  <div className="flex flex-wrap items-center gap-1.5 font-mono text-muted-foreground">
+                    {alert.asset_ref ? (
+                      <IncidentAssetPill
+                        assetRef={alert.asset_ref}
+                        assetNameMap={assetNameMap}
+                      />
+                    ) : (
+                      <span>Unresolved asset</span>
+                    )}
+                    <span>· ×{alert.occurrence_count}</span>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">

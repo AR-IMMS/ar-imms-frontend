@@ -6,6 +6,7 @@ import CopyableUserId from '@/components/common/copyable-user-id';
 import { Tooltip } from '@/components/common/tooltip';
 import type { IncidentSummary } from '@/types/incident';
 import {
+  extractUnlinkedHostFromTitle,
   replaceAssetRefsInText,
   resolveAssetDisplayName,
   type AssetNameMap,
@@ -16,6 +17,8 @@ import {
   formatUtcTimestamp,
 } from '../../lib/incident-formatters';
 import {
+  IncidentAssetPill,
+  IncidentRackPill,
   IncidentSeverityBadge,
   IncidentStatusBadge,
   RecoveryObservedBadge,
@@ -141,17 +144,25 @@ export function IncidentQueueTable({
                 const isChecked = selectedCandidateIds.has(
                   incident.incident_id
                 );
+                const primaryAssetRef =
+                  incident.root_asset_ref ?? incident.asset_refs?.[0] ?? null;
                 const resolvedAsset = resolveAssetDisplayName(
-                  incident.root_asset_ref,
+                  primaryAssetRef,
                   assetNameMap
                 );
                 const displayTitle = replaceAssetRefsInText(
                   incident.title,
                   assetNameMap
                 );
-                const scopeLine = [resolvedAsset.label, incident.rack_id]
-                  .filter(Boolean)
-                  .join(' · ');
+                const effectiveRackId =
+                  incident.rack_id ?? resolvedAsset.rackId;
+                const unlinkedHost = !primaryAssetRef
+                  ? extractUnlinkedHostFromTitle(displayTitle)
+                  : null;
+                const extraAssetCount = Math.max(
+                  0,
+                  (incident.asset_refs?.length ?? 0) - (primaryAssetRef ? 1 : 0)
+                );
 
                 return (
                   <tr
@@ -187,22 +198,28 @@ export function IncidentQueueTable({
                       />
                     </td>
                     <td className="px-3 py-2.5 align-middle">
-                      <div className="max-w-sm space-y-0.5">
+                      <div className="min-w-[280px] max-w-lg space-y-1">
                         <div className="font-medium text-foreground">
                           {displayTitle}
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <IncidentAssetPill
+                            assetRef={primaryAssetRef}
+                            assetNameMap={assetNameMap}
+                            fallbackHost={unlinkedHost}
+                            extraCount={extraAssetCount}
+                          />
+                          <IncidentRackPill rackId={effectiveRackId} />
+                          <span
+                            aria-hidden="true"
+                            className="text-muted-foreground/60"
+                          >
+                            ·
+                          </span>
                           <CopyableUserId
                             value={incident.incident_id}
                             size="xs"
                           />
-                          <span>·</span>
-                          <span
-                            className="truncate"
-                            title={resolvedAsset.rawRef ?? undefined}
-                          >
-                            {scopeLine}
-                          </span>
                         </div>
                       </div>
                     </td>
