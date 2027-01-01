@@ -107,6 +107,7 @@ export const TICKET_ENDPOINTS = {
 export const INCIDENT_ENDPOINTS = {
   INCIDENTS: '/api/v1/incidents',
   STREAM: '/api/v1/incidents/stream',
+  BULK_DISMISS: '/api/v1/incidents/bulk-dismiss',
   INCIDENT_BY_ID: (incidentId: string) =>
     `/api/v1/incidents/${encodeURIComponent(incidentId)}`,
   CONFIRM: (incidentId: string) =>
@@ -129,6 +130,22 @@ export const INCIDENT_ENDPOINTS = {
 
 export const MONITORING_ALERT_ENDPOINTS = {
   ALERTS: '/api/v1/monitoring/alerts',
+} as const;
+
+export const AI_CHAT_ENDPOINTS = {
+  CHAT: '/api/v1/ai/chat',
+  SESSIONS: '/api/v1/ai/sessions',
+  SESSION_STREAM: (sessionId: string) =>
+    `/api/v1/ai/sessions/${encodeURIComponent(sessionId)}/stream`,
+  RUN_BY_ID: (runId: string) => `/api/v1/ai/runs/${encodeURIComponent(runId)}`,
+} as const;
+
+export const SCHEDULING_ENDPOINTS = {
+  WINDOWS: '/api/v1/scheduling/windows',
+  PROPOSALS: '/api/v1/scheduling/proposals',
+  REQUEST_PROPOSAL: '/api/v1/scheduling/proposals/request',
+  PROPOSAL_BY_ID: (proposalId: string) =>
+    `/api/v1/scheduling/proposals/${encodeURIComponent(proposalId)}`,
 } as const;
 
 export const MAINTENANCE_ENDPOINTS = {

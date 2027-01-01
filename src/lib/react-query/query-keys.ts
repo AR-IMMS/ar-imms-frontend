@@ -135,6 +135,18 @@ export const queryKeys = {
     list: (params: ListNormalizedAlertsParams = {}) =>
       ['monitoring-alerts', 'list', params] as const,
   },
+  aiChat: {
+    all: ['ai-chat'] as const,
+    sessions: () => ['ai-chat', 'sessions'] as const,
+    run: (runId: string) => ['ai-chat', 'run', runId] as const,
+  },
+  scheduling: {
+    all: ['scheduling'] as const,
+    activeWindows: () => ['scheduling', 'windows', 'active'] as const,
+    pendingProposals: () => ['scheduling', 'proposals', 'pending'] as const,
+    proposal: (proposalId: string) =>
+      ['scheduling', 'proposal', proposalId] as const,
+  },
   maintenance: {
     all: ['maintenance'] as const,
     list: (params: ListMaintenanceActivitiesParams = {}) =>
