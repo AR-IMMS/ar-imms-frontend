@@ -2,13 +2,22 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
-import { BellRing, Network, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BellRing, Network, RefreshCw, Sparkles } from 'lucide-react';
 import { useCursorPagination } from '@/features/web-dashboard/fleet-management/hooks/useCursorPagination';
+import { useAiChat } from '@/hooks/ai-chat/use-ai-chat';
 import { useIncidentPermissions } from '@/hooks/incidents/use-incident-permissions';
-import { useIncidentsQuery } from '@/hooks/incidents/use-incident-queries';
+import {
+  useIncidentDetailQuery,
+  useIncidentsQuery,
+} from '@/hooks/incidents/use-incident-queries';
 import { useIncidentEventStream } from '@/hooks/incidents/use-incident-stream';
-import type { IncidentSummary } from '@/types/incident';
+import {
+  useActiveMaintenanceWindowsQuery,
+  usePendingScheduleProposalsQuery,
+} from '@/hooks/scheduling/use-scheduling-radar';
+import { useUiConfigStore } from '@/stores/ui-config-store';
+import type { IncidentSeverity, IncidentSummary } from '@/types/incident';
 import {
   INCIDENT_FALLBACK_POLL_MS,
   INCIDENT_PAGE_SIZE,
@@ -17,11 +26,15 @@ import {
   type IncidentQueueBucket,
 } from '../../lib/incident-constants';
 import { useIncidentStore } from '../../hooks/useIncidentStore';
-import { SseStatusPill } from '../shared/incident-badges';
-import { IncidentCursorPagination } from '../shared/incident-state-views';
+import { AiSreCopilotDrawer } from '../copilot/ai-sre-copilot-drawer';
+import { BulkDismissCandidatesModal } from '../modals/bulk-dismiss-modal';
 import { ConfirmDismissIncidentModal } from '../modals/confirm-dismiss-modal';
 import { OverrideIncidentSeverityModal } from '../modals/override-severity-modal';
+import { RequestScheduleProposalModal } from '../modals/request-schedule-proposal-modal';
 import { ResolveCloseIncidentModal } from '../modals/resolve-close-modal';
+import { PrepareTicketDraftModal } from '../modals/ticket-draft-modal';
+import { SseStatusPill } from '../shared/incident-badges';
+import { IncidentCursorPagination } from '../shared/incident-state-views';
 import {
   INITIAL_INCIDENT_FILTERS,
   IncidentQueueFilters,
@@ -34,6 +47,8 @@ import {
   IncidentQuickDrawer,
   type QuickDrawerModalRequest,
 } from './incident-quick-drawer';
+import { RacksScheduleRadarCard } from './racks-schedule-radar-card';
+import { ShiftPulseCard } from './shift-pulse-card';
 
 const EMPTY_INCIDENTS: IncidentSummary[] = [];
 
@@ -46,6 +61,24 @@ export default function IncidentQueueView() {
   );
   const [activeModal, setActiveModal] =
     useState<QuickDrawerModalRequest | null>(null);
+  const [selectedCandidateIds, setSelectedCandidateIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [bulkDismissOpen, setBulkDismissOpen] = useState(false);
+
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const [copilotContext, setCopilotContext] = useState<{
+    incidentId: string | null;
+    assetRef: string | null;
+  }>({ incidentId: null, assetRef: null });
+
+  const [draftIncidentId, setDraftIncidentId] = useState<string | null>(null);
+  const [proposalContext, setProposalContext] = useState<{
+    incidentId: string | null;
+    assetRefs: string[];
+  } | null>(null);
+
+  const prevSidebarCollapsedRef = useRef<boolean | null>(null);
 
   const selectedIncidentId = useIncidentStore((s) => s.selectedIncidentId);
   const setSelectedIncidentId = useIncidentStore(
@@ -54,6 +87,39 @@ export default function IncidentQueueView() {
 
   const pagination = useCursorPagination();
   const stream = useIncidentEventStream(permissions.canReadIncidents);
+  const aiChat = useAiChat(copilotOpen && permissions.canReadIncidents);
+
+  const activeWindowsQuery = useActiveMaintenanceWindowsQuery(
+    permissions.canReadScheduling
+  );
+  const pendingProposalsQuery = usePendingScheduleProposalsQuery(
+    permissions.canReadScheduling
+  );
+  const draftDetailQuery = useIncidentDetailQuery(
+    draftIncidentId,
+    Boolean(draftIncidentId)
+  );
+
+  // Auto-collapse sidebar into 64px icon-rail on <1600px viewports when AI Drawer opens.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const store = useUiConfigStore.getState();
+    if (copilotOpen) {
+      if (
+        window.innerWidth < 1600 &&
+        prevSidebarCollapsedRef.current === null
+      ) {
+        prevSidebarCollapsedRef.current = store.isCollapsed;
+        if (!store.isCollapsed) {
+          store.setCollapsed(true);
+        }
+      }
+    } else if (prevSidebarCollapsedRef.current !== null) {
+      store.setCollapsed(prevSidebarCollapsedRef.current);
+      prevSidebarCollapsedRef.current = null;
+    }
+  }, [copilotOpen]);
+
   const bucketDef = INCIDENT_QUEUE_BUCKET_OPTIONS.find(
     (opt) => opt.key === bucket
   );
@@ -80,6 +146,12 @@ export default function IncidentQueueView() {
   );
 
   const rawIncidents = incidentsQuery.data?.data ?? EMPTY_INCIDENTS;
+  const activeWindows = activeWindowsQuery.data?.data ?? [];
+  const pendingProposals = pendingProposalsQuery.data?.data ?? [];
+  const suppressedAlertCount = activeWindows.reduce(
+    (sum, w) => sum + (w.suppressed_alert_count ?? 0),
+    0
+  );
 
   const visibleIncidents = useMemo(() => {
     const allowedStatuses = bucketDef?.statuses ?? null;
@@ -93,7 +165,8 @@ export default function IncidentQueueView() {
       return (
         item.incident_id.toLowerCase().includes(term) ||
         item.title.toLowerCase().includes(term) ||
-        (item.root_asset_ref ?? '').toLowerCase().includes(term)
+        (item.root_asset_ref ?? '').toLowerCase().includes(term) ||
+        (item.rack_id ?? '').toLowerCase().includes(term)
       );
     });
   }, [bucketDef, filters.search, rawIncidents]);
@@ -102,30 +175,83 @@ export default function IncidentQueueView() {
     () => rawIncidents.filter((i) => i.status === 'CANDIDATE').length,
     [rawIncidents]
   );
-  const criticalCount = useMemo(
-    () =>
-      rawIncidents.filter(
-        (i) =>
-          i.severity === 'CRITICAL' &&
-          i.status !== 'CLOSED' &&
-          i.status !== 'DISMISSED'
-      ).length,
-    [rawIncidents]
-  );
-  const recoveryCount = useMemo(
-    () => rawIncidents.filter((i) => i.recovery_observed).length,
-    [rawIncidents]
-  );
+
+  const resetSelectionsAndCursor = useCallback(() => {
+    pagination.reset();
+    setSelectedIncidentId(null);
+    setSelectedCandidateIds(new Set());
+  }, [pagination, setSelectedIncidentId]);
 
   const handleFiltersChange = (next: IncidentQueueFiltersValue) => {
     setFilters(next);
-    pagination.reset();
-    setSelectedIncidentId(null);
+    resetSelectionsAndCursor();
+  };
+
+  const handleFilterSeverity = (severity: IncidentSeverity | 'ALL') => {
+    handleFiltersChange({ ...filters, severity });
+  };
+
+  const handleToggleCandidate = (incidentId: string) => {
+    setSelectedCandidateIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(incidentId)) {
+        next.delete(incidentId);
+      } else {
+        next.add(incidentId);
+      }
+      return next;
+    });
+  };
+
+  const handleToggleAllCandidates = (candidateIds: string[]) => {
+    setSelectedCandidateIds((prev) => {
+      const allSelected = candidateIds.every((id) => prev.has(id));
+      return allSelected ? new Set() : new Set(candidateIds);
+    });
+  };
+
+  const openCopilot = useCallback(
+    (ctx?: { incidentId: string | null; assetRef: string | null }) => {
+      setSelectedIncidentId(null);
+      if (ctx) {
+        setCopilotContext(ctx);
+      }
+      setCopilotOpen(true);
+    },
+    [setSelectedIncidentId]
+  );
+
+  const handleAskShiftBriefing = () => {
+    openCopilot({ incidentId: null, assetRef: null });
+    void aiChat.sendMessage({
+      message:
+        'Summarize active critical and high incidents, highlight affected racks, and recommend triage priority.',
+    });
+  };
+
+  const handleAskAiForIncident = (incident: IncidentSummary) => {
+    openCopilot({
+      incidentId: incident.incident_id,
+      assetRef: incident.root_asset_ref,
+    });
+    void aiChat.sendMessage({
+      message: `Investigate ${incident.incident_id} (${incident.title}) on ${incident.root_asset_ref ?? 'its host'} and suggest remediation.`,
+      contextIncidentId: incident.incident_id,
+      contextAssetRef: incident.root_asset_ref,
+    });
+  };
+
+  const handleInspectProposals = () => {
+    const first = pendingProposals[0];
+    setProposalContext({
+      incidentId: first?.incident_id ?? null,
+      assetRefs: first?.target_asset_refs ?? [],
+    });
   };
 
   return (
     <div className="flex flex-1 min-h-0 w-full flex-col overflow-hidden bg-background">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-1 px-5 py-3">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-1 px-5 py-2.5">
         <div className="flex items-center gap-3">
           <h1 className="text-base font-semibold tracking-tight text-foreground text-balance">
             Incident Queue
@@ -164,104 +290,189 @@ export default function IncidentQueueView() {
             />
             <span>Refresh</span>
           </button>
+          {permissions.canReadIncidents ? (
+            <button
+              type="button"
+              aria-pressed={copilotOpen}
+              onClick={() => {
+                if (copilotOpen) {
+                  setCopilotOpen(false);
+                } else {
+                  openCopilot();
+                }
+              }}
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                copilotOpen
+                  ? 'border-primary/50 bg-primary/15 text-primary'
+                  : 'border-primary bg-primary text-primary-foreground hover:bg-primary/90'
+              }`}
+            >
+              <Sparkles className="size-3.5" aria-hidden="true" />
+              <span>{copilotOpen ? 'AI SRE Open' : 'Ask AI SRE'}</span>
+            </button>
+          ) : null}
         </div>
       </header>
 
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-1/80 px-5 py-2">
-        <nav
-          aria-label="Incident queue triage buckets"
-          className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-surface-2 p-0.5"
-        >
-          {INCIDENT_QUEUE_BUCKET_OPTIONS.map((option) => {
-            const active = bucket === option.key;
-            return (
-              <button
-                key={option.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  setBucket(option.key);
-                  pagination.reset();
-                  setSelectedIncidentId(null);
-                }}
-                className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  active
-                    ? 'bg-surface-1 text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <span>{option.label}</span>
-                {option.key === 'candidates' && candidateCount > 0 ? (
-                  <span className="rounded bg-amber/15 px-1.5 font-mono text-xs tabular-nums text-amber">
-                    {candidateCount}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="flex items-center gap-4 font-mono text-xs tabular-nums text-muted-foreground">
-          <span>
-            Critical active:{' '}
-            <strong
-              className={
-                criticalCount > 0 ? 'text-critical' : 'text-foreground'
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        <div className="flex flex-1 min-w-0 min-h-0 flex-col gap-3 overflow-hidden p-4">
+          <div className="grid shrink-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+            <ShiftPulseCard
+              incidents={rawIncidents}
+              suppressedAlertCount={suppressedAlertCount}
+              selectedSeverity={filters.severity}
+              onFilterSeverity={handleFilterSeverity}
+              onReviewCandidates={() => {
+                setBucket(candidateCount > 0 ? 'candidates' : 'active');
+                resetSelectionsAndCursor();
+              }}
+              onAskShiftBriefing={handleAskShiftBriefing}
+            />
+            <RacksScheduleRadarCard
+              incidents={rawIncidents}
+              activeRackFilter={filters.rackId}
+              canReadAssetGraph={permissions.canReadAssetGraph}
+              canReadScheduling={permissions.canReadScheduling}
+              activeWindows={activeWindows}
+              pendingProposals={pendingProposals}
+              hasMoreProposals={Boolean(pendingProposalsQuery.data?.nextCursor)}
+              onSelectRack={(rackId) =>
+                handleFiltersChange({ ...filters, rackId })
               }
+              onInspectProposals={handleInspectProposals}
+            />
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <nav
+              aria-label="Incident queue triage buckets"
+              className="flex flex-wrap items-center gap-1 rounded-md border border-border bg-surface-2 p-0.5"
             >
-              {criticalCount}
-            </strong>
-          </span>
-          <span>
-            Recovery observed:{' '}
-            <strong
-              className={
-                recoveryCount > 0 ? 'text-neon-green' : 'text-foreground'
-              }
-            >
-              {recoveryCount}
-            </strong>
-          </span>
-        </div>
-      </div>
+              {INCIDENT_QUEUE_BUCKET_OPTIONS.map((option) => {
+                const active = bucket === option.key;
+                return (
+                  <button
+                    key={option.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setBucket(option.key);
+                      resetSelectionsAndCursor();
+                    }}
+                    className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      active
+                        ? 'bg-surface-1 text-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    <span>{option.label}</span>
+                    {option.key === 'candidates' && candidateCount > 0 ? (
+                      <span className="rounded bg-amber/15 px-1.5 font-mono text-[11px] tabular-nums text-amber">
+                        {candidateCount}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
 
-      <div className="flex flex-1 min-h-0 flex-col gap-3 overflow-hidden p-5">
-        <div className="shrink-0">
-          <IncidentQueueFilters
-            value={filters}
-            canReadAssetTopology={permissions.canReadAssetGraph}
-            onChange={handleFiltersChange}
-            onReset={() => handleFiltersChange(INITIAL_INCIDENT_FILTERS)}
-          />
-        </div>
+          <div className="shrink-0">
+            <IncidentQueueFilters
+              value={filters}
+              canReadAssetTopology={permissions.canReadAssetGraph}
+              selectedCandidateCount={selectedCandidateIds.size}
+              canManageIncidents={permissions.canManageIncidents}
+              onOpenBulkDismiss={() => setBulkDismissOpen(true)}
+              onChange={handleFiltersChange}
+              onReset={() => handleFiltersChange(INITIAL_INCIDENT_FILTERS)}
+            />
+          </div>
 
-        <IncidentQueueTable
-          incidents={visibleIncidents}
-          selectedIncidentId={selectedIncidentId}
-          isLoading={incidentsQuery.isLoading}
-          isError={incidentsQuery.isError}
-          error={incidentsQuery.error}
-          isFetching={incidentsQuery.isFetching}
-          onRetry={() => void incidentsQuery.refetch()}
-          onSelectIncident={setSelectedIncidentId}
-        />
-
-        <div className="shrink-0">
-          <IncidentCursorPagination
-            pageIndex={pagination.pageIndex}
-            itemCount={visibleIncidents.length}
-            hasPrevious={pagination.hasPrevious}
-            nextCursor={incidentsQuery.data?.nextCursor}
+          <IncidentQueueTable
+            incidents={visibleIncidents}
+            selectedIncidentId={selectedIncidentId}
+            selectedCandidateIds={selectedCandidateIds}
+            canManageIncidents={permissions.canManageIncidents}
             isLoading={incidentsQuery.isLoading}
-            isFetching={incidentsQuery.isFetching}
             isError={incidentsQuery.isError}
-            onPrevious={pagination.goToPrevious}
-            onNext={() => pagination.goToNext(incidentsQuery.data?.nextCursor)}
+            error={incidentsQuery.error}
+            isFetching={incidentsQuery.isFetching}
+            onRetry={() => void incidentsQuery.refetch()}
+            onSelectIncident={(id) => {
+              setCopilotOpen(false);
+              setSelectedIncidentId(id);
+            }}
+            onToggleCandidate={handleToggleCandidate}
+            onToggleAllCandidates={handleToggleAllCandidates}
+            onQuickConfirm={(incident) =>
+              setActiveModal({ type: 'confirm', incident })
+            }
+            onQuickDismiss={(incident) =>
+              setActiveModal({ type: 'dismiss', incident })
+            }
+            onAskAi={
+              permissions.canReadIncidents ? handleAskAiForIncident : undefined
+            }
           />
+
+          <div className="shrink-0">
+            <IncidentCursorPagination
+              pageIndex={pagination.pageIndex}
+              itemCount={visibleIncidents.length}
+              hasPrevious={pagination.hasPrevious}
+              nextCursor={incidentsQuery.data?.nextCursor}
+              isLoading={incidentsQuery.isLoading}
+              isFetching={incidentsQuery.isFetching}
+              isError={incidentsQuery.isError}
+              onPrevious={() => {
+                setSelectedCandidateIds(new Set());
+                pagination.goToPrevious();
+              }}
+              onNext={() => {
+                setSelectedCandidateIds(new Set());
+                pagination.goToNext(incidentsQuery.data?.nextCursor);
+              }}
+            />
+          </div>
         </div>
+
+        <AiSreCopilotDrawer
+          isOpen={copilotOpen}
+          sessions={aiChat.sessions}
+          activeSessionId={aiChat.sessionId}
+          turns={aiChat.turns}
+          streamState={aiChat.streamState}
+          isSending={aiChat.isSending}
+          lastCompletedAnnouncement={aiChat.lastCompletedAnnouncement}
+          contextIncidentId={copilotContext.incidentId}
+          contextAssetRef={copilotContext.assetRef}
+          canManageIncidents={permissions.canManageIncidents}
+          canManageScheduling={permissions.canManageScheduling}
+          onClose={() => setCopilotOpen(false)}
+          onClearContext={() =>
+            setCopilotContext({ incidentId: null, assetRef: null })
+          }
+          onSelectSession={(id) => void aiChat.selectSession(id)}
+          onNewChat={aiChat.startNewChat}
+          onSendMessage={(message) =>
+            void aiChat.sendMessage({
+              message,
+              contextIncidentId: copilotContext.incidentId,
+              contextAssetRef: copilotContext.assetRef,
+            })
+          }
+          onReviewTicketDraft={(incidentId) => setDraftIncidentId(incidentId)}
+          onRequestScheduleProposal={(incidentId, assetRef) =>
+            setProposalContext({
+              incidentId,
+              assetRefs: assetRef ? [assetRef] : [],
+            })
+          }
+        />
       </div>
 
-      {selectedIncidentId ? (
+      {selectedIncidentId && !copilotOpen ? (
         <IncidentQuickDrawer
           incidentId={selectedIncidentId}
           canManageIncidents={permissions.canManageIncidents}
@@ -289,6 +500,28 @@ export default function IncidentQueueView() {
           incident={activeModal.incident}
           mode={activeModal.type}
           onClose={() => setActiveModal(null)}
+        />
+      ) : null}
+      {bulkDismissOpen ? (
+        <BulkDismissCandidatesModal
+          incidentIds={[...selectedCandidateIds]}
+          onCompleted={() => setSelectedCandidateIds(new Set())}
+          onClose={() => setBulkDismissOpen(false)}
+        />
+      ) : null}
+      {draftIncidentId && draftDetailQuery.data ? (
+        <PrepareTicketDraftModal
+          detail={draftDetailQuery.data}
+          canCreateTickets={permissions.canCreateTickets}
+          onDraftPrepared={() => {}}
+          onClose={() => setDraftIncidentId(null)}
+        />
+      ) : null}
+      {proposalContext ? (
+        <RequestScheduleProposalModal
+          incidentId={proposalContext.incidentId}
+          initialAssetRefs={proposalContext.assetRefs}
+          onClose={() => setProposalContext(null)}
         />
       ) : null}
     </div>
