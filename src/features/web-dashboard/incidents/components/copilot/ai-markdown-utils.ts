@@ -23,6 +23,90 @@ export function sanitizeLinkHref(href: string | undefined): string | null {
   }
 }
 
+export interface ResolvedCitationLink {
+  label: string;
+  href: string | null;
+  external: boolean;
+  kind: 'web' | 'incident' | 'asset' | 'runbook';
+  domain: string | null;
+}
+
+export function resolveCitationLink(citation: {
+  doc_id?: string;
+  title?: string;
+  source?: string;
+  source_uri?: string;
+}): ResolvedCitationLink {
+  const rawUri = citation.source_uri?.trim();
+  const safeHref = sanitizeLinkHref(rawUri);
+  const title = citation.title?.trim();
+  const docId = citation.doc_id?.trim();
+
+  if (
+    safeHref &&
+    (safeHref.startsWith('http://') || safeHref.startsWith('https://'))
+  ) {
+    let domain: string | null = null;
+    try {
+      const host = new URL(safeHref).hostname.toLowerCase();
+      domain = host.startsWith('www.') ? host.slice(4) : host;
+    } catch {
+      domain = null;
+    }
+    return {
+      label: title || domain || docId || 'Web reference',
+      href: safeHref,
+      external: true,
+      kind: 'web',
+      domain,
+    };
+  }
+
+  if (
+    safeHref &&
+    (safeHref.startsWith('/incidents/') || safeHref === '/incidents')
+  ) {
+    return {
+      label: title || docId || safeHref,
+      href: safeHref,
+      external: false,
+      kind: 'incident',
+      domain: null,
+    };
+  }
+
+  if (!safeHref && docId && /^inc-/i.test(docId)) {
+    return {
+      label: title || docId,
+      href: `/incidents/${encodeURIComponent(docId)}`,
+      external: false,
+      kind: 'incident',
+      domain: null,
+    };
+  }
+
+  if (
+    safeHref &&
+    (safeHref.startsWith('/assets') || safeHref.startsWith('/monitoring'))
+  ) {
+    return {
+      label: title || docId || safeHref,
+      href: safeHref,
+      external: false,
+      kind: 'asset',
+      domain: null,
+    };
+  }
+
+  return {
+    label: title || docId || 'Runbook reference',
+    href: null,
+    external: false,
+    kind: 'runbook',
+    domain: null,
+  };
+}
+
 export function extractCodeLanguage(
   className: string | undefined
 ): string | null {

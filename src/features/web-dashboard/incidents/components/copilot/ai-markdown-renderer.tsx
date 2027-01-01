@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { ArrowUpRight, Check, Copy } from 'lucide-react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { extractCodeLanguage, sanitizeLinkHref } from './ai-markdown-utils';
@@ -162,9 +162,15 @@ export const AiMarkdownRenderer = memo(function AiMarkdownRenderer({
           href={safeHref}
           target={isExternal ? '_blank' : undefined}
           rel={isExternal ? 'noopener noreferrer' : undefined}
-          className="text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {children}
+          {isExternal ? (
+            <ArrowUpRight
+              className="ml-0.5 inline size-3 align-baseline"
+              aria-hidden="true"
+            />
+          ) : null}
         </a>
       );
     },

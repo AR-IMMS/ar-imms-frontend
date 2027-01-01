@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { useTheme } from 'next-themes';
 import {
   AlertTriangle,
   Check,
@@ -11,6 +10,7 @@ import {
   Eye,
   Maximize2,
   Minimize2,
+  Palette,
   RotateCcw,
   ZoomIn,
   ZoomOut,
@@ -19,6 +19,17 @@ import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
 import { sanitizeSvgDocument } from './ai-markdown-utils';
 
 type MermaidModule = (typeof import('mermaid'))['default'];
+type DiagramPalette = 'colorful' | 'light' | 'blueprint';
+
+const PALETTE_OPTIONS: readonly {
+  key: DiagramPalette;
+  label: string;
+  isLightCanvas: boolean;
+}[] = [
+  { key: 'colorful', label: 'Vibrant', isLightCanvas: false },
+  { key: 'light', label: 'Mermaid.live', isLightCanvas: true },
+  { key: 'blueprint', label: 'Blueprint', isLightCanvas: false },
+];
 
 let mermaidPromise: Promise<MermaidModule> | null = null;
 let renderQueue: Promise<void> = Promise.resolve();
@@ -29,67 +40,109 @@ function loadMermaid(): Promise<MermaidModule> {
   return mermaidPromise;
 }
 
-function getMermaidConfig(isDark: boolean) {
-  return {
+function getMermaidConfig(palette: DiagramPalette) {
+  const shared = {
     startOnLoad: false,
     securityLevel: 'strict' as const,
     suppressErrorRendering: true,
-    theme: 'base' as const,
     fontFamily: 'var(--font-ibm-plex-sans), system-ui, sans-serif',
-    themeVariables: isDark
-      ? {
-          darkMode: true,
-          background: '#0d1117',
-          primaryColor: '#1e2633',
-          primaryTextColor: '#f0f6fc',
-          primaryBorderColor: '#38bdf8',
-          secondaryColor: '#151b23',
-          secondaryTextColor: '#f0f6fc',
-          secondaryBorderColor: '#2dd4bf',
-          tertiaryColor: '#263142',
-          tertiaryTextColor: '#f0f6fc',
-          lineColor: '#60a5fa',
-          textColor: '#f0f6fc',
-          mainBkg: '#1e2633',
-          nodeBorder: '#38bdf8',
-          clusterBkg: '#151b23',
-          clusterBorder: '#2a3444',
-          edgeLabelBackground: '#151b23',
-          noteBkgColor: '#1e2633',
-          noteTextColor: '#f0f6fc',
-          noteBorderColor: '#fbbf24',
-          fontSize: '13px',
-        }
-      : {
-          darkMode: false,
-          background: '#ffffff',
-          primaryColor: '#ebf0f5',
-          primaryTextColor: '#0f172a',
-          primaryBorderColor: '#0284c7',
-          secondaryColor: '#f5f7fa',
-          secondaryTextColor: '#0f172a',
-          secondaryBorderColor: '#0d9488',
-          tertiaryColor: '#dde5ee',
-          tertiaryTextColor: '#0f172a',
-          lineColor: '#0284c7',
-          textColor: '#0f172a',
-          mainBkg: '#ebf0f5',
-          nodeBorder: '#0284c7',
-          clusterBkg: '#f5f7fa',
-          clusterBorder: '#cbd5e1',
-          edgeLabelBackground: '#ffffff',
-          noteBkgColor: '#fef3c7',
-          noteTextColor: '#0f172a',
-          noteBorderColor: '#d97706',
-          fontSize: '13px',
-        },
+    flowchart: {
+      curve: 'basis' as const,
+      htmlLabels: true,
+      nodeSpacing: 44,
+      rankSpacing: 52,
+      padding: 14,
+    },
+  };
+
+  if (palette === 'light') {
+    return {
+      ...shared,
+      theme: 'default' as const,
+      themeVariables: {
+        fontSize: '13px',
+      },
+    };
+  }
+
+  if (palette === 'blueprint') {
+    return {
+      ...shared,
+      theme: 'base' as const,
+      themeVariables: {
+        darkMode: true,
+        background: '#0d1117',
+        primaryColor: '#1e2633',
+        primaryTextColor: '#f0f6fc',
+        primaryBorderColor: '#38bdf8',
+        secondaryColor: '#151b23',
+        secondaryTextColor: '#f0f6fc',
+        secondaryBorderColor: '#2dd4bf',
+        tertiaryColor: '#263142',
+        tertiaryTextColor: '#f0f6fc',
+        lineColor: '#60a5fa',
+        textColor: '#f0f6fc',
+        mainBkg: '#1e2633',
+        nodeBorder: '#38bdf8',
+        clusterBkg: '#151b23',
+        clusterBorder: '#2a3444',
+        edgeLabelBackground: '#151b23',
+        noteBkgColor: '#1e2633',
+        noteTextColor: '#f0f6fc',
+        noteBorderColor: '#fbbf24',
+        fontSize: '13px',
+      },
+    };
+  }
+
+  // Default: vibrant mermaid.live-inspired jewel-tone palette for dark UI.
+  return {
+    ...shared,
+    theme: 'base' as const,
+    themeVariables: {
+      darkMode: true,
+      background: '#0f172a',
+      primaryColor: '#312e81',
+      primaryTextColor: '#eef2ff',
+      primaryBorderColor: '#818cf8',
+      secondaryColor: '#134e4a',
+      secondaryTextColor: '#ccfbf1',
+      secondaryBorderColor: '#2dd4bf',
+      tertiaryColor: '#451a03',
+      tertiaryTextColor: '#fef3c7',
+      tertiaryBorderColor: '#fbbf24',
+      lineColor: '#38bdf8',
+      textColor: '#f1f5f9',
+      mainBkg: '#312e81',
+      nodeBorder: '#818cf8',
+      nodeTextColor: '#eef2ff',
+      clusterBkg: '#1e293b',
+      clusterBorder: '#6366f1',
+      edgeLabelBackground: '#1e293b',
+      titleColor: '#f8fafc',
+      actorBkg: '#312e81',
+      actorBorder: '#818cf8',
+      actorTextColor: '#eef2ff',
+      noteBkgColor: '#422006',
+      noteTextColor: '#fef3c7',
+      noteBorderColor: '#f59e0b',
+      cScale0: '#4f46e5',
+      cScale1: '#0d9488',
+      cScale2: '#d97706',
+      cScale3: '#db2777',
+      cScale4: '#2563eb',
+      cScale5: '#7c3aed',
+      cScale6: '#059669',
+      cScale7: '#e11d48',
+      fontSize: '13px',
+    },
   };
 }
 
 function enqueueMermaidRender(
   idPrefix: string,
   code: string,
-  isDark: boolean
+  palette: DiagramPalette
 ): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     renderQueue = renderQueue
@@ -99,7 +152,7 @@ function enqueueMermaidRender(
       .then(async () => {
         try {
           const mermaid = await loadMermaid();
-          mermaid.initialize(getMermaidConfig(isDark));
+          mermaid.initialize(getMermaidConfig(palette));
           renderCounter += 1;
           const renderId = `${idPrefix}-${renderCounter}`;
           const { svg } = await mermaid.render(renderId, code);
@@ -111,10 +164,52 @@ function enqueueMermaidRender(
   });
 }
 
+function enhanceSvgNode(svgEl: SVGSVGElement, palette: DiagramPalette) {
+  const nodeShapes = svgEl.querySelectorAll(
+    '.node rect, .node polygon, .node circle, .node ellipse, .cluster rect'
+  );
+  nodeShapes.forEach((shape) => {
+    if (shape.tagName.toLowerCase() === 'rect') {
+      shape.setAttribute('rx', '8');
+      shape.setAttribute('ry', '8');
+    }
+    shape.setAttribute('stroke-width', '1.75');
+  });
+
+  if (palette === 'colorful') {
+    const colorfulStops: readonly { fill: string; stroke: string }[] = [
+      { fill: '#312e81', stroke: '#818cf8' },
+      { fill: '#134e4a', stroke: '#2dd4bf' },
+      { fill: '#1e3a8a', stroke: '#38bdf8' },
+      { fill: '#451a03', stroke: '#fbbf24' },
+      { fill: '#4c1d95', stroke: '#c084fc' },
+      { fill: '#500724', stroke: '#f472b6' },
+    ];
+    const nodes = svgEl.querySelectorAll('.node');
+    nodes.forEach((node, idx) => {
+      const stop = colorfulStops[idx % colorfulStops.length];
+      node
+        .querySelectorAll('rect, polygon, circle, ellipse, path')
+        .forEach((shape) => {
+          const el = shape as SVGElement;
+          el.style.fill = stop.fill;
+          el.style.stroke = stop.stroke;
+          el.style.filter = 'drop-shadow(0 2px 6px rgba(0, 0, 0, 0.28))';
+        });
+    });
+  } else if (palette === 'light') {
+    svgEl.querySelectorAll('.node rect, .node polygon').forEach((shape) => {
+      const el = shape as SVGElement;
+      el.style.filter = 'drop-shadow(0 1px 3px rgba(15, 23, 42, 0.08))';
+    });
+  }
+}
+
 function injectSanitizedSvg(
   container: HTMLDivElement | null,
   svgMarkup: string,
-  responsiveInline: boolean
+  responsiveInline: boolean,
+  palette: DiagramPalette
 ) {
   if (!container) {
     return;
@@ -124,6 +219,7 @@ function injectSanitizedSvg(
     container.replaceChildren();
     return;
   }
+  enhanceSvgNode(svgEl, palette);
   if (responsiveInline) {
     svgEl.style.maxWidth = '100%';
     svgEl.style.height = 'auto';
@@ -145,9 +241,8 @@ interface AiMermaidDiagramProps {
 export function AiMermaidDiagram({ code, isStreaming }: AiMermaidDiagramProps) {
   const reactId = useId();
   const idPrefix = `ar-mermaid-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme !== 'light';
 
+  const [palette, setPalette] = useState<DiagramPalette>('colorful');
   const [viewMode, setViewMode] = useState<'preview' | 'code'>('preview');
   const [renderedSvg, setRenderedSvg] = useState<string | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -160,7 +255,10 @@ export function AiMermaidDiagram({ code, isStreaming }: AiMermaidDiagramProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastCodeRef = useRef<string>('');
-  const lastThemeRef = useRef<boolean>(isDark);
+  const lastPaletteRef = useRef<DiagramPalette>(palette);
+
+  const isLightCanvas =
+    PALETTE_OPTIONS.find((opt) => opt.key === palette)?.isLightCanvas ?? false;
 
   useEffect(() => {
     return () => {
@@ -177,7 +275,7 @@ export function AiMermaidDiagram({ code, isStreaming }: AiMermaidDiagramProps) {
     }
     if (
       lastCodeRef.current === trimmed &&
-      lastThemeRef.current === isDark &&
+      lastPaletteRef.current === palette &&
       renderedSvg
     ) {
       return undefined;
@@ -188,11 +286,11 @@ export function AiMermaidDiagram({ code, isStreaming }: AiMermaidDiagramProps) {
 
     const timer = setTimeout(() => {
       setIsRendering(true);
-      void enqueueMermaidRender(idPrefix, trimmed, isDark)
+      void enqueueMermaidRender(idPrefix, trimmed, palette)
         .then((svg) => {
           if (cancelled) return;
           lastCodeRef.current = trimmed;
-          lastThemeRef.current = isDark;
+          lastPaletteRef.current = palette;
           setRenderedSvg(svg);
           setRenderError(null);
           setIsRendering(false);
@@ -200,7 +298,6 @@ export function AiMermaidDiagram({ code, isStreaming }: AiMermaidDiagramProps) {
         .catch((err: unknown) => {
           if (cancelled) return;
           setIsRendering(false);
-          // Avoid flashing syntax errors while tokens are still streaming in.
           if (!isStreaming) {
             const msg =
               err instanceof Error ? err.message : 'Invalid Mermaid syntax';
@@ -213,19 +310,19 @@ export function AiMermaidDiagram({ code, isStreaming }: AiMermaidDiagramProps) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [code, idPrefix, isDark, isStreaming, renderedSvg]);
+  }, [code, idPrefix, isStreaming, palette, renderedSvg]);
 
   useEffect(() => {
     if (viewMode === 'preview' && renderedSvg) {
-      injectSanitizedSvg(inlineSvgRef.current, renderedSvg, true);
+      injectSanitizedSvg(inlineSvgRef.current, renderedSvg, true, palette);
     }
-  }, [renderedSvg, viewMode]);
+  }, [palette, renderedSvg, viewMode]);
 
   useEffect(() => {
     if (isExpanded && renderedSvg) {
-      injectSanitizedSvg(modalSvgRef.current, renderedSvg, false);
+      injectSanitizedSvg(modalSvgRef.current, renderedSvg, false, palette);
     }
-  }, [isExpanded, renderedSvg]);
+  }, [isExpanded, palette, renderedSvg]);
 
   // Configure declarative light-dismiss on <dialog> + fallback for unsupported browsers.
   useEffect(() => {
@@ -304,6 +401,7 @@ export function AiMermaidDiagram({ code, isStreaming }: AiMermaidDiagramProps) {
     if (!renderedSvg) return;
     const svgEl = sanitizeSvgDocument(renderedSvg);
     if (!svgEl) return;
+    enhanceSvgNode(svgEl, palette);
     const serialized = new XMLSerializer().serializeToString(svgEl);
     const blob = new Blob([serialized], {
       type: 'image/svg+xml;charset=utf-8',
@@ -311,12 +409,12 @@ export function AiMermaidDiagram({ code, isStreaming }: AiMermaidDiagramProps) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'ar-imms-diagram.svg';
+    a.download = `ar-imms-diagram-${palette}.svg`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-  }, [renderedSvg]);
+  }, [palette, renderedSvg]);
 
   const showCodeFallback = Boolean(renderError) && !isStreaming;
   const effectiveView: 'preview' | 'code' = showCodeFallback
@@ -326,7 +424,7 @@ export function AiMermaidDiagram({ code, isStreaming }: AiMermaidDiagramProps) {
   return (
     <div className="my-2 overflow-hidden rounded-md border border-border bg-surface-2/60">
       <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border bg-surface-2 px-2 py-1.5">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className="rounded border border-primary/35 bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
             Mermaid
           </span>
@@ -363,6 +461,27 @@ export function AiMermaidDiagram({ code, isStreaming }: AiMermaidDiagramProps) {
               <span>Code</span>
             </button>
           </div>
+          <label className="inline-flex items-center gap-1 rounded border border-border bg-background/60 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+            <Palette className="size-3 shrink-0" aria-hidden="true" />
+            <span className="sr-only">Mermaid diagram theme</span>
+            <select
+              aria-label="Mermaid diagram theme"
+              value={palette}
+              disabled={showCodeFallback}
+              onChange={(e) => setPalette(e.target.value as DiagramPalette)}
+              className="cursor-pointer bg-transparent font-medium text-foreground focus:outline-none disabled:opacity-40"
+            >
+              {PALETTE_OPTIONS.map((opt) => (
+                <option
+                  key={opt.key}
+                  value={opt.key}
+                  className="bg-surface-1 text-foreground"
+                >
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
         <div className="flex items-center gap-1">
@@ -414,11 +533,19 @@ export function AiMermaidDiagram({ code, isStreaming }: AiMermaidDiagramProps) {
           <code>{code}</code>
         </pre>
       ) : (
-        <div className="custom-scrollbar overflow-x-auto bg-background/70 p-2.5">
+        <div
+          className={`custom-scrollbar overflow-x-auto p-3 transition-colors ${
+            isLightCanvas ? 'bg-white' : 'bg-[#0f172a]'
+          }`}
+        >
           {renderedSvg ? (
             <div ref={inlineSvgRef} className="min-w-0" />
           ) : (
-            <p className="py-4 text-center font-mono text-[11px] text-muted-foreground">
+            <p
+              className={`py-4 text-center font-mono text-[11px] ${
+                isLightCanvas ? 'text-slate-600' : 'text-muted-foreground'
+              }`}
+            >
               {isRendering || isStreaming
                 ? 'Rendering Mermaid diagram…'
                 : 'Preparing diagram…'}
@@ -442,12 +569,35 @@ export function AiMermaidDiagram({ code, isStreaming }: AiMermaidDiagramProps) {
           {({ zoomIn, zoomOut, resetTransform }) => (
             <>
               <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-2 px-3 py-2">
-                <span className="inline-flex items-center gap-2 font-mono text-xs font-semibold text-foreground">
-                  <span className="rounded border border-primary/35 bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
-                    Mermaid
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-2 font-mono text-xs font-semibold text-foreground">
+                    <span className="rounded border border-primary/35 bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
+                      Mermaid
+                    </span>
+                    <span>Interactive Preview</span>
                   </span>
-                  <span>Interactive Preview</span>
-                </span>
+                  <div
+                    role="group"
+                    aria-label="Modal diagram theme"
+                    className="inline-flex rounded border border-border bg-background/60 p-0.5"
+                  >
+                    {PALETTE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        aria-pressed={palette === opt.key}
+                        onClick={() => setPalette(opt.key)}
+                        className={`cursor-pointer rounded px-2 py-0.5 text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          palette === opt.key
+                            ? 'bg-surface-3 text-foreground'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -517,7 +667,11 @@ export function AiMermaidDiagram({ code, isStreaming }: AiMermaidDiagramProps) {
                 </div>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-hidden bg-background">
+              <div
+                className={`min-h-0 flex-1 overflow-hidden transition-colors ${
+                  isLightCanvas ? 'bg-white' : 'bg-[#0f172a]'
+                }`}
+              >
                 <TransformComponent
                   wrapperStyle={{ width: '100%', height: '100%' }}
                   contentStyle={{
