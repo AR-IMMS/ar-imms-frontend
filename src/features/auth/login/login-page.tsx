@@ -1,12 +1,20 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowRight, Hexagon, LoaderCircle, TriangleAlert } from 'lucide-react';
+import {
+  ArrowRight,
+  Hexagon,
+  KeyRound,
+  LoaderCircle,
+  TriangleAlert,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useLoginMutation } from '@/hooks/auth/use-auth-mutation';
 import { useAuth } from '@/hooks/auth/use-auth';
-import type { IamLoginRequest } from '@/types/iam';
+import { authService } from '@/services/identity/auth-service';
+import type { IamLoginRequest, IamSsoProvider } from '@/types/iam';
 import { PasswordField } from '@/components/common/password-field';
 
 const loginSchema = z.object({
@@ -43,6 +51,60 @@ const CAPABILITY_RAIL = [
 export function LoginPage() {
   const loginMutation = useLoginMutation();
   const { sessionRestoreError } = useAuth();
+  const [ssoProviders, setSsoProviders] = useState<IamSsoProvider[]>([]);
+  const [startingSsoId, setStartingSsoId] = useState<string | null>(null);
+  const [ssoError, setSsoError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    authService
+      .listSsoProviders()
+      .then((res) => {
+        const list =
+          (
+            res as unknown as {
+              data?: { providers?: IamSsoProvider[] };
+              providers?: IamSsoProvider[];
+            }
+          )?.data?.providers ??
+          res.providers ??
+          [];
+        if (active) setSsoProviders(list);
+      })
+      .catch(() => {
+        // Gracefully hide SSO buttons when unconfigured or offline.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleSsoSignIn(providerId: string) {
+    setStartingSsoId(providerId);
+    setSsoError(null);
+    try {
+      const res = await authService.startOidcLogin(providerId);
+      const data =
+        (
+          res as unknown as {
+            data?: { authorization_url?: string };
+            authorization_url?: string;
+          }
+        )?.data ?? res;
+      if (!data.authorization_url) {
+        throw new Error('SSO authorization URL was not returned.');
+      }
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem('ar-imms:sso:provider', providerId);
+        window.location.assign(data.authorization_url);
+      }
+    } catch (error) {
+      setSsoError(
+        error instanceof Error ? error.message : 'Unable to start SSO sign-in.'
+      );
+      setStartingSsoId(null);
+    }
+  }
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -187,7 +249,7 @@ export function LoginPage() {
                 ) : null}
               </div>
 
-              {loginMutation.error || sessionRestoreError ? (
+              {loginMutation.error || sessionRestoreError || ssoError ? (
                 <div
                   role="alert"
                   className="flex items-start gap-2.5 rounded-lg border border-critical/30 bg-critical/10 p-3 text-xs text-critical"
@@ -199,7 +261,9 @@ export function LoginPage() {
                   <div>
                     <div className="font-semibold">Authorization error</div>
                     <p className="mt-0.5 leading-relaxed text-critical/90">
-                      {loginMutation.error?.message ?? sessionRestoreError}
+                      {loginMutation.error?.message ??
+                        ssoError ??
+                        sessionRestoreError}
                     </p>
                   </div>
                 </div>
@@ -207,7 +271,7 @@ export function LoginPage() {
 
               <button
                 type="submit"
-                disabled={loginMutation.isPending}
+                disabled={loginMutation.isPending || startingSsoId !== null}
                 className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loginMutation.isPending ? (
@@ -226,6 +290,32 @@ export function LoginPage() {
                 )}
               </button>
             </form>
+
+            {ssoProviders.length > 0 ? (
+              <div className="space-y-3 border-t border-border pt-4">
+                <div className="text-center text-xs text-muted-foreground">
+                  Or continue with enterprise SSO
+                </div>
+                <div className="space-y-2">
+                  {ssoProviders.map((provider) => (
+                    <button
+                      key={provider.id}
+                      type="button"
+                      disabled={startingSsoId !== null}
+                      onClick={() => void handleSsoSignIn(provider.id)}
+                      className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 text-xs font-medium text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    >
+                      <KeyRound className="size-3.5" aria-hidden="true" />
+                      <span>
+                        {startingSsoId === provider.id
+                          ? 'Redirecting…'
+                          : `Sign in with ${provider.display_name}`}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         </section>
       </div>

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { useInfiniteFleetAgentListQuery } from '@/hooks/fleet/use-fleet-inventory-queries';
+import type { FleetConfigurationPlatform } from '@/types/fleet-config';
 import type {
   FleetAgent,
   FleetAgentTrustFilter,
@@ -10,11 +11,13 @@ import type {
 import {
   FLEET_DEPLOYMENT_MAX_TARGETS,
   FLEET_INVENTORY_MAX_PAGE_LIMIT,
+  FLEET_OS_LABEL,
 } from '../../lib/fleet-constants';
 import { DeploymentTargetPickerTable } from './deployment-target-picker-table';
 
 interface DeploymentStepTargetsProps {
   selectedAgentIds: string[];
+  platformFilter?: FleetConfigurationPlatform;
   onChangeSelectedIds: (_nextIds: string[]) => void;
 }
 
@@ -22,14 +25,22 @@ type TargetTrustFilter = FleetAgentTrustFilter | 'ALL';
 
 export function DeploymentStepTargets({
   selectedAgentIds,
+  platformFilter,
   onChangeSelectedIds,
 }: DeploymentStepTargetsProps) {
   const [search, setSearch] = useState('');
   const [trustFilter, setTrustFilter] = useState<TargetTrustFilter>('ACTIVE');
 
+  const effectiveTrustFilter: TargetTrustFilter = platformFilter
+    ? 'ACTIVE'
+    : trustFilter;
+
   const agentsQuery = useInfiniteFleetAgentListQuery({
     limit: FLEET_INVENTORY_MAX_PAGE_LIMIT,
-    ...(trustFilter !== 'ALL' ? { trust_status: trustFilter } : {}),
+    ...(effectiveTrustFilter !== 'ALL'
+      ? { trust_status: effectiveTrustFilter }
+      : {}),
+    ...(platformFilter ? { os: platformFilter } : {}),
   });
 
   const loadedAgents: FleetAgent[] = useMemo(
@@ -116,18 +127,24 @@ export function DeploymentStepTargets({
             />
           </div>
 
-          <select
-            aria-label="Filter target agents by trust status"
-            value={trustFilter}
-            onChange={(event) =>
-              setTrustFilter(event.target.value as TargetTrustFilter)
-            }
-            className="h-9 cursor-pointer rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="ACTIVE">Active trust only</option>
-            <option value="ALL">All trust statuses</option>
-            <option value="REVOKED">Revoked only</option>
-          </select>
+          {platformFilter ? (
+            <span className="inline-flex h-9 items-center rounded-md border border-primary/35 bg-primary/10 px-3 font-mono text-xs font-medium text-primary">
+              {FLEET_OS_LABEL[platformFilter]} · Active agents only
+            </span>
+          ) : (
+            <select
+              aria-label="Filter target agents by trust status"
+              value={trustFilter}
+              onChange={(event) =>
+                setTrustFilter(event.target.value as TargetTrustFilter)
+              }
+              className="h-9 cursor-pointer rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="ACTIVE">Active trust only</option>
+              <option value="ALL">All trust statuses</option>
+              <option value="REVOKED">Revoked only</option>
+            </select>
+          )}
         </div>
 
         <div className="flex items-center gap-2">

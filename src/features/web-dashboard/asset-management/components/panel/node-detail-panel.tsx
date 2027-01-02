@@ -10,15 +10,15 @@ import {
   useRackQuery,
 } from '@/hooks/asset/use-asset-queries';
 import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
-import { useNodeActivePendingOp } from '../../hooks/useActivePendingOps';
+import { useActiveQrMapping } from '../../hooks/useActiveQrMapping';
 import { useAssetPermissions } from '../../hooks/useAssetPermissions';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { ASSET_LIFECYCLE_COLOR, ASSET_PAGE_SIZE_MAX } from '../../lib/constant';
+import AssetMaintenanceStateModal from '../modal/asset-maintenance-state-modal';
 import AssetQrModal from '../modal/asset-qr-modal';
 import { NodeDetailActions } from './node-detail-actions';
 import { NodeHardwareSection } from './node-hardware-section';
 import { NodeOverviewSection } from './node-overview-section';
-import { NodePendingOperationBanner } from './node-pending-operation-banner';
 import { NodePlacementHistory } from './node-placement-history';
 
 interface NodeDetailPanelProps {
@@ -27,32 +27,29 @@ interface NodeDetailPanelProps {
 
 export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
   const [isQrOpen, setIsQrOpen] = useState(false);
+  const [isMaintenanceModalOpen, setIsMaintenanceModalOpen] = useState(false);
 
   const selectedAssetId = useAssetStore((s) => s.selectedAssetId);
   const selectedNodeCode = useAssetStore((s) => s.selectedNodeCode);
-  const { canManageAssets } = useAssetPermissions();
+  const { canManageAssets, canManageMaintenanceState } = useAssetPermissions();
   const setAssetModalState = useAssetStore((s) => s.setAssetModalState);
   const setAssignNodeModalState = useAssetStore(
     (s) => s.setAssignNodeModalState
   );
   const setLifecycleModalState = useAssetStore((s) => s.setLifecycleModalState);
   const setPurgeModalState = useAssetStore((s) => s.setPurgeModalState);
-  const setPendingLifecycleOpsOpen = useAssetStore(
-    (s) => s.setPendingLifecycleOpsOpen
-  );
 
   const assetId = selectedAssetId ?? selectedNodeCode ?? '';
-  const { pendingOp: rawPendingOp } = useNodeActivePendingOp(
-    assetId,
-    canManageAssets && Boolean(assetId)
-  );
-  const pendingOp = canManageAssets ? rawPendingOp : null;
   const assetQuery = useAssetQuery(assetId, !!assetId);
   const listQuery = useAssetListQuery(
     { page_size: ASSET_PAGE_SIZE_MAX },
     !!assetId
   );
   const historyQuery = useAssetPlacementHistoryQuery(assetId, !!assetId);
+  const { mapping: qrMapping, isLoading: isQrLoading } = useActiveQrMapping(
+    'asset',
+    assetId
+  );
 
   const asset = assetQuery.data?.data;
   const fullAsset = listQuery.data?.data.find((item) => item.id === assetId);
@@ -75,6 +72,7 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
 
   const isRetired = asset?.lifecycle_state === 'RETIRED';
   const isPlaced = !!currentPlacement;
+  const hasBoundAgent = Boolean(asset?.agent_id ?? fullAsset?.agent_id);
   const locationSummary = currentPlacement
     ? `${roomQuery.data?.data.name ?? 'Room'} · ${rack?.name ?? rackId} · U${currentPlacement.u_position}`
     : 'N/A';
@@ -83,7 +81,7 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
     <>
       <aside
         aria-label="Node details"
-        className="fixed inset-y-0 right-0 z-30 flex h-full w-full max-w-[380px] flex-col overflow-hidden border-l border-border bg-background shadow-xl xl:static xl:z-auto xl:w-[380px] xl:shrink-0 xl:shadow-none"
+        className="absolute inset-y-0 right-0 z-30 flex h-full w-full max-w-[380px] flex-col overflow-hidden border-l border-border bg-background shadow-xl xl:static xl:z-auto xl:w-[380px] xl:shrink-0 xl:shadow-none"
       >
         {/* Sticky Entity Header */}
         <div className="shrink-0 space-y-3.5 border-b border-border bg-surface-1 px-5 py-4">
@@ -91,7 +89,7 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
             <div className="min-w-0">
               <span className="inline-flex items-center gap-1 rounded border border-entity-node/30 bg-entity-node/10 px-1.5 py-0.5 font-mono text-xs font-semibold uppercase text-entity-node">
                 <Cpu className="size-3" aria-hidden="true" />
-                Node
+                {asset?.asset_type ?? 'NODE'}
               </span>
 
               {asset ? (
@@ -100,7 +98,7 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
                     <h2 className="truncate text-base font-semibold text-foreground text-balance">
                       {asset.name}
                     </h2>
-                    {isRetired && (
+                    {asset.lifecycle_state !== 'ACTIVE' && (
                       <span
                         className={`shrink-0 rounded border px-1.5 py-0.5 text-xs font-medium ${ASSET_LIFECYCLE_COLOR[asset.lifecycle_state]}`}
                       >
@@ -132,13 +130,15 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
           </div>
 
           {/* Action Strip */}
-          {canManageAssets && (
+          {(canManageAssets || (canManageMaintenanceState && !isRetired)) && (
             <NodeDetailActions
               asset={asset}
+              canManageAssets={canManageAssets}
+              canManageMaintenanceState={canManageMaintenanceState}
               isPlaced={isPlaced}
               isRetired={isRetired}
-              hasPendingOp={Boolean(pendingOp)}
               onOpenQr={() => setIsQrOpen(true)}
+              onOpenMaintenanceState={() => setIsMaintenanceModalOpen(true)}
               onEdit={() =>
                 asset &&
                 setAssetModalState({
@@ -179,6 +179,7 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
                   action: 'retire-node',
                   displayName: asset.name,
                   isPlaced,
+                  hasBoundAgent,
                 })
               }
               onRestore={() =>
@@ -197,8 +198,8 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
                   entityId: asset.id,
                   displayName: asset.name,
                   isPlaced,
+                  hasBoundAgent,
                   isMaintenance: asset.lifecycle_state === 'MAINTENANCE',
-                  hasPendingOp: Boolean(pendingOp),
                 })
               }
             />
@@ -220,19 +221,14 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
             </div>
           )}
 
-          {canManageAssets && pendingOp && (
-            <NodePendingOperationBanner
-              operation={pendingOp}
-              onOpenPendingOps={() => setPendingLifecycleOpsOpen(true)}
-            />
-          )}
-
           <NodeOverviewSection
             rackId={rackId}
-            assetType={asset?.asset_type ?? 'NODE'}
+            agentId={asset?.agent_id ?? fullAsset?.agent_id ?? null}
             locationSummary={locationSummary}
             lifecycleState={asset?.lifecycle_state ?? null}
             isPlaced={isPlaced}
+            hasActiveQr={Boolean(qrMapping)}
+            isQrLoading={isQrLoading}
           />
 
           <NodeHardwareSection
@@ -240,6 +236,8 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
             manufacturerSerialNumber={
               fullAsset?.manufacturer_serial_number ?? null
             }
+            hardware={asset?.hardware ?? fullAsset?.hardware ?? null}
+            hasAgent={Boolean(asset?.agent_id ?? fullAsset?.agent_id)}
           />
 
           <NodePlacementHistory
@@ -261,6 +259,16 @@ export function NodeDetailPanel({ onClose }: NodeDetailPanelProps) {
           onClose={() => setIsQrOpen(false)}
         />
       )}
+
+      {canManageMaintenanceState &&
+        isMaintenanceModalOpen &&
+        asset &&
+        !isRetired && (
+          <AssetMaintenanceStateModal
+            asset={asset}
+            onClose={() => setIsMaintenanceModalOpen(false)}
+          />
+        )}
     </>
   );
 }

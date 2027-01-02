@@ -115,7 +115,7 @@ export function PolicyRulesTable({
                     key={policy.policy_id}
                     onClick={() => onSelectPolicy(policy.policy_id)}
                     className={`cursor-pointer transition-colors ${
-                      isSelected ? 'bg-primary/5' : 'hover:bg-surface-2/70'
+                      isSelected ? 'bg-primary/5' : 'hover:bg-surface-2'
                     }`}
                   >
                     <td
@@ -135,22 +135,37 @@ export function PolicyRulesTable({
                     </td>
 
                     <td className="px-3 py-2.5 align-top">
-                      <div className="max-w-64 truncate font-semibold text-foreground">
-                        {policy.name}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="block max-w-52 truncate font-semibold text-foreground">
+                          {policy.name}
+                        </span>
+                        {typeof policy.priority === 'number' &&
+                        policy.priority !== 0 ? (
+                          <span className="rounded border border-primary/35 bg-primary/10 px-1.5 py-0.5 font-mono text-xs tabular-nums text-primary">
+                            P{policy.priority}
+                          </span>
+                        ) : null}
                       </div>
                       <CopyableUserId value={policy.policy_id} size="xs" />
                     </td>
 
                     <td className="px-3 py-2.5 align-middle">
-                      <div className="flex flex-wrap gap-1">
-                        {entries.map((pair) => (
-                          <span
-                            key={pair.key}
-                            className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-foreground"
-                          >
-                            {pair.key}={pair.value}
-                          </span>
-                        ))}
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap gap-1">
+                          {entries.map((pair) => (
+                            <span
+                              key={pair.key}
+                              className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-foreground"
+                            >
+                              {pair.key}={pair.value}
+                            </span>
+                          ))}
+                        </div>
+                        {policy.selector_cel ? (
+                          <code className="block max-w-64 truncate rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                            CEL: {policy.selector_cel}
+                          </code>
+                        ) : null}
                       </div>
                     </td>
 
@@ -190,9 +205,9 @@ export function PolicyRulesTable({
                             {item.overridden_manual_count} manual
                           </span>
                         ) : null}
-                        {item.conflict_count > 0 ? (
-                          <span className="rounded border border-critical/40 bg-critical/10 px-1.5 py-0.5 font-semibold text-critical">
-                            {item.conflict_count} conflict
+                        {item.overridden_warning_count > 0 ? (
+                          <span className="rounded border border-amber/40 bg-amber/10 px-1.5 py-0.5 font-semibold text-amber">
+                            {item.overridden_warning_count} overridden
                           </span>
                         ) : null}
                       </div>

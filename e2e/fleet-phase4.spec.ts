@@ -230,14 +230,14 @@ test('Phase 4 contract 9cb4565: Hand-offs, 4-Step Wizard, Detail Polling, Rollba
   await expect(drawer.getByText('Manual lock')).toBeVisible();
   await expect(drawer.getByText('apply timeout on collector')).toBeVisible();
 
-  await drawer.getByRole('button', { name: /^Failed \(1\)/ }).click();
+  await drawer.getByRole('button', { name: /^Dispatched \(1\)/ }).click();
   await drawer.getByRole('button', { name: 'Rollback' }).first().click();
   const confirmDialog = page.getByRole('dialog', {
     name: 'Roll Back Target Agent?',
   });
   await confirmDialog.getByRole('button', { name: 'Confirm Rollback' }).click();
   expect(capturedRollbackKey.length).toBeGreaterThanOrEqual(16);
-  expect(capturedRollbackBody).toBe('');
+  expect(capturedRollbackBody).toBe('{}');
 
   await drawer.getByRole('button', { name: /Re-deploy Failed \(1\)/ }).click();
   await expect(wizard).toBeVisible();
@@ -466,21 +466,24 @@ async function setupContractMocks(
         body: JSON.stringify({
           data: {
             generated_at: '2026-12-11T09:00:00Z',
-            total_agents: 3,
-            active_nodes: 3,
-            online_active_agents: 2,
-            offline_active_agents: 1,
-            unknown_connectivity_active_agents: 0,
-            active_online_rate: 0.67,
-            stale_agents_24h: 0,
-            recently_enrolled_24h: 3,
-            by_status: { ACTIVE: 3, REVOKED: 0, UNKNOWN: 0 },
-            by_config_state: {
-              EFFECTIVE: 2,
-              IN_PROGRESS: 0,
-              FAILED: 1,
-              DRIFT_OR_CONFLICT: 0,
-              UNASSIGNED: 0,
+            lifecycle: {
+              total_agents: 3,
+              active_nodes: 3,
+              recently_enrolled_24h: 3,
+              by_trust_status: { ACTIVE: 3, REVOKED: 0 },
+            },
+            connectivity: {
+              by_status: { ONLINE: 2, OFFLINE: 1 },
+              online_rate: 0.67,
+              stale_24h: 0,
+            },
+            configuration: {
+              by_state: {
+                CONVERGED: 2,
+                PENDING: 0,
+                ERROR: 1,
+                UNASSIGNED: 0,
+              },
             },
           },
           meta: { request_id: 'req-sum' },
@@ -537,7 +540,7 @@ async function setupContractMocks(
             managed_by: isManual ? 'MANUAL' : 'POLICY',
             desired_revision_id: 'oldrev00-0000-4000-8000-000000000000',
             desired_hash: 'oldhash1234',
-            state: 'EFFECTIVE',
+            state: 'CONVERGED',
           },
           meta: { request_id: 'req-assign' },
         }),
@@ -655,7 +658,15 @@ async function setupContractMocks(
             force_override: true,
             total_targets: 2,
             status: 'IN_PROGRESS',
-            summary: { total: 2, in_progress: 2 },
+            summary: {
+              total: 2,
+              queued: 2,
+              dispatched: 0,
+              skipped: 0,
+              pending: 2,
+              converged: 0,
+              error: 0,
+            },
             created_by: ADMIN_USER_ID,
             created_at: '2026-12-11T09:10:00Z',
             updated_at: '2026-12-11T09:10:00Z',
@@ -680,13 +691,30 @@ async function setupContractMocks(
             force_override: true,
             status: done ? 'COMPLETED_WITH_FAILURES' : 'IN_PROGRESS',
             summary: done
-              ? { total: 2, failed: 1, skipped: 1 }
-              : { total: 2, in_progress: 2 },
+              ? {
+                  total: 2,
+                  queued: 0,
+                  dispatched: 1,
+                  skipped: 1,
+                  pending: 0,
+                  converged: 0,
+                  error: 1,
+                }
+              : {
+                  total: 2,
+                  queued: 2,
+                  dispatched: 0,
+                  skipped: 0,
+                  pending: 2,
+                  converged: 0,
+                  error: 0,
+                },
             targets: [
               {
                 agent_id: AGENT_OK,
-                managed_by: 'DEPLOYMENT',
-                state: done ? 'FAILED' : 'IN_PROGRESS',
+                managed_by: 'MANUAL',
+                state: done ? 'DISPATCHED' : 'QUEUED',
+                assignment_state: done ? 'ERROR' : 'PENDING',
                 previous_revision_id: 'prev1111-1111-4111-8111-111111111111',
                 last_error: done ? 'apply timeout on collector' : undefined,
                 updated_at: '2026-12-11T09:11:00Z',
@@ -694,7 +722,7 @@ async function setupContractMocks(
               {
                 agent_id: AGENT_MANUAL,
                 managed_by: 'MANUAL',
-                state: done ? 'SKIPPED' : 'IN_PROGRESS',
+                state: done ? 'SKIPPED' : 'QUEUED',
                 skip_reason: done ? 'OWNED_BY_MANUAL' : undefined,
                 updated_at: '2026-12-11T09:11:00Z',
               },
@@ -718,7 +746,15 @@ async function setupContractMocks(
             force_override: true,
             total_targets: 2,
             status: 'COMPLETED_WITH_FAILURES',
-            summary: { total: 2, failed: 1, skipped: 1 },
+            summary: {
+              total: 2,
+              queued: 0,
+              dispatched: 1,
+              skipped: 1,
+              pending: 0,
+              converged: 0,
+              error: 1,
+            },
             created_by: ADMIN_USER_ID,
             created_at: '2026-12-11T09:10:00Z',
             updated_at: '2026-12-11T09:11:00Z',

@@ -2,22 +2,14 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useState } from 'react';
-import { useQueries } from '@tanstack/react-query';
 import { Pencil, ShieldCheck, Trash2, X } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { useReleaseFleetManualLockMutation } from '@/hooks/fleet/use-fleet-rollout-mutations';
 import { useFleetPolicyQuery } from '@/hooks/fleet/use-fleet-rollout-queries';
-import { queryKeys } from '@/lib/react-query/query-keys';
 import { isApiError } from '@/lib/utils/parseProblemResponse';
-import { fleetConfigService } from '@/services/fleet-config/fleet-config-service';
-import type {
-  FleetPolicyDetail,
-  FleetPolicySummaryItem,
-  FleetPolicyView,
-} from '@/types/fleet-rollout';
+import type { FleetPolicyView } from '@/types/fleet-rollout';
 import { useFleetAgentLookup } from '../../hooks/useFleetAgentLookup';
 import { useFleetStore } from '../../hooks/useFleetStore';
-import { FLEET_DEFAULT_STALE_TIME_MS } from '../../lib/fleet-constants';
 import { FLEET_ROUTES } from '../../lib/fleet-ui-constants';
 import { FleetConfirmDialog } from '../shared/fleet-confirm-dialog';
 import {
@@ -29,7 +21,6 @@ import { PolicyInspectorRuleSection } from './policy-inspector-rule-section';
 
 interface PolicyInspectorPanelProps {
   policyId: string;
-  allSummaryItems: FleetPolicySummaryItem[];
   canManagePolicies: boolean;
   canExecuteRollout: boolean;
   hasExternalModalOpen?: boolean;
@@ -41,7 +32,6 @@ interface PolicyInspectorPanelProps {
 
 export function PolicyInspectorPanel({
   policyId,
-  allSummaryItems,
   canManagePolicies,
   canExecuteRollout,
   hasExternalModalOpen = false,
@@ -78,44 +68,13 @@ export function PolicyInspectorPanel({
       policy
         ? [
             ...policy.matched_agents,
-            ...policy.conflict_agents,
+            ...policy.overridden_warnings.map((w) => w.agent_id),
             ...policy.overridden_manual_agents,
           ]
         : [],
     [policy]
   );
   const agentLookup = useFleetAgentLookup(referencedAgentIds, true);
-  const conflictCandidateIds = useMemo(
-    () =>
-      policy && policy.conflict_agents.length > 0
-        ? allSummaryItems
-            .filter(
-              (item) =>
-                item.policy.enabled &&
-                item.policy.policy_id !== policy.policy_id &&
-                item.conflict_count > 0
-            )
-            .map((item) => item.policy.policy_id)
-        : [],
-    [allSummaryItems, policy]
-  );
-
-  const otherPolicyQueries = useQueries({
-    queries: conflictCandidateIds.map((id) => ({
-      queryKey: queryKeys.fleetConfig.policies.detail(id),
-      queryFn: () => fleetConfigService.getPolicy(id),
-      enabled: Boolean(policyId),
-      staleTime: FLEET_DEFAULT_STALE_TIME_MS,
-    })),
-  });
-
-  const otherPolicies: FleetPolicyDetail[] = useMemo(
-    () =>
-      otherPolicyQueries
-        .map((q) => q.data?.data)
-        .filter((item): item is FleetPolicyDetail => Boolean(item)),
-    [otherPolicyQueries]
-  );
 
   const releaseError = releaseMutation.isError
     ? isApiError(releaseMutation.error)
@@ -228,7 +187,6 @@ export function PolicyInspectorPanel({
 
               <PolicyInspectorAgents
                 policy={policy}
-                otherPolicies={otherPolicies}
                 agentLookup={agentLookup}
                 canExecuteRollout={canExecuteRollout}
                 onInspectAgent={(agentId) => {

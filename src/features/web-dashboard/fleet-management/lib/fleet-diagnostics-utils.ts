@@ -7,15 +7,43 @@ export type DiagnosticsLogLevel = 'ALL' | 'ERROR' | 'WARN';
 const ERROR_LOG_PATTERN = /\b(error|err|fatal|panic)\b/i;
 const WARN_LOG_PATTERN = /\b(warn|warning)\b/i;
 
-export function unixNanoToIso(unixNano?: number): string | null {
-  if (
-    typeof unixNano !== 'number' ||
-    !Number.isFinite(unixNano) ||
-    unixNano <= 0
-  ) {
+function parseUnixNanoToMillis(
+  unixNano?: string | number | null
+): number | null {
+  if (unixNano === null || unixNano === undefined) {
     return null;
   }
-  const millis = Math.floor(unixNano / 1_000_000);
+  if (typeof unixNano === 'string') {
+    const trimmed = unixNano.trim();
+    if (!trimmed) {
+      return null;
+    }
+    if (/^\d+$/.test(trimmed)) {
+      const nanos = BigInt(trimmed);
+      if (nanos <= BigInt(0)) {
+        return null;
+      }
+      return Number(nanos / BigInt(1_000_000));
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      return null;
+    }
+    return Math.floor(parsed / 1_000_000);
+  }
+  if (!Number.isFinite(unixNano) || unixNano <= 0) {
+    return null;
+  }
+  return Math.floor(unixNano / 1_000_000);
+}
+
+export function unixNanoToIso(
+  unixNano?: string | number | null
+): string | null {
+  const millis = parseUnixNanoToMillis(unixNano);
+  if (millis === null) {
+    return null;
+  }
   const date = new Date(millis);
   if (Number.isNaN(date.getTime())) {
     return null;
@@ -23,24 +51,22 @@ export function unixNanoToIso(unixNano?: number): string | null {
   return date.toISOString();
 }
 
-export function formatUnixNanoTimestamp(unixNano?: number): string {
+export function formatUnixNanoTimestamp(
+  unixNano?: string | number | null
+): string {
   const iso = unixNanoToIso(unixNano);
   return formatFleetTimestamp(iso);
 }
 
 export function formatCollectorUptime(
-  startTimeUnixNano?: number,
+  startTimeUnixNano?: string | number | null,
   referenceIso?: string
 ): string {
-  if (
-    typeof startTimeUnixNano !== 'number' ||
-    !Number.isFinite(startTimeUnixNano) ||
-    startTimeUnixNano <= 0
-  ) {
+  const startMs = parseUnixNanoToMillis(startTimeUnixNano);
+  if (startMs === null) {
     return '—';
   }
 
-  const startMs = Math.floor(startTimeUnixNano / 1_000_000);
   const refMs = referenceIso ? Date.parse(referenceIso) : Date.now();
   const safeRefMs = Number.isNaN(refMs) ? Date.now() : refMs;
   const elapsedSec = Math.max(0, Math.floor((safeRefMs - startMs) / 1_000));

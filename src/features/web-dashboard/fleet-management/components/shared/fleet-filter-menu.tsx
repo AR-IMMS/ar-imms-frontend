@@ -54,6 +54,7 @@ interface FleetFilterSelectMenuProps<T extends string> {
   allLabel: string;
   value: T | 'ALL';
   options: ReadonlyArray<FleetFilterOption<T>>;
+  align?: 'left' | 'right';
   isOpen: boolean;
   onToggleOpen: () => void;
   onSelect: (_next: T | 'ALL') => void;
@@ -72,6 +73,7 @@ export function FleetFilterSelectMenu<T extends string>({
   allLabel,
   value,
   options,
+  align = 'left',
   isOpen,
   onToggleOpen,
   onSelect,
@@ -101,7 +103,7 @@ export function FleetFilterSelectMenu<T extends string>({
         <div
           role="listbox"
           aria-label={`${label} options`}
-          className="absolute left-0 top-full z-20 mt-1.5 min-w-44 overflow-hidden rounded-lg border border-border bg-popover shadow-md"
+          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} top-full z-20 mt-1.5 min-w-44 overflow-hidden rounded-lg border border-border bg-popover shadow-md`}
         >
           <button
             type="button"

@@ -8,7 +8,26 @@ export function isSensitiveFieldKey(key: string): boolean {
   return FLEET_SENSITIVE_KEY_PATTERN.test(key);
 }
 
+const ENV_FALLBACK_PATTERN = /\$\{env:([A-Za-z_][A-Za-z0-9_]*):-([^}]+)\}/;
+
+export function extractEnvFallbackDefault(value: string): {
+  varName: string;
+  defaultLiteral: string;
+} | null {
+  const match = ENV_FALLBACK_PATTERN.exec(value);
+  if (!match?.[1]) {
+    return null;
+  }
+  return {
+    varName: match[1],
+    defaultLiteral: match[2] ?? '',
+  };
+}
+
 export function isEnvReference(value: string): boolean {
+  if (ENV_FALLBACK_PATTERN.test(value)) {
+    return false;
+  }
   return value.includes(FLEET_ENV_REFERENCE_PREFIX);
 }
 
@@ -34,8 +53,8 @@ export function findLiteralSecretPaths(
     if (
       typeof child === 'string' &&
       child.trim().length > 0 &&
-      isSensitiveFieldKey(key) &&
-      !isEnvReference(child)
+      (extractEnvFallbackDefault(child) !== null ||
+        (isSensitiveFieldKey(key) && !isEnvReference(child)))
     ) {
       return [path];
     }

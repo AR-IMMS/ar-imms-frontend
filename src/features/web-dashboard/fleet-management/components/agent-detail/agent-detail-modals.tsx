@@ -1,12 +1,14 @@
 'use client';
 
 import { isApiError } from '@/lib/utils/parseProblemResponse';
-import type { FleetAgent } from '@/types/fleet-inventory';
+import type { FleetAgent, FleetAgentRuntime } from '@/types/fleet-inventory';
 import type { FleetAssignment } from '@/types/fleet-rollout';
 import type { FleetRollbackCandidate } from '../../lib/fleet-rollback-candidates';
 import type { MappedNodeInfo } from '../inventory/fleet-inventory-table';
 import { FleetConfirmDialog } from '../shared/fleet-confirm-dialog';
 import { AgentAssignModal } from './agent-assign-modal';
+import { AgentBinaryUpgradeModal } from './agent-binary-upgrade-modal';
+import { AgentReEnrollModal } from './agent-re-enroll-modal';
 import { AgentRollbackModal } from './agent-rollback-modal';
 import { AgentUnlinkModal } from './agent-unlink-modal';
 import { LivePreviewModal } from './live-preview-modal';
@@ -14,6 +16,7 @@ import { LivePreviewModal } from './live-preview-modal';
 interface AgentDetailModalsProps {
   agentId: string;
   agent?: FleetAgent;
+  runtime?: FleetAgentRuntime;
   assignment: FleetAssignment | null;
   nodeLookup: Map<string, MappedNodeInfo>;
   rollbackCandidates: readonly FleetRollbackCandidate[];
@@ -22,7 +25,9 @@ interface AgentDetailModalsProps {
   rollbackTargetRevisionId?: string;
   previewModalOpen: boolean;
   confirmRestartOpen: boolean;
+  upgradeModalOpen: boolean;
   unlinkModalOpen: boolean;
+  reEnrollModalOpen: boolean;
   restartPending: boolean;
   restartError: unknown;
   onCloseAssign: () => void;
@@ -30,12 +35,17 @@ interface AgentDetailModalsProps {
   onClosePreview: () => void;
   onCloseRestart: () => void;
   onConfirmRestart: () => void;
+  onCloseUpgrade: () => void;
+  onConfirmUpgrade: (_targetVersion: string) => void;
   onCloseUnlink: () => void;
+  onRevoked?: () => void;
+  onCloseReEnroll: () => void;
 }
 
 export function AgentDetailModals({
   agentId,
   agent,
+  runtime,
   assignment,
   nodeLookup,
   rollbackCandidates,
@@ -44,7 +54,9 @@ export function AgentDetailModals({
   rollbackTargetRevisionId,
   previewModalOpen,
   confirmRestartOpen,
+  upgradeModalOpen,
   unlinkModalOpen,
+  reEnrollModalOpen,
   restartPending,
   restartError,
   onCloseAssign,
@@ -52,7 +64,11 @@ export function AgentDetailModals({
   onClosePreview,
   onCloseRestart,
   onConfirmRestart,
+  onCloseUpgrade,
+  onConfirmUpgrade,
   onCloseUnlink,
+  onRevoked,
+  onCloseReEnroll,
 }: AgentDetailModalsProps) {
   return (
     <>
@@ -97,6 +113,16 @@ export function AgentDetailModals({
         />
       ) : null}
 
+      {upgradeModalOpen ? (
+        <AgentBinaryUpgradeModal
+          runtime={runtime}
+          isPending={restartPending}
+          error={restartError}
+          onClose={onCloseUpgrade}
+          onConfirm={onConfirmUpgrade}
+        />
+      ) : null}
+
       {unlinkModalOpen && agent ? (
         <AgentUnlinkModal
           agent={agent}
@@ -105,7 +131,16 @@ export function AgentDetailModals({
               ? (agent.node.name ?? nodeLookup.get(agent.node.id)?.name)
               : undefined
           }
+          onRevoked={onRevoked}
           onClose={onCloseUnlink}
+        />
+      ) : null}
+
+      {reEnrollModalOpen && agent ? (
+        <AgentReEnrollModal
+          agent={agent}
+          nodeInfo={agent.node?.id ? nodeLookup.get(agent.node.id) : undefined}
+          onClose={onCloseReEnroll}
         />
       ) : null}
     </>

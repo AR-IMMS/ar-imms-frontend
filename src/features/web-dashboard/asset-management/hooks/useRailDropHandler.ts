@@ -6,24 +6,15 @@ import {
   useUnmapAssetMutation,
   useUnplaceRackMutation,
 } from '@/hooks/asset/use-asset-mutations';
-import { isApiError } from '@/lib/utils/parseProblemResponse';
-import {
-  handleRoomLayoutConflict,
-  isNodeLifecyclePendingError,
-} from '../lib/utils/etag';
-import { useActivePendingOps } from './useActivePendingOps';
+import { handleRoomLayoutConflict } from '../lib/utils/etag';
 import { useAssetStore } from './useAssetStore';
 import { resolveRoomEtag } from './useRoomMapWithEtag';
 
 export function useRailDropHandler(canManageAssets: boolean) {
-  const { pendingNodeIds } = useActivePendingOps(canManageAssets);
   const draggedAsset = useAssetStore((s) => s.draggedAsset);
   const setDraggedAsset = useAssetStore((s) => s.setDraggedAsset);
   const setConfirmMoveModalState = useAssetStore(
     (s) => s.setConfirmMoveModalState
-  );
-  const setPendingLifecycleOpsOpen = useAssetStore(
-    (s) => s.setPendingLifecycleOpsOpen
   );
 
   const unplaceRackMutation = useUnplaceRackMutation();
@@ -85,20 +76,6 @@ export function useRailDropHandler(canManageAssets: boolean) {
         },
       });
     } else if (assetType === 'node') {
-      if (pendingNodeIds.has(assetId)) {
-        toast.warning(
-          'This node has a pending Fleet gate operation. Resolve it in Pending Ops first.',
-          {
-            action: {
-              label: 'Open Pending Ops',
-              onClick: () => setPendingLifecycleOpsOpen(true),
-            },
-          }
-        );
-        setDraggedAsset(null);
-        return;
-      }
-      const idempotencyKey = crypto.randomUUID();
       setConfirmMoveModalState({
         assetType: 'node',
         assetId,
@@ -111,23 +88,8 @@ export function useRailDropHandler(canManageAssets: boolean) {
           isUnmap: true,
         },
         onConfirm: async () => {
-          try {
-            await unmapAssetMutation.mutateAsync({
-              assetId,
-              idempotencyKey,
-            });
-            toast.success('Node unmapped and moved to Unmapped.');
-          } catch (error) {
-            if (isNodeLifecyclePendingError(error)) {
-              const opSuffix =
-                isApiError(error) && error.operationId
-                  ? ` (Operation ID: ${error.operationId})`
-                  : '';
-              toast.warning(
-                `Unmap operation is pending in Fleet gate${opSuffix}. Retry it from Pending Ops.`
-              );
-            }
-          }
+          await unmapAssetMutation.mutateAsync({ assetId });
+          toast.success('Node unmapped and moved to Unmapped.');
         },
       });
     }

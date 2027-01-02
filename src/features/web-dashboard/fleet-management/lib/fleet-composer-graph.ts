@@ -8,6 +8,7 @@ import type {
   FleetComposerGraph,
   FleetComposerNode,
   FleetComposerNodeKind,
+  FleetComposerPipeline,
   FleetComposerSignal,
 } from '@/types/fleet-config';
 
@@ -28,9 +29,41 @@ export function createEmptyComposerGraph(): FleetComposerGraph {
   };
 }
 
-/** Compiled component key: `<type>` or `<type>/<id>` when an instance id is set. */
+/** Compiled component key: `<type>` or `<type>/<name>` when an instance name is set. */
 export function getNodeKey(node: FleetComposerNode): string {
-  return node.id ? `${node.type}/${node.id}` : node.type;
+  const name = node.name?.trim();
+  return name ? `${node.type}/${name}` : node.type;
+}
+
+/** Compiled pipeline key: `<signal>` or `<signal>/<name>` when a pipeline name is set. */
+export function getPipelineId(
+  pipeline: Pick<FleetComposerPipeline, 'signal' | 'name'>
+): string {
+  const name = pipeline.name?.trim();
+  return name ? `${pipeline.signal}/${name}` : pipeline.signal;
+}
+
+export function getPipelinesBySignal(
+  graph: FleetComposerGraph,
+  signal: FleetComposerSignal
+): FleetComposerPipeline[] {
+  return graph.pipelines.filter((pipeline) => pipeline.signal === signal);
+}
+
+export function findPipeline(
+  graph: FleetComposerGraph,
+  signal: FleetComposerSignal,
+  pipelineId?: string | null
+): FleetComposerPipeline | undefined {
+  if (pipelineId) {
+    const exact = graph.pipelines.find(
+      (pipeline) => getPipelineId(pipeline) === pipelineId
+    );
+    if (exact) {
+      return exact;
+    }
+  }
+  return graph.pipelines.find((pipeline) => pipeline.signal === signal);
 }
 
 export function getGraphNodes(
@@ -43,9 +76,10 @@ export function getGraphNodes(
 export function getPipelineKeys(
   graph: FleetComposerGraph,
   signal: FleetComposerSignal,
-  kind: FleetComposerNodeKind
+  kind: FleetComposerNodeKind,
+  pipelineId?: string | null
 ): string[] {
-  const pipeline = graph.pipelines.find((item) => item.signal === signal);
+  const pipeline = findPipeline(graph, signal, pipelineId);
   return pipeline ? (pipeline[FLEET_COMPOSER_GROUP_KEY[kind]] ?? []) : [];
 }
 
@@ -77,13 +111,19 @@ function mapPipeline(
   graph: FleetComposerGraph,
   signal: FleetComposerSignal,
   kind: FleetComposerNodeKind,
-  mapper: (_keys: string[]) => string[]
+  mapper: (_keys: string[]) => string[],
+  pipelineId?: string | null
 ): FleetComposerGraph {
+  const target = findPipeline(graph, signal, pipelineId);
+  if (!target) {
+    return graph;
+  }
+  const targetId = getPipelineId(target);
   const field = FLEET_COMPOSER_GROUP_KEY[kind];
   return {
     ...graph,
     pipelines: graph.pipelines.map((pipeline) =>
-      pipeline.signal === signal
+      getPipelineId(pipeline) === targetId
         ? { ...pipeline, [field]: mapper(pipeline[field] ?? []) }
         : pipeline
     ),
@@ -93,26 +133,34 @@ function mapPipeline(
 export function addGraphNode(
   graph: FleetComposerGraph,
   component: FleetCatalogComponent,
-  activeSignal: FleetComposerSignal | null
+  activeSignal: FleetComposerSignal | null,
+  pipelineId?: string | null
 ): { graph: FleetComposerGraph; ref: FleetNodeRef } | null {
   if (component.kind === 'extension' || component.kind === 'connector') {
     return null;
   }
   const kind = component.kind;
   const nodes = getGraphNodes(graph, kind);
-  const id = nextInstanceId(nodes, component.type);
+  const instanceName = nextInstanceId(nodes, component.type);
   const node: FleetComposerNode = {
     type: component.type,
-    ...(id ? { id } : {}),
+    ...(instanceName ? { name: instanceName } : {}),
     config: { ...(component.default_config ?? {}) },
   };
   const key = getNodeKey(node);
   let next = withNodes(graph, kind, [...nodes, node]);
   const supportsSignal =
     activeSignal !== null &&
-    (component.supported_signals ?? []).includes(activeSignal);
+    ((component.supported_signals?.length ?? 0) === 0 ||
+      (component.supported_signals ?? []).includes(activeSignal));
   if (activeSignal && supportsSignal) {
-    next = mapPipeline(next, activeSignal, kind, (keys) => [...keys, key]);
+    next = mapPipeline(
+      next,
+      activeSignal,
+      kind,
+      (keys) => (keys.includes(key) ? keys : [...keys, key]),
+      pipelineId
+    );
   }
   return { graph: next, ref: { kind, key } };
 }
@@ -156,38 +204,111 @@ export function updateGraphNodeConfig(
 export function toggleNodeInPipeline(
   graph: FleetComposerGraph,
   signal: FleetComposerSignal,
-  ref: FleetNodeRef
+  ref: FleetNodeRef,
+  pipelineId?: string | null
 ): FleetComposerGraph {
-  return mapPipeline(graph, signal, ref.kind, (keys) =>
-    keys.includes(ref.key)
-      ? keys.filter((key) => key !== ref.key)
-      : [...keys, ref.key]
+  return mapPipeline(
+    graph,
+    signal,
+    ref.kind,
+    (keys) =>
+      keys.includes(ref.key)
+        ? keys.filter((key) => key !== ref.key)
+        : [...keys, ref.key],
+    pipelineId
   );
 }
 
 export function addGraphPipeline(
   graph: FleetComposerGraph,
-  signal: FleetComposerSignal
+  signal: FleetComposerSignal,
+  name?: string
 ): FleetComposerGraph {
-  if (graph.pipelines.some((pipeline) => pipeline.signal === signal)) {
+  const trimmedName = name?.trim();
+  const targetId = trimmedName ? `${signal}/${trimmedName}` : signal;
+  if (
+    graph.pipelines.some((pipeline) =>
+      trimmedName
+        ? getPipelineId(pipeline) === targetId
+        : pipeline.signal === signal
+    )
+  ) {
     return graph;
   }
   return {
     ...graph,
     pipelines: [
       ...graph.pipelines,
-      { signal, receivers: [], processors: [], exporters: [] },
+      {
+        signal,
+        ...(trimmedName ? { name: trimmedName } : {}),
+        receivers: [],
+        processors: [],
+        exporters: [],
+      },
     ],
   };
 }
 
 export function removeGraphPipeline(
   graph: FleetComposerGraph,
-  signal: FleetComposerSignal
+  signal: FleetComposerSignal,
+  pipelineId?: string | null
 ): FleetComposerGraph {
+  const target = findPipeline(graph, signal, pipelineId);
+  if (!target) {
+    return graph;
+  }
+  const targetId = getPipelineId(target);
   return {
     ...graph,
-    pipelines: graph.pipelines.filter((pipeline) => pipeline.signal !== signal),
+    pipelines: graph.pipelines.filter(
+      (pipeline) => getPipelineId(pipeline) !== targetId
+    ),
+  };
+}
+
+export function moveProcessorInPipeline(
+  graph: FleetComposerGraph,
+  signal: FleetComposerSignal,
+  key: string,
+  direction: 'up' | 'down',
+  pipelineId?: string | null
+): FleetComposerGraph {
+  return mapPipeline(
+    graph,
+    signal,
+    'processor',
+    (keys) => {
+      const index = keys.indexOf(key);
+      if (index === -1) {
+        return keys;
+      }
+      const target = direction === 'up' ? index - 1 : index + 1;
+      if (target < 0 || target >= keys.length) {
+        return keys;
+      }
+      const next = [...keys];
+      const [moved] = next.splice(index, 1);
+      next.splice(target, 0, moved);
+      return next;
+    },
+    pipelineId
+  );
+}
+
+export function ensureExtensionInGraph(
+  graph: FleetComposerGraph,
+  extension: FleetComposerNode
+): FleetComposerGraph {
+  const existing = graph.extensions ?? [];
+  const key = getNodeKey(extension);
+  if (existing.some((item) => getNodeKey(item) === key)) {
+    return graph;
+  }
+  return {
+    ...graph,
+    extensions: [...existing, extension],
   };
 }
 
@@ -198,11 +319,14 @@ export function countGraphNodes(graph: FleetComposerGraph): number {
   );
 }
 
+/** Matches Go `compiler.go`: every pipeline must have >= 1 receiver and >= 1 exporter. */
 export function isGraphDeployable(graph: FleetComposerGraph): boolean {
   return (
-    graph.receivers.length > 0 &&
-    graph.exporters.length > 0 &&
-    graph.pipelines.length > 0
+    graph.pipelines.length > 0 &&
+    graph.pipelines.every(
+      (pipeline) =>
+        pipeline.receivers.length > 0 && pipeline.exporters.length > 0
+    )
   );
 }
 

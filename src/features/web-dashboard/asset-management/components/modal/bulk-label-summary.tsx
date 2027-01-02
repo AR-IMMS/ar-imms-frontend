@@ -128,9 +128,8 @@ export function BulkLabelSummary({
                 aria-hidden="true"
               />
               <span>
-                {missingQrAssignableCount} selected item(s) have no QR recorded
-                in this session. Please assign QRs to these items before
-                exporting.
+                {missingQrAssignableCount} selected item(s) have no QR recorded.
+                Please assign QRs to these items before exporting.
               </span>
             </div>
             <button
@@ -163,7 +162,7 @@ export function BulkLabelSummary({
               Select at least 1 Rack or Node on the left.
             </div>
           ) : (
-            <ul className="custom-scrollbar max-h-32 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-surface-2 pr-1">
+            <ul className="custom-scrollbar max-h-48 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-surface-2 pr-1">
               {selectedItems.map((item) => (
                 <li
                   key={`${item.type}:${item.id}`}
@@ -207,7 +206,12 @@ export function BulkLabelSummary({
 
       <button
         type="button"
-        disabled={totalSelected === 0 || overLimit || isBusy}
+        disabled={
+          totalSelected === 0 ||
+          overLimit ||
+          isBusy ||
+          missingQrAssignableCount > 0
+        }
         onClick={onExport}
         className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-xs font-medium text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
       >

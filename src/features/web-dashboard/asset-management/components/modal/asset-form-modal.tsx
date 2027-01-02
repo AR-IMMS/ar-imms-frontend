@@ -37,7 +37,7 @@ export default function AssetFormModal() {
 
   return (
     <AssetForm
-      key="create-node"
+      key="create-asset"
       mode="create"
       assetId={null}
       initialName=""
@@ -60,7 +60,6 @@ function EditAssetLoader({ assetId }: { assetId: string }) {
     return (
       <ModalLayout
         onClose={() => setAssetModalState(null)}
-        eyebrow="ADMIN // EDIT NODE"
         title="Edit node"
         maxWidth="max-w-md"
       >
@@ -111,7 +110,6 @@ function AssetForm({
     (s) => s.setIsUnmappedDrawerOpen
   );
   const setActiveDrawerSection = useAssetStore((s) => s.setActiveDrawerSection);
-
   const registerAsset = useRegisterAssetMutation();
   const updateAsset = useUpdateAssetMutation();
   const isPending = registerAsset.isPending || updateAsset.isPending;
@@ -123,19 +121,18 @@ function AssetForm({
   const trimmedName = name.trim();
   const trimmedModel = modelId.trim();
   const trimmedSerial = serialNumber.trim();
-
-  let error: string | null = null;
-  if (!trimmedName) error = 'Node name is required.';
-  else if (trimmedName.length > ASSET_NAME_MAX_LENGTH)
-    error = `Node name must be ${ASSET_NAME_MAX_LENGTH} characters or fewer.`;
-  else if (trimmedModel.length > ASSET_NAME_MAX_LENGTH)
-    error = `Model ID must be ${ASSET_NAME_MAX_LENGTH} characters or fewer.`;
-  else if (trimmedSerial.length > ASSET_NAME_MAX_LENGTH)
-    error = `Serial number must be ${ASSET_NAME_MAX_LENGTH} characters or fewer.`;
+  const error = !trimmedName
+    ? 'Node name is required.'
+    : trimmedName.length > ASSET_NAME_MAX_LENGTH
+      ? `Node name must be ${ASSET_NAME_MAX_LENGTH} characters or fewer.`
+      : trimmedModel.length > ASSET_NAME_MAX_LENGTH
+        ? `Model ID must be ${ASSET_NAME_MAX_LENGTH} characters or fewer.`
+        : trimmedSerial.length > ASSET_NAME_MAX_LENGTH
+          ? `Serial number must be ${ASSET_NAME_MAX_LENGTH} characters or fewer.`
+          : null;
 
   const handleClose = () => {
-    if (isPending) return;
-    setAssetModalState(null);
+    if (!isPending) setAssetModalState(null);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -198,10 +195,7 @@ function AssetForm({
   return (
     <ModalLayout
       onClose={handleClose}
-      eyebrow={
-        mode === 'edit' ? 'ADMIN // EDIT NODE' : 'ADMIN // REGISTER NODE'
-      }
-      title={mode === 'edit' ? `Edit ${initialName}` : 'Register physical node'}
+      title={mode === 'edit' ? `Edit ${initialName}` : 'Register node'}
       isPending={isPending}
       maxWidth="max-w-md"
     >
@@ -211,13 +205,6 @@ function AssetForm({
             Retired nodes cannot be edited.
           </p>
         )}
-
-        <div className="flex items-center justify-between rounded-lg border border-border bg-surface-1 px-3 py-2 font-mono text-xs">
-          <span className="uppercase text-muted-foreground">Asset type</span>
-          <span className="rounded border border-entity-node/30 bg-entity-node/10 px-2 py-0.5 text-xs font-semibold text-entity-node">
-            {DEFAULT_ASSET_TYPE}
-          </span>
-        </div>
 
         <div className="space-y-1.5">
           <label htmlFor="asset-name" className={LABEL_CLASS}>
@@ -243,6 +230,7 @@ function AssetForm({
         </div>
 
         <AssetModelSelect
+          assetType={DEFAULT_ASSET_TYPE}
           value={modelId}
           onChange={setModelId}
           disabled={isPending || isRetired}
@@ -272,28 +260,26 @@ function AssetForm({
           <p className="text-xs text-critical">{error}</p>
         )}
 
-        <div className="flex items-center justify-center gap-3 border-t border-border pt-4">
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={handleClose}
-              className="min-h-9 rounded-lg border border-border px-4 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isPending || !!error || isRetired}
-              className="min-h-9 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-            >
-              {isPending
-                ? 'Saving…'
-                : mode === 'edit'
-                  ? 'Save Changes'
-                  : 'Register Node'}
-            </button>
-          </div>
+        <div className="flex items-center justify-center gap-2.5 border-t border-border pt-4">
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={handleClose}
+            className="min-h-9 cursor-pointer rounded-lg border border-border px-4 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={isPending || !!error || isRetired}
+            className="min-h-9 cursor-pointer rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+          >
+            {isPending
+              ? 'Saving…'
+              : mode === 'edit'
+                ? 'Save Changes'
+                : 'Register Node'}
+          </button>
         </div>
       </form>
     </ModalLayout>

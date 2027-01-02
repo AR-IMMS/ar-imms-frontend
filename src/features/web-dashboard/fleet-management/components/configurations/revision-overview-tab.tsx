@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Boxes, Fingerprint } from 'lucide-react';
+import { Boxes, KeyRound } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { DetailSection } from '@/components/common/detail-section';
 import Stat from '@/components/common/stat';
@@ -10,6 +10,7 @@ import { FLEET_REVISION_SOURCE_LABEL } from '../../lib/fleet-composer-constants'
 import { formatFleetTimestamp } from '../../lib/fleet-ui-constants';
 import { FleetActorIdentity } from '../shared/fleet-actor-identity';
 import { FleetComponentGroups } from '../shared/fleet-component-groups';
+import { FleetEnvVarsList } from '../shared/fleet-env-vars-list';
 
 export function RevisionOverviewTab({ revision }: { revision: FleetRevision }) {
   return (
@@ -22,20 +23,20 @@ export function RevisionOverviewTab({ revision }: { revision: FleetRevision }) {
               ? FLEET_REVISION_SOURCE_LABEL[revision.source]
               : 'Unknown'
           }
-          themeConfig="bg-surface-2/60"
+          themeConfig="bg-surface-2"
         />
         <Stat
           label="Status"
           value={revision.status}
           tone="text-cyan"
           mono
-          themeConfig="bg-surface-2/60"
+          themeConfig="bg-surface-2"
         />
         <Stat
           label="Components"
           value={String(revision.required_components.length)}
           mono
-          themeConfig="bg-surface-2/60"
+          themeConfig="bg-surface-2"
         />
       </div>
 
@@ -77,6 +78,14 @@ export function RevisionOverviewTab({ revision }: { revision: FleetRevision }) {
           items={revision.required_components}
           emptyLabel="No component requirements recorded."
         />
+      </DetailSection>
+
+      <DetailSection
+        title="Referenced Environment Variables"
+        count={revision.referenced_env_vars?.length ?? 0}
+        icon={<KeyRound className="size-3.5 text-amber" strokeWidth={1.8} />}
+      >
+        <FleetEnvVarsList envVars={revision.referenced_env_vars} />
       </DetailSection>
     </div>
   );

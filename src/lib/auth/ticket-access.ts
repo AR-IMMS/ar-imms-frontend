@@ -9,23 +9,32 @@ type Principal = IamCurrentPrincipal | null | undefined;
 
 export function ticketAccess(user: Principal) {
   const active = isActivePrincipal(user);
-  const allowed = (code: IamPermissionCode) =>
-    active && !isAdminUser(user) && hasPermission(user, code);
-  const read = allowed('ticket:read');
-  const create = read && allowed('ticket:create');
-  const manage = read && allowed('ticket:manage');
-  const canViewAllQueue = manage || create;
+  const admin = isAdminUser(user);
+  const read = active && hasPermission(user, 'ticket:read');
+  const readOnly = read && admin;
+  const writeAllowed = (code: IamPermissionCode) =>
+    read && !admin && hasPermission(user, code);
+  const create = writeAllowed('ticket:create');
+  const manage = writeAllowed('ticket:manage');
+  const canViewAllQueue =
+    read &&
+    (admin ||
+      hasPermission(user, 'ticket:manage') ||
+      hasPermission(user, 'ticket:create'));
+  const viewArchived = read && (admin || hasPermission(user, 'ticket:manage'));
 
   return {
     read,
+    readOnly,
     canViewAllQueue,
+    viewArchived,
     create,
     manage,
-    work: read && allowed('ticket:work'),
-    close: read && allowed('ticket:close'),
+    work: writeAllowed('ticket:work'),
+    close: writeAllowed('ticket:close'),
     reopen: manage,
-    assets: read && allowed('asset:read'),
-    notifications: read,
+    assets: read && hasPermission(user, 'asset:read'),
+    notifications: read && !admin,
   };
 }
 

@@ -36,6 +36,9 @@ export type IamPermissionCode =
   | 'maintenance:manage'
   | 'maintenance:execute'
   | 'maintenance:verify'
+  | 'scheduling:read'
+  | 'scheduling:manage'
+  | 'scheduling:override'
   | 'audit:read';
 
 export type IamPresenceStatus = 'ONLINE' | 'BUSY' | 'AWAY' | 'OFFLINE';
@@ -67,6 +70,16 @@ export interface IamNativeTokenSet {
   expires_in: number;
   refresh_expires_at: string;
   must_change_password: boolean;
+}
+
+export interface IamSsoProvider {
+  id: string;
+  display_name: string;
+}
+
+export interface IamSsoStartResponse {
+  authorization_url: string;
+  state: string;
 }
 
 export interface IamChangePasswordRequest {

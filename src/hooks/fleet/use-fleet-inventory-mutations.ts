@@ -19,28 +19,31 @@ export function useCreateFleetInvitationMutation() {
     }) => fleetInventoryService.createInvitation(payload, idempotencyKey),
     onSuccess: () => {
       queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetInventory.invitations.all,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetInventory.agents.summary,
+      });
+      queryClient.invalidateQueries({
         queryKey: queryKeys.fleetConfig.audit.all,
       });
     },
   });
 }
 
-export function useSynchronizeFleetInvitationMutation() {
+export function useCancelFleetInvitationMutation() {
   return useMutation({
     mutationFn: (invitationId: string) =>
-      fleetInventoryService.synchronizeInvitation(invitationId),
-    onSuccess: (_, invitationId) => {
+      fleetInventoryService.cancelInvitation(invitationId),
+    onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: queryKeys.fleetInventory.invitations.detail(invitationId),
-      });
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.fleetInventory.agents.all,
+        queryKey: queryKeys.fleetInventory.invitations.all,
       });
       queryClient.invalidateQueries({
         queryKey: queryKeys.fleetInventory.agents.summary,
       });
       queryClient.invalidateQueries({
-        queryKey: queryKeys.fleetInventory.assetAssociations.all,
+        queryKey: queryKeys.fleetConfig.audit.all,
       });
     },
   });
@@ -72,6 +75,12 @@ export function useUnlinkFleetAssetAssociationMutation() {
       });
       queryClient.invalidateQueries({
         queryKey: queryKeys.fleetInventory.agents.all,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetInventory.agents.summary,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.asset.assets.all,
       });
       queryClient.invalidateQueries({
         queryKey: queryKeys.fleetConfig.audit.all,

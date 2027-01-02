@@ -4,8 +4,12 @@ import { queryKeys } from '@/lib/react-query/query-keys';
 import { fleetConfigService } from '@/services/fleet-config/fleet-config-service';
 import type {
   FleetComposeRevisionRequest,
+  FleetCreateConfigurationRequest,
+  FleetCreateConfigurationRevisionRequest,
   FleetCreateRawRevisionRequest,
+  FleetTemplateBundleInstantiateRequest,
   FleetTemplateInstantiateRequest,
+  FleetUpdateConfigurationRequest,
   FleetValidateRawYamlRequest,
 } from '@/types/fleet-config';
 
@@ -24,6 +28,13 @@ export function useInstantiateFleetTemplateMutation() {
   });
 }
 
+export function useInstantiateFleetTemplateBundleMutation() {
+  return useMutation({
+    mutationFn: (payload: FleetTemplateBundleInstantiateRequest) =>
+      fleetConfigService.instantiateTemplateBundle(payload),
+  });
+}
+
 export function useDryRunFleetComposeMutation() {
   return useMutation({
     mutationFn: (payload: Omit<FleetComposeRevisionRequest, 'dry_run'>) =>
@@ -36,6 +47,9 @@ export function useCompileFleetRevisionMutation() {
     mutationFn: (payload: Omit<FleetComposeRevisionRequest, 'dry_run'>) =>
       fleetConfigService.compileRevision(payload),
     onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.configurations.all,
+      });
       queryClient.invalidateQueries({
         queryKey: queryKeys.fleetConfig.revisions.all,
       });
@@ -51,6 +65,70 @@ export function useCreateRawFleetRevisionMutation() {
     mutationFn: (payload: FleetCreateRawRevisionRequest) =>
       fleetConfigService.createRawRevision(payload),
     onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.configurations.all,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.revisions.all,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.audit.all,
+      });
+    },
+  });
+}
+
+export function useCreateFleetConfigurationMutation() {
+  return useMutation({
+    mutationFn: (payload: FleetCreateConfigurationRequest) =>
+      fleetConfigService.createConfiguration(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.configurations.all,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.revisions.all,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.audit.all,
+      });
+    },
+  });
+}
+
+export function useUpdateFleetConfigurationMutation() {
+  return useMutation({
+    mutationFn: ({
+      configId,
+      payload,
+    }: {
+      configId: string;
+      payload: FleetUpdateConfigurationRequest;
+    }) => fleetConfigService.updateConfiguration(configId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.configurations.all,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.audit.all,
+      });
+    },
+  });
+}
+
+export function useCreateFleetConfigurationRevisionMutation() {
+  return useMutation({
+    mutationFn: ({
+      configId,
+      payload,
+    }: {
+      configId: string;
+      payload: FleetCreateConfigurationRevisionRequest;
+    }) => fleetConfigService.createConfigurationRevision(configId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.configurations.all,
+      });
       queryClient.invalidateQueries({
         queryKey: queryKeys.fleetConfig.revisions.all,
       });

@@ -112,7 +112,16 @@ test('normalize Core origin and retain opaque cursor and scoped list filters', (
     cursorDto.parse({ type: 'cursor', next_cursor: null }).next_cursor,
     null
   );
-  assert.equal(ticketListSchema.safeParse({ search: 'rack-1' }).success, false);
+  assert.equal(ticketListSchema.safeParse({ search: 'rack-1' }).success, true);
+  assert.equal(
+    ticketListSchema.safeParse({ search: '#42003' }).success,
+    true
+  );
+  assert.equal(
+    ticketListSchema.safeParse({ search: 'srv-api-prod-01' }).success,
+    true
+  );
+  assert.equal(ticketListSchema.safeParse({ search: '---' }).success, false);
 });
 
 test('manual create uses separate Core Owner and Assignee and disallows legacy or Incident fields', () => {
@@ -224,7 +233,7 @@ test('Article body remains plain text and links validate canonical Asset IDs', (
   );
 });
 
-test('map Core IAM authority from effective permissions while excluding IT_ADMIN from Tickets', () => {
+test('map Core IAM authority from effective permissions with IT_ADMIN read-only Ticket oversight', () => {
   const me = (role, permissions) => ({
     user_id: owner,
     username: 'person',
@@ -251,8 +260,16 @@ test('map Core IAM authority from effective permissions while excluding IT_ADMIN
   assert.equal(ticketHome(operatorReadOnly), '/tickets/me');
   assert.equal(ticketHome(tech), '/tickets/me');
   assert.equal(ticketHome(techManager), '/tickets');
-  assert.equal(ticketHome(adminWithFull), null);
-  assert.equal(ticketAccess(adminWithFull).read, false);
+  assert.equal(ticketHome(adminWithFull), '/tickets');
+  assert.equal(ticketAccess(adminWithFull).read, true);
+  assert.equal(ticketAccess(adminWithFull).readOnly, true);
+  assert.equal(ticketAccess(adminWithFull).canViewAllQueue, true);
+  assert.equal(ticketAccess(adminWithFull).viewArchived, true);
+  assert.equal(ticketAccess(adminWithFull).create, false);
+  assert.equal(ticketAccess(adminWithFull).manage, false);
+  assert.equal(ticketAccess(adminWithFull).work, false);
+  assert.equal(ticketAccess(adminWithFull).close, false);
+  assert.equal(ticketAccess(adminWithFull).reopen, false);
   assert.equal(ticketAccess(adminWithFull).notifications, false);
   assert.equal(ticketAccess(operatorReadOnly).notifications, true);
   assert.equal(ticketAccess(operatorReadOnly).manage, false);
@@ -315,4 +332,79 @@ test('priority color follows catalog metadata and unknown IDs remain neutral', (
   assert.equal(ticketPriority(3, catalog).tone, 'amber');
   assert.equal(ticketPriority(1, catalog).label, 'Unknown priority');
   assert.equal(ticketPriority(1, catalog).tone, 'neutral');
+});
+
+test('map enriched Ticket, Article, and Links metadata cleanly', () => {
+  const person = {
+    user_id: owner,
+    display_name: 'Operator One',
+    username: 'operator01',
+    role: 'OPERATOR',
+  };
+  const enriched = mapTicket(
+    {
+      ...dto,
+      state: 'OPEN',
+      pending_until: null,
+      business_owner: person,
+      assignee: person,
+      opened_by: person,
+      asset_summary: { count: 2, primary_name: 'srv-api-prod-01' },
+      has_incident: true,
+      is_archived: false,
+      description: 'Investigate memory spike on srv-api-prod-01.',
+      tags: ['api-latency', 'database'],
+    },
+    null
+  );
+  assert.equal(enriched.state, 'OPEN');
+  assert.equal(enriched.assetSummary?.primary_name, 'srv-api-prod-01');
+  assert.equal(enriched.assetSummary?.count, 2);
+  assert.equal(enriched.hasIncident, true);
+  assert.deepEqual(enriched.tags, ['api-latency', 'database']);
+
+  const art = mapArticle({
+    article_id: 9,
+    type: 'note',
+    internal: true,
+    body_text: 'Verified NIC RX drops = 0',
+    created_at: timestamp,
+    author: person,
+    is_initial_description: false,
+  });
+  assert.equal(art.author?.display_name, 'Operator One');
+  assert.equal(art.isInitialDescription, false);
+
+  const enrichedLinks = mapLinks({
+    incident_id: 'inc-1',
+    asset_ids: [assignee],
+    maintenance_activity_ids: ['mnt-1'],
+    incident: {
+      id: 'inc-1',
+      title: 'High memory',
+      severity: 'CRITICAL',
+      status: 'INVESTIGATING',
+    },
+    assets: [
+      {
+        id: assignee,
+        name: 'srv-api-prod-01',
+        asset_type: 'NODE',
+        lifecycle_state: 'ACTIVE',
+        rack_label: 'Rack HCM-A01',
+        u_slot: 'U2',
+      },
+    ],
+    maintenance_activities: [
+      {
+        id: 'mnt-1',
+        title: 'Restart worker',
+        status: 'PLANNED',
+        scheduled_start_at: null,
+      },
+    ],
+  });
+  assert.equal(enrichedLinks.assets?.[0]?.rack_label, 'Rack HCM-A01');
+  assert.equal(enrichedLinks.incident?.severity, 'CRITICAL');
+  assert.equal(enrichedLinks.maintenanceActivities?.[0]?.id, 'mnt-1');
 });

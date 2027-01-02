@@ -18,7 +18,23 @@ import {
   type FleetNodeRef,
 } from '../../../lib/fleet-composer-graph';
 import type { FleetPreservedRawBlocks } from '../../../lib/fleet-composer-yaml-sync';
+import {
+  ensureManagedEgressInGraph,
+  isManagedEgressNode,
+  MANAGED_EGRESS_LOCKED_FIELDS,
+} from '../../../lib/fleet-composer-egress';
+import {
+  getGraphNodes,
+  getNodeKey,
+  getPipelineKeys,
+} from '../../../lib/fleet-composer-graph';
 import type { ComposerWorkspaceProps } from '../composer-workspace-types';
+
+function findGraphNode(graph: FleetComposerGraph, ref: FleetNodeRef) {
+  return getGraphNodes(graph, ref.kind).find(
+    (item) => getNodeKey(item) === ref.key
+  );
+}
 
 /** Owns the editable Composer graph + preserved raw blocks and exposes workspace handlers. */
 export function useComposerDraft(
@@ -52,7 +68,7 @@ export function useComposerDraft(
       if (!result) {
         return;
       }
-      setGraph(result.graph);
+      setGraph(ensureManagedEgressInGraph(result.graph, signal));
       setActiveSignal(signal);
       setSelectedNode(result.ref);
     },
@@ -101,7 +117,9 @@ export function useComposerDraft(
     selectedNode,
     onSelectSignal: setActiveSignal,
     onAddSignal: (signal) => {
-      setGraph((current) => addGraphPipeline(current, signal));
+      setGraph((current) =>
+        ensureManagedEgressInGraph(addGraphPipeline(current, signal), signal)
+      );
       setActiveSignal(signal);
     },
     onRemoveSignal: (signal) => {
@@ -113,10 +131,38 @@ export function useComposerDraft(
     },
     onSelectNode: setSelectedNode,
     onConfigChange: (ref, config) =>
-      setGraph((current) => updateGraphNodeConfig(current, ref, config)),
+      setGraph((current) => {
+        const existing = findGraphNode(current, ref);
+        if (existing && isManagedEgressNode(ref.kind, existing)) {
+          const guarded = { ...config };
+          for (const key of MANAGED_EGRESS_LOCKED_FIELDS) {
+            if (existing.config && key in existing.config) {
+              guarded[key] = existing.config[key];
+            } else {
+              delete guarded[key];
+            }
+          }
+          return updateGraphNodeConfig(current, ref, guarded);
+        }
+        return updateGraphNodeConfig(current, ref, config);
+      }),
     onToggleWire: (signal, ref) =>
-      setGraph((current) => toggleNodeInPipeline(current, signal, ref)),
+      setGraph((current) => {
+        const existing = findGraphNode(current, ref);
+        if (
+          existing &&
+          isManagedEgressNode(ref.kind, existing) &&
+          getPipelineKeys(current, signal, ref.kind).includes(ref.key)
+        ) {
+          return current;
+        }
+        return toggleNodeInPipeline(current, signal, ref);
+      }),
     onRemoveNode: (ref) => {
+      const existing = findGraphNode(graph, ref);
+      if (existing && isManagedEgressNode(ref.kind, existing)) {
+        return;
+      }
       setGraph((current) => removeGraphNode(current, ref));
       setSelectedNode(null);
     },

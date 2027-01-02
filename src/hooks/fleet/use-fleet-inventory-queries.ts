@@ -11,23 +11,23 @@ import { isTerminalFleetOperationStatus } from '@/features/web-dashboard/fleet-m
 import { queryKeys } from '@/lib/react-query/query-keys';
 import { fleetInventoryService } from '@/services/fleet-inventory/fleet-inventory-service';
 import type {
+  FleetAgent,
   FleetAgentListParams,
+  FleetAgentRuntime,
   FleetAssetAssociationListParams,
+  FleetInvitationListParams,
+  FleetSingleResponse,
 } from '@/types/fleet-inventory';
 
-export function useFleetInvitationQuery(invitationId: string, enabled = true) {
-  const normalizedInvitationId = invitationId.trim();
-
-  return useQuery({
-    queryKey: queryKeys.fleetInventory.invitations.detail(
-      normalizedInvitationId
-    ),
-    queryFn: () => fleetInventoryService.getInvitation(normalizedInvitationId),
-    enabled: Boolean(enabled && normalizedInvitationId),
-    staleTime: 0,
-    meta: { suppressErrorToast: true },
-  });
-}
+export type FleetQueryRefetchInterval<TData> =
+  | number
+  | false
+  | ((_query: {
+      state: {
+        data: TData | undefined;
+        status: string;
+      };
+    }) => number | false);
 
 export function useFleetAgentsSummaryQuery(
   enabled = true,
@@ -79,30 +79,51 @@ export function useInfiniteFleetAgentListQuery(
   });
 }
 
-export function useFleetAgentQuery(agentId: string, enabled = true) {
+export function useFleetAgentQuery(
+  agentId: string,
+  enabled = true,
+  options?: {
+    refetchInterval?: FleetQueryRefetchInterval<
+      FleetSingleResponse<FleetAgent>
+    >;
+  }
+) {
   const normalizedAgentId = agentId.trim();
+  const refetchInterval = options?.refetchInterval;
 
   return useQuery({
     queryKey: queryKeys.fleetInventory.agents.detail(normalizedAgentId),
     queryFn: () => fleetInventoryService.getAgent(normalizedAgentId),
     enabled: Boolean(enabled && normalizedAgentId),
     staleTime: FLEET_DEFAULT_STALE_TIME_MS,
+    refetchInterval:
+      typeof refetchInterval === 'function'
+        ? (query) => refetchInterval(query)
+        : refetchInterval,
   });
 }
 
 export function useFleetAgentRuntimeQuery(
   agentId: string,
   enabled = true,
-  options?: { refetchInterval?: number | false }
+  options?: {
+    refetchInterval?: FleetQueryRefetchInterval<
+      FleetSingleResponse<FleetAgentRuntime>
+    >;
+  }
 ) {
   const normalizedAgentId = agentId.trim();
+  const refetchInterval = options?.refetchInterval;
 
   return useQuery({
     queryKey: queryKeys.fleetInventory.agents.runtime(normalizedAgentId),
     queryFn: () => fleetInventoryService.getAgentRuntime(normalizedAgentId),
     enabled: Boolean(enabled && normalizedAgentId),
     staleTime: FLEET_DEFAULT_STALE_TIME_MS,
-    refetchInterval: options?.refetchInterval,
+    refetchInterval:
+      typeof refetchInterval === 'function'
+        ? (query) => refetchInterval(query)
+        : refetchInterval,
   });
 }
 
@@ -155,6 +176,21 @@ export function useFleetAssetAssociationQuery(
       fleetInventoryService.getAssetAssociation(normalizedAssociationId),
     enabled: Boolean(enabled && normalizedAssociationId),
     staleTime: FLEET_DEFAULT_STALE_TIME_MS,
+  });
+}
+
+export function useFleetInvitationListQuery(
+  params: FleetInvitationListParams = {},
+  enabled = true,
+  options?: { refetchInterval?: number | false }
+) {
+  return useQuery({
+    queryKey: queryKeys.fleetInventory.invitations.list(params),
+    queryFn: () => fleetInventoryService.listInvitations(params),
+    enabled,
+    staleTime: FLEET_DEFAULT_STALE_TIME_MS,
+    placeholderData: keepPreviousData,
+    refetchInterval: options?.refetchInterval,
   });
 }
 

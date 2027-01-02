@@ -210,8 +210,8 @@ function QrLookupContent({ onClose }: { onClose: () => void }) {
 
         {submittedValue && !resolutionQuery.isFetching && resolution && (
           <div className="space-y-4 rounded-lg border border-border bg-surface-1 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex items-center justify-between min-w-0 gap-3">
+              <div className="flex items-center gap-2">
                 {isQrTargetTypeRack(resolution) ? (
                   <Server
                     className="size-5 shrink-0 text-entity-rack"
@@ -223,29 +223,27 @@ function QrLookupContent({ onClose }: { onClose: () => void }) {
                     aria-hidden="true"
                   />
                 )}
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`rounded border px-1.5 py-0.5 font-mono text-xs font-semibold uppercase ${
-                        isQrTargetTypeRack(resolution)
-                          ? 'border-entity-rack/30 bg-entity-rack/10 text-entity-rack'
-                          : 'border-entity-node/30 bg-entity-node/10 text-entity-node'
-                      }`}
-                    >
-                      {isQrTargetTypeRack(resolution) ? 'RACK' : 'NODE'}
-                    </span>
-                    {isQrTargetTypeAsset(resolution) && (
-                      <span
-                        className={`rounded border px-1.5 py-0.5 font-mono text-xs font-semibold ${ASSET_LIFECYCLE_COLOR[resolution.target.lifecycle_state]}`}
-                      >
-                        {resolution.target.lifecycle_state}
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-1 truncate text-base font-semibold text-foreground">
-                    {resolution.target.name}
-                  </div>
+                <div className="min-w-0 truncate text-base font-semibold text-foreground">
+                  {resolution.target.name}
                 </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <span
+                  className={`rounded border px-1.5 py-0.5 font-mono text-xs font-semibold uppercase ${
+                    isQrTargetTypeRack(resolution)
+                      ? 'border-entity-rack/30 bg-entity-rack/10 text-entity-rack'
+                      : 'border-entity-node/30 bg-entity-node/10 text-entity-node'
+                  }`}
+                >
+                  {isQrTargetTypeRack(resolution) ? 'RACK' : 'NODE'}
+                </span>
+                {isQrTargetTypeAsset(resolution) && (
+                  <span
+                    className={`rounded border px-1.5 py-0.5 font-mono text-xs font-semibold ${ASSET_LIFECYCLE_COLOR[resolution.target.lifecycle_state]}`}
+                  >
+                    {resolution.target.lifecycle_state}
+                  </span>
+                )}
               </div>
             </div>
 

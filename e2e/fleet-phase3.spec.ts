@@ -77,13 +77,15 @@ test('Phase 3 live BE: Composer template instantiate + dry-run + one-way switch,
   ).toBeVisible();
 
   await composerDialog
-    .getByRole('button', { name: 'Starter Templates' })
+    .getByRole('button', { name: 'Stack Builder' })
     .click();
-  await composerDialog
-    .getByRole('button', { name: /Host Metrics -> OTLP HTTP/ })
-    .click();
-  await composerDialog
-    .getByRole('button', { name: 'Instantiate Draft' })
+  const stackDialog = page.getByRole('dialog', { name: 'Stack Builder' });
+  await expect(stackDialog).toBeVisible();
+  await stackDialog
+    .getByLabel(/Select template Host Metrics -> OTLP HTTP/)
+    .check();
+  await stackDialog
+    .getByRole('button', { name: /Instantiate Template|Replace & Load/ })
     .click();
 
   await expect(

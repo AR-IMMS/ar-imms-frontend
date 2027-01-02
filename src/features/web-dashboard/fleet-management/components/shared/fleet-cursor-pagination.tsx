@@ -9,6 +9,7 @@ interface FleetCursorPaginationProps {
   isFetching: boolean;
   isError: boolean;
   canQuery?: boolean;
+  itemLabel?: { singular: string; plural: string };
   onPrevious: () => void;
   onNext: () => void;
 }
@@ -22,14 +23,15 @@ export function FleetCursorPagination({
   isFetching,
   isError,
   canQuery = true,
+  itemLabel = { singular: 'item', plural: 'items' },
   onPrevious,
   onNext,
 }: FleetCursorPaginationProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="text-xs tabular-nums text-muted-foreground">
-        Page {pageIndex} · {itemCount} {itemCount === 1 ? 'item' : 'items'}{' '}
-        shown
+        Page {pageIndex} · {itemCount}{' '}
+        {itemCount === 1 ? itemLabel.singular : itemLabel.plural} shown
       </div>
 
       <div className="flex items-center gap-2">

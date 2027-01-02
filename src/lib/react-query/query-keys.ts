@@ -1,17 +1,24 @@
+import type {
+  ListIncidentsParams,
+  ListNormalizedAlertsParams,
+} from '@/types/incident';
+import type { ListMaintenanceActivitiesParams } from '@/types/maintenance';
+import type { AssetGraphSnapshotParams } from '@/types/asset-graph';
 import type { RoomStatus } from '@/types/asset-topology';
 import type { IamListUsersParams } from '@/types/iam';
 import type { ListTicketsParams } from '@/types/ticket';
 import type {
   AssetApiListParams,
   AssetApiModelListParams,
-  AssetApiNodeLifecycleOpsParams,
   AssetApiRackListParams,
 } from '@/types/assets';
 import type {
   FleetAgentAuditListParams,
   FleetAuditListParams,
   FleetCatalogListParams,
+  FleetConfigurationListParams,
   FleetDeploymentListParams,
+  FleetDeploymentTargetListParams,
   FleetDiagnosticsParams,
   FleetPolicyListParams,
   FleetRevisionListParams,
@@ -20,6 +27,7 @@ import type {
 import type {
   FleetAgentListParams,
   FleetAssetAssociationListParams,
+  FleetInvitationListParams,
 } from '@/types/fleet-inventory';
 
 export const queryKeys = {
@@ -63,9 +71,6 @@ export const queryKeys = {
       locationHistory: (rackId: string) =>
         ['asset', 'racks', 'location-history', rackId] as const,
     },
-    nodeLifecycleOperationsAll: ['asset', 'node-lifecycle-operations'] as const,
-    nodeLifecycleOperations: (params: AssetApiNodeLifecycleOpsParams = {}) =>
-      ['asset', 'node-lifecycle-operations', params] as const,
     qrResolutions: ['asset', 'qr', 'resolution'] as const,
     qrResolution: (value: string) =>
       ['asset', 'qr', 'resolution', value] as const,
@@ -104,21 +109,6 @@ export const queryKeys = {
     roomMap: (roomId: string) =>
       ['asset-topology', 'room', roomId, 'map'] as const,
   },
-  monitoring: {
-    all: ['monitoring'] as const,
-    racks: {
-      all: ['monitoring', 'racks'] as const,
-      overview: (rackId: string) =>
-        ['monitoring', 'racks', 'overview', rackId] as const,
-    },
-    nodes: {
-      all: ['monitoring', 'nodes'] as const,
-      overview: (nodeCode: string) =>
-        ['monitoring', 'nodes', 'overview', nodeCode] as const,
-      metrics: (nodeCode: string, params?: Record<string, unknown>) =>
-        ['monitoring', 'nodes', 'metrics', nodeCode, params ?? {}] as const,
-    },
-  },
   tickets: {
     all: ['tickets'] as const,
     list: (actor?: string, params?: ListTicketsParams) =>
@@ -135,16 +125,44 @@ export const queryKeys = {
   },
   incidents: {
     all: ['incidents'] as const,
+    list: (params: ListIncidentsParams = {}) =>
+      ['incidents', 'list', params] as const,
     detail: (incidentId: string) =>
       ['incidents', 'detail', incidentId] as const,
   },
+  monitoringAlerts: {
+    all: ['monitoring-alerts'] as const,
+    list: (params: ListNormalizedAlertsParams = {}) =>
+      ['monitoring-alerts', 'list', params] as const,
+  },
+  aiChat: {
+    all: ['ai-chat'] as const,
+    sessions: () => ['ai-chat', 'sessions'] as const,
+    run: (runId: string) => ['ai-chat', 'run', runId] as const,
+  },
+  scheduling: {
+    all: ['scheduling'] as const,
+    activeWindows: () => ['scheduling', 'windows', 'active'] as const,
+    pendingProposals: () => ['scheduling', 'proposals', 'pending'] as const,
+    proposal: (proposalId: string) =>
+      ['scheduling', 'proposal', proposalId] as const,
+  },
+  maintenance: {
+    all: ['maintenance'] as const,
+    list: (params: ListMaintenanceActivitiesParams = {}) =>
+      ['maintenance', 'list', params] as const,
+    detail: (activityId: string) =>
+      ['maintenance', 'detail', activityId] as const,
+  },
+  assetGraph: {
+    all: ['asset-graph'] as const,
+    snapshot: (params: AssetGraphSnapshotParams = {}) =>
+      ['asset-graph', 'snapshot', params] as const,
+    blastRadius: (assetRef: string, depth = 2) =>
+      ['asset-graph', 'blast-radius', assetRef, depth] as const,
+  },
   fleetInventory: {
     all: ['fleet-inventory'] as const,
-    invitations: {
-      all: ['fleet-inventory', 'invitations'] as const,
-      detail: (invitationId: string) =>
-        ['fleet-inventory', 'invitations', 'detail', invitationId] as const,
-    },
     agents: {
       all: ['fleet-inventory', 'agents'] as const,
       summary: ['fleet-inventory', 'agents', 'summary'] as const,
@@ -172,6 +190,11 @@ export const queryKeys = {
       detail: (operationId: string) =>
         ['fleet-inventory', 'operations', 'detail', operationId] as const,
     },
+    invitations: {
+      all: ['fleet-inventory', 'invitations'] as const,
+      list: (params: FleetInvitationListParams = {}) =>
+        ['fleet-inventory', 'invitations', 'list', params] as const,
+    },
   },
   fleetConfig: {
     all: ['fleet-config'] as const,
@@ -183,6 +206,22 @@ export const queryKeys = {
       all: ['fleet-config', 'templates'] as const,
       list: (params: FleetTemplateListParams = {}) =>
         ['fleet-config', 'templates', 'list', params] as const,
+    },
+    configurations: {
+      all: ['fleet-config', 'configurations'] as const,
+      list: (params: FleetConfigurationListParams = {}) =>
+        ['fleet-config', 'configurations', 'list', params] as const,
+      detail: (configId: string) =>
+        ['fleet-config', 'configurations', 'detail', configId] as const,
+      revisions: (configId: string, params: FleetRevisionListParams = {}) =>
+        [
+          'fleet-config',
+          'configurations',
+          'detail',
+          configId,
+          'revisions',
+          params,
+        ] as const,
     },
     revisions: {
       all: ['fleet-config', 'revisions'] as const,
@@ -202,6 +241,18 @@ export const queryKeys = {
         ['fleet-config', 'deployments', 'list', params] as const,
       detail: (deploymentId: string) =>
         ['fleet-config', 'deployments', 'detail', deploymentId] as const,
+      targets: (
+        deploymentId: string,
+        params: FleetDeploymentTargetListParams = {}
+      ) =>
+        [
+          'fleet-config',
+          'deployments',
+          'detail',
+          deploymentId,
+          'targets',
+          params,
+        ] as const,
     },
     policies: {
       all: ['fleet-config', 'policies'] as const,

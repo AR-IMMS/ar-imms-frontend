@@ -108,6 +108,52 @@ export function useCreateFleetDeploymentMutation() {
   });
 }
 
+export function useResumeFleetDeploymentMutation() {
+  return useMutation({
+    mutationFn: ({
+      deploymentId,
+      idempotencyKey,
+    }: {
+      deploymentId: string;
+      idempotencyKey?: string;
+    }) => fleetConfigService.resumeDeployment(deploymentId, idempotencyKey),
+    onSuccess: (_, { deploymentId }) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.deployments.detail(deploymentId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.deployments.all,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.audit.all,
+      });
+    },
+  });
+}
+
+export function useCancelFleetDeploymentMutation() {
+  return useMutation({
+    mutationFn: ({
+      deploymentId,
+      idempotencyKey,
+    }: {
+      deploymentId: string;
+      idempotencyKey?: string;
+    }) => fleetConfigService.cancelDeployment(deploymentId, idempotencyKey),
+    onSuccess: (_, { deploymentId }) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.deployments.detail(deploymentId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.deployments.all,
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.fleetConfig.audit.all,
+      });
+    },
+  });
+}
+
 export function useRollbackFleetDeploymentTargetMutation() {
   return useMutation({
     mutationFn: ({

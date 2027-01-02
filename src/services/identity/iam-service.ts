@@ -19,6 +19,8 @@ import type {
   IamRoleCatalogEntry,
   IamSetUserStatusRequest,
   IamSingleResponse,
+  IamSsoProvider,
+  IamSsoStartResponse,
   IamTemporaryCredentialResult,
   IamUpdatePresencePreferenceRequest,
   IamUpdateUserProfileRequest,
@@ -218,6 +220,36 @@ export const iamApi = {
   listPermissions: (): Promise<
     IamSingleResponse<IamPermissionCatalogEntry[]>
   > => httpGetSingle(IAM_API_ENDPOINTS.PERMISSIONS, IDENTITY_REQUEST_OPTIONS),
+
+  listSsoProviders: (): Promise<{ providers: IamSsoProvider[] }> =>
+    httpGetSingle<{ providers: IamSsoProvider[] }>(
+      IAM_API_ENDPOINTS.SSO_PROVIDERS,
+      {
+        ...IDENTITY_REQUEST_OPTIONS,
+        skipAuthHooks: true,
+      }
+    ) as unknown as Promise<{ providers: IamSsoProvider[] }>,
+
+  startOidcLogin: (providerId: string): Promise<IamSsoStartResponse> =>
+    httpGetSingle<IamSsoStartResponse>(
+      IAM_API_ENDPOINTS.SSO_OIDC_START(providerId),
+      {
+        ...IDENTITY_REQUEST_OPTIONS,
+        cache: 'no-store',
+        skipAuthHooks: true,
+      }
+    ) as unknown as Promise<IamSsoStartResponse>,
+
+  completeOidcCallback: (
+    providerId: string,
+    payload: { code: string; state: string }
+  ): Promise<IamSingleResponse<IamNativeTokenSet>> =>
+    httpPostSingle(IAM_API_ENDPOINTS.SSO_OIDC_CALLBACK(providerId), payload, {
+      ...IDENTITY_REQUEST_OPTIONS,
+      cache: 'no-store',
+      credentials: 'omit',
+      skipAuthHooks: true,
+    }),
 };
 
 function getPresenceRequestOptions() {

@@ -4,6 +4,7 @@ import { ArrowUpRight, Info } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { DetailSection } from '@/components/common/detail-section';
 import type { FleetDeploymentDetail } from '@/types/fleet-rollout';
+import { FLEET_ROLLOUT_STRATEGY_LABEL } from '../../lib/fleet-constants';
 import { formatFleetTimestamp } from '../../lib/fleet-ui-constants';
 import { FleetActorIdentity } from '../shared/fleet-actor-identity';
 
@@ -48,6 +49,48 @@ export function DeploymentMetadataSection({
             )}
           </dd>
         </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
+          <dt className="text-muted-foreground">Strategy</dt>
+          <dd className="font-mono text-foreground">
+            {deployment.strategy
+              ? (FLEET_ROLLOUT_STRATEGY_LABEL[
+                  deployment.strategy as keyof typeof FLEET_ROLLOUT_STRATEGY_LABEL
+                ] ?? deployment.strategy)
+              : 'Immediate'}
+            {typeof deployment.canary_percent === 'number' &&
+            deployment.canary_percent > 0
+              ? ` · ${deployment.canary_percent}% canary`
+              : ''}
+          </dd>
+        </div>
+
+        {typeof deployment.total_waves === 'number' &&
+        deployment.total_waves > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
+            <dt className="text-muted-foreground">Wave Progress</dt>
+            <dd className="font-mono tabular-nums text-foreground">
+              Wave {deployment.current_wave ?? 0} / {deployment.total_waves}
+              {deployment.auto_rollback ? ' · auto-rollback' : ''}
+            </dd>
+          </div>
+        ) : null}
+
+        {deployment.scheduled_at ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
+            <dt className="text-muted-foreground">Scheduled For</dt>
+            <dd className="font-mono tabular-nums text-foreground">
+              {formatFleetTimestamp(deployment.scheduled_at)}
+            </dd>
+          </div>
+        ) : null}
+
+        {deployment.paused_reason ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
+            <dt className="text-muted-foreground">Paused Reason</dt>
+            <dd className="font-mono text-amber">{deployment.paused_reason}</dd>
+          </div>
+        ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
           <dt className="text-muted-foreground">Force Override</dt>

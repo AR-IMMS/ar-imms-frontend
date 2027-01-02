@@ -12,7 +12,11 @@ export interface LifecycleCopySpec {
 
 export function getLifecycleCopy(
   action: LifecycleActionType,
-  options: { isPlaced?: boolean; placedNodeCount?: number }
+  options: {
+    isPlaced?: boolean;
+    placedNodeCount?: number;
+    hasBoundAgent?: boolean;
+  }
 ): LifecycleCopySpec {
   const isNodeBlocked = action === 'retire-node' && options.isPlaced === true;
   const hasNodesInRack =
@@ -36,8 +40,8 @@ export function getLifecycleCopy(
         return {
           actionLabel: 'RETIRE RACK',
           heading: 'Rack still contains mounted nodes',
-          description: `This rack currently holds ${n} node${n === 1 ? '' : 's'}. Unmap or move all nodes out before retiring this rack.`,
-          confirmLabel: 'RETIRE RACK',
+          description: `This rack currently holds ${n} node${n === 1 ? '' : 's'}. Clicking "Unplace all & Retire" unmaps ${n === 1 ? 'it' : 'all listed nodes'} to Archived Store (without deleting ${n === 1 ? 'it' : 'them'})${options.isPlaced ? ', unplaces the rack from its room,' : ''} and then retires the rack.`,
+          confirmLabel: 'Unplace all & Retire',
           tone: 'critical',
         };
       }
@@ -82,7 +86,7 @@ export function getLifecycleCopy(
         actionLabel: 'RESTORE NODE',
         heading: 'Restore this retired node?',
         description:
-          'Restores node lifecycle state to ACTIVE (unplaced) so it can be mounted in a rack. Enrollment gate remains closed until opened separately.',
+          'Restores node lifecycle state to ACTIVE (unplaced) so it can be mounted in a rack.',
         confirmLabel: 'RESTORE NODE',
         tone: 'restore',
       };
@@ -101,8 +105,11 @@ export function getLifecycleCopy(
         return {
           actionLabel: 'RETIRE NODE',
           heading: 'Unmap required before retiring',
-          description:
-            'This node is currently placed in a rack. Direct retirement is blocked until it is unmapped, or you can unmap and retire it in one sequence below.',
+          description: `This node is currently placed in a rack. Direct retirement is blocked until it is unmapped, or you can unmap and retire it in one sequence below.${
+            options.hasBoundAgent
+              ? ' Its currently bound Fleet Agent will be permanently revoked and disconnected.'
+              : ' Any active Fleet Agent binding will be permanently revoked.'
+          }`,
           confirmLabel: 'RETIRE NODE',
           tone: 'critical',
         };
@@ -110,8 +117,11 @@ export function getLifecycleCopy(
       return {
         actionLabel: 'RETIRE NODE',
         heading: 'Retire this node?',
-        description:
-          'Retired nodes move to the Retired Assets tab, retain placement history, and can be restored anytime later.',
+        description: `Retired nodes move to the Retired Assets tab, retain placement history, and can be restored anytime later.${
+          options.hasBoundAgent
+            ? ' Retiring permanently revokes and disconnects the bound Fleet Agent.'
+            : ' Any active Fleet Agent binding is permanently revoked.'
+        }`,
         confirmLabel: 'RETIRE NODE',
         tone: 'critical',
       };

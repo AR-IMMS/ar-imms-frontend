@@ -13,11 +13,14 @@ import {
   FLEET_TRUST_STATUS_TONE,
 } from '../../lib/fleet-constants';
 import {
+  FLEET_ASSOCIATION_LIST_LIMIT,
   FLEET_CAPABILITY_LABELS,
   formatFleetTimestamp,
 } from '../../lib/fleet-ui-constants';
+import { useFleetAssetAssociationListQuery } from '@/hooks/fleet/use-fleet-inventory-queries';
 import type { MappedNodeInfo } from '../inventory/fleet-inventory-table';
 import { AgentComponentsSection } from './agent-components-section';
+import { AgentRuntimeEnvSection } from './agent-runtime-env-section';
 
 interface AgentOverviewTabProps {
   agent: FleetAgent;
@@ -35,7 +38,13 @@ export function AgentOverviewTab({
   runtimeError,
 }: AgentOverviewTabProps) {
   const components = runtime?.available_components.items ?? [];
+  const componentsHash = runtime?.available_components.hash;
   const capabilities = runtime?.advertised_capabilities ?? [];
+  const associationsQuery = useFleetAssetAssociationListQuery({
+    agent_id: agent.agent_id,
+    limit: FLEET_ASSOCIATION_LIST_LIMIT,
+  });
+  const associations = associationsQuery.data?.data ?? [];
   const tagEntries = Object.entries(runtime?.host_tags ?? {});
   const nodeId = agent.node?.id;
   const nodeName = agent.node?.name ?? nodeInfo?.name;
@@ -76,7 +85,7 @@ export function AgentOverviewTab({
               ]
             }
             mono
-            themeConfig="bg-surface-2/60"
+            themeConfig="bg-surface-2"
           />
           <Stat
             label="Association Status"
@@ -88,7 +97,7 @@ export function AgentOverviewTab({
               ]
             }
             mono
-            themeConfig="bg-surface-2/60"
+            themeConfig="bg-surface-2"
           />
           <Stat
             label="Connection Status"
@@ -99,7 +108,7 @@ export function AgentOverviewTab({
               ]
             }
             mono
-            themeConfig="bg-surface-2/60"
+            themeConfig="bg-surface-2"
           />
         </div>
 
@@ -221,10 +230,18 @@ export function AgentOverviewTab({
 
           <AgentComponentsSection
             items={components}
+            hash={componentsHash}
             complete={runtime?.available_components.complete ?? false}
           />
         </>
       )}
+
+      <AgentRuntimeEnvSection
+        configuredEnvKeys={runtime?.configured_env_keys ?? []}
+        runtimeLoading={runtimeLoading}
+        associations={associations}
+        associationsLoading={associationsQuery.isLoading}
+      />
     </div>
   );
 }

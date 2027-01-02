@@ -24,6 +24,7 @@ import {
   isSecretLiteralRejectedError,
 } from '../../lib/fleet-utils';
 import { FleetCodeViewer } from '../shared/fleet-code-viewer';
+import { FleetEnvVarsList } from '../shared/fleet-env-vars-list';
 import { ComposerEditYamlPanel } from './composer-edit-yaml-panel';
 
 export type ComposerPreviewStatus = 'idle' | 'valid' | 'stale';
@@ -36,6 +37,7 @@ interface ComposerPreviewPaneProps {
   status: ComposerPreviewStatus;
   canValidate: boolean;
   requiredComponents: FleetComponentRef[];
+  referencedEnvVars?: string[];
   diagnostics: string[];
   error: unknown;
   secretWarnings: string[];
@@ -106,6 +108,7 @@ export function ComposerPreviewPane({
   status,
   canValidate,
   requiredComponents,
+  referencedEnvVars = [],
   diagnostics,
   error,
   secretWarnings,
@@ -234,6 +237,15 @@ export function ComposerPreviewPane({
               );
             })}
           </div>
+        </div>
+      ) : null}
+
+      {referencedEnvVars.length > 0 ? (
+        <div className="overflow-hidden rounded-md border border-border bg-background">
+          <div className="border-b border-border px-3 py-1.5 text-xs font-semibold text-foreground">
+            Referenced Environment Variables ({referencedEnvVars.length})
+          </div>
+          <FleetEnvVarsList envVars={referencedEnvVars} />
         </div>
       ) : null}
 

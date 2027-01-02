@@ -9,6 +9,10 @@ const ROUTE_PERMISSION_REQUIREMENTS: readonly {
   permissions: readonly IamPermissionCode[];
 }[] = [
   { path: '/monitoring', permissions: ['monitoring:read'] },
+  { path: '/incidents/alerts', permissions: ['monitoring:read'] },
+  { path: '/incidents/graph', permissions: ['asset:read'] },
+  { path: '/incidents', permissions: ['incident:read'] },
+  { path: '/maintenance', permissions: ['maintenance:read'] },
   { path: '/tickets', permissions: ['ticket:read'] },
   { path: '/users', permissions: ['user:read'] },
   { path: '/assets', permissions: ['asset:read'] },
@@ -78,19 +82,11 @@ export function getRequiredRoutePermissions(
   return requirement?.permissions ?? null;
 }
 
-function isTicketPath(pathname: string): boolean {
-  return pathname === '/tickets' || pathname.startsWith('/tickets/');
-}
-
 export function canAccessRoutePath(
   user: IamCurrentPrincipal | null | undefined,
   pathname: string
 ): boolean {
   if (!user || user.status !== 'ACTIVE') {
-    return false;
-  }
-  // Temporary rule: IT_ADMIN has no Ticket workspace access and redirects to /403
-  if (isTicketPath(pathname) && isAdminUser(user)) {
     return false;
   }
   const permissions = getRequiredRoutePermissions(pathname);
@@ -117,6 +113,8 @@ export function getDefaultHomePath(
   if (hasPermission(user, 'user:read')) return '/users';
   if (hasPermission(user, 'asset:read')) return '/assets';
   if (hasPermission(user, 'monitoring:read')) return '/monitoring';
+  if (hasPermission(user, 'incident:read')) return '/incidents';
+  if (hasPermission(user, 'maintenance:read')) return '/maintenance';
   if (!isAdminUser(user) && hasPermission(user, 'ticket:read')) {
     return hasAnyPermission(user, ['ticket:manage', 'ticket:create'])
       ? '/tickets'

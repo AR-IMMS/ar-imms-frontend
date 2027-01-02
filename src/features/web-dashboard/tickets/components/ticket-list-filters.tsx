@@ -1,213 +1,276 @@
 'use client';
-import TicketResponsibilityPicker from './ticket-responsibility-picker';
-import type { TicketPerson } from '@/services/tickets/ticket-service';
+
+import { useEffect, useState, type FormEvent } from 'react';
+import { ChevronDown, Search, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '@/hooks/auth/use-auth';
 import { useTicketPriorities } from '@/hooks/tickets/use-ticket-priorities';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
-import { useId, useState, type FormEvent } from 'react';
+import { ticketAccess } from '@/lib/auth/ticket-access';
+import { ticketService } from '@/services/tickets/ticket-service';
 import {
-  ticketListSchema,
+  searchSchema,
   ticketStates,
   type ListTicketsParams,
+  type TicketState,
 } from '@/types/ticket';
-import {
-  fieldClass,
-  panelClass,
-  secondaryButton,
-  ticketPriority,
-} from '../lib/ticket-ui';
+import { humanStateLabel } from '../lib/ticket-ui';
+
+interface TicketListFiltersProps {
+  filters: ListTicketsParams;
+  assetFilter: string;
+  assetOptions: string[];
+  lockState?: TicketState;
+  showAssignee: boolean;
+  onChange: (_params: ListTicketsParams) => void;
+  onAssetFilterChange: (_asset: string) => void;
+}
+
+const controlClass =
+  'h-9 rounded-md border border-border bg-surface-1 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-border/80 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
 
 export default function TicketListFilters({
   filters,
-  onChange,
+  assetFilter,
+  assetOptions,
+  lockState,
   showAssignee,
-  showOwner,
-}: {
-  filters: ListTicketsParams;
-  onChange: (_params: ListTicketsParams) => void;
-  showAssignee: boolean;
-  showOwner: boolean;
-}) {
+  onChange,
+  onAssetFilterChange,
+}: TicketListFiltersProps) {
+  const { user } = useAuth();
+  const access = ticketAccess(user);
+  const canPickAssignee = showAssignee && (access.manage || access.readOnly);
   const priorityQuery = useTicketPriorities();
   const priorities = priorityQuery.data ?? [];
-  const [owner, setOwner] = useState<TicketPerson | null>(null);
-  const [assignee, setAssignee] = useState<TicketPerson | null>(null);
-  const [error, setError] = useState('');
-  const [version, setVersion] = useState(0);
-  const errorId = useId();
-  const priorityId = useId();
-  function apply(event: FormEvent<HTMLFormElement>) {
+  const [searchText, setSearchText] = useState(filters.search ?? '');
+  const [searchError, setSearchError] = useState('');
+
+  const usersQuery = useQuery({
+    queryKey: ['tickets', 'filter-users', user?.user_id],
+    queryFn: () => ticketService.responsibilityUsers(''),
+    enabled: canPickAssignee,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const eligibleUsers = usersQuery.data?.items ?? [];
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const trimmed = searchText.trim();
+      if (!trimmed) {
+        setSearchError('');
+        if (filters.search !== undefined) {
+          onChange({ ...filters, search: undefined });
+        }
+        return;
+      }
+      const parsed = searchSchema.safeParse(trimmed);
+      if (!parsed.success) {
+        setSearchError(parsed.error.issues[0]?.message ?? 'Invalid search.');
+        return;
+      }
+      setSearchError('');
+      if (parsed.data !== filters.search) {
+        onChange({ ...filters, search: parsed.data });
+      }
+    }, 250);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchText]);
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const raw = Object.fromEntries(
-      [...data.entries()].flatMap(([key, value]) =>
-        typeof value === 'string' && value.trim()
-          ? [[key, key === 'priority_id' ? Number(value) : value.trim()]]
-          : []
-      )
-    );
-    const parsed = ticketListSchema.safeParse({
-      ...raw,
-      ...(priorityQuery.isError && !priorities.length && filters.priority_id
-        ? { priority_id: filters.priority_id }
-        : {}),
-      ...(owner ? { business_owner_user_id: owner.id } : {}),
-      ...(assignee ? { assignee_user_id: assignee.id } : {}),
-    });
-    if (!parsed.success) {
-      const field = parsed.error.issues[0].path[0];
-      setError(
-        field === 'search'
-          ? 'Search must have 1-80 letters, numbers, or spaces.'
-          : field === 'priority_id'
-            ? 'Choose an available priority.'
-            : 'Choose an eligible user.'
-      );
+    const trimmed = searchText.trim();
+    if (!trimmed) {
+      setSearchError('');
+      onChange({ ...filters, search: undefined });
       return;
     }
-    setError('');
-    onChange(parsed.data);
-  }
-  function clear() {
-    setError('');
+    const parsed = searchSchema.safeParse(trimmed);
+    if (!parsed.success) {
+      setSearchError(parsed.error.issues[0]?.message ?? 'Invalid search.');
+      return;
+    }
+    setSearchError('');
+    onChange({ ...filters, search: parsed.data });
+  };
+
+  const hasActiveFilters = Boolean(
+    filters.search ||
+    (!lockState && filters.state) ||
+    filters.priority_id ||
+    filters.assignee_user_id ||
+    assetFilter
+  );
+
+  const handleReset = () => {
+    setSearchText('');
+    setSearchError('');
+    onAssetFilterChange('');
     onChange({});
-    setOwner(null);
-    setAssignee(null);
-    setVersion((value) => value + 1);
-  }
-  const chips = [
-    filters.search && 'Title: ' + filters.search,
-    filters.state,
-    filters.priority_id &&
-      ticketPriority(filters.priority_id, priorities).label,
-    filters.business_owner_user_id && 'Business Owner',
-    filters.assignee_user_id && 'Assignee',
-  ].filter(Boolean);
+  };
+
   return (
     <form
-      key={version}
       noValidate
-      onSubmit={apply}
-      aria-describedby={error ? errorId : undefined}
-      className={panelClass + ' space-y-3 p-4'}
+      onSubmit={handleSubmit}
+      className="flex flex-col gap-2"
+      aria-label="Filter tickets"
     >
-      <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_1fr_1fr] xl:grid-cols-[minmax(0,2fr)_1fr_1fr_auto]">
-        <label className="relative grid gap-1.5">
-          <span className="label-mono text-xs text-muted-foreground">
-            Search titles
-          </span>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-[220px] flex-1">
           <Search
-            aria-hidden
-            className="pointer-events-none absolute bottom-3 left-3 size-4 text-primary"
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
           />
           <input
+            type="text"
+            inputMode="search"
             name="search"
-            defaultValue={filters.search}
-            className={fieldClass + ' pl-9'}
-            placeholder="Search Ticket titles"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
             maxLength={80}
+            aria-label="Search tickets by title, number, or host"
+            placeholder="Search by title, #number, or host…"
+            className="h-9 w-full rounded-md border border-border bg-surface-1 pl-9 pr-8 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
-        </label>
-        <label className="grid gap-1.5">
-          <span className="label-mono text-xs text-muted-foreground">
-            State
-          </span>
-          <select
-            name="state"
-            defaultValue={filters.state ?? ''}
-            className={fieldClass}
-          >
-            <option value="">All states</option>
-            {ticketStates.map((state) => (
-              <option key={state}>{state}</option>
-            ))}
-          </select>
-        </label>
-        <div className="grid gap-1.5">
-          <label
-            htmlFor={priorityId}
-            className="label-mono text-xs text-muted-foreground"
-          >
-            Priority
-          </label>
-          <select
-            id={priorityId}
-            name="priority_id"
-            defaultValue={filters.priority_id ?? ''}
-            className={fieldClass}
-            disabled={!priorities.length}
-          >
-            <option value="">
-              {priorities.length ? 'All priorities' : 'Priorities unavailable'}
-            </option>
-            {filters.priority_id &&
-              !priorities.some(({ id }) => id === filters.priority_id) && (
-                <option value={filters.priority_id}>Unknown priority</option>
-              )}
-            {priorities.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-          {!priorities.length && !priorityQuery.isPending && (
+          {searchText ? (
             <button
               type="button"
-              className="justify-self-start text-xs text-primary underline"
-              onClick={() => void priorityQuery.refetch()}
+              aria-label="Clear search"
+              onClick={() => {
+                setSearchText('');
+                setSearchError('');
+                onChange({ ...filters, search: undefined });
+              }}
+              className="absolute right-2 top-1/2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground"
             >
-              Retry priorities
+              <X className="size-3.5" aria-hidden="true" />
             </button>
-          )}
+          ) : null}
         </div>
-        <div className="flex flex-wrap items-end gap-2 md:col-span-3 xl:col-span-1">
-          <button className={secondaryButton}>Apply filters</button>
-          <button className={secondaryButton} type="button" onClick={clear}>
-            <X className="size-4" aria-hidden />
-            Reset
-          </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <select
+              aria-label="Filter by asset"
+              value={assetFilter}
+              onChange={(e) => onAssetFilterChange(e.target.value)}
+              className={`${controlClass} min-w-[100px] appearance-none pr-7`}
+            >
+              <option value="">Asset: All</option>
+              {assetOptions.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+          </div>
+
+          <div className="relative">
+            <select
+              aria-label="Filter by priority"
+              value={filters.priority_id ?? ''}
+              disabled={!priorities.length}
+              onChange={(e) =>
+                onChange({
+                  ...filters,
+                  priority_id: e.target.value
+                    ? Number(e.target.value)
+                    : undefined,
+                })
+              }
+              className={`${controlClass} appearance-none pr-7`}
+            >
+              <option value="">Priority</option>
+              {priorities.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+          </div>
+
+          <div className="relative">
+            <select
+              aria-label="Filter by status"
+              value={lockState ?? filters.state ?? ''}
+              disabled={Boolean(lockState)}
+              onChange={(e) =>
+                onChange({
+                  ...filters,
+                  state: (e.target.value || undefined) as
+                    TicketState | undefined,
+                })
+              }
+              className={`${controlClass} appearance-none pr-7`}
+            >
+              <option value="">Status</option>
+              {ticketStates.map((state) => (
+                <option key={state} value={state}>
+                  {humanStateLabel(state, 0)}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+          </div>
+
+          {canPickAssignee ? (
+            <div className="relative">
+              <select
+                aria-label="Filter by assignee"
+                value={filters.assignee_user_id ?? ''}
+                onChange={(e) =>
+                  onChange({
+                    ...filters,
+                    assignee_user_id: e.target.value || undefined,
+                  })
+                }
+                className={`${controlClass} max-w-[160px] appearance-none pr-7`}
+              >
+                <option value="">Assignee</option>
+                {eligibleUsers.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.display_name || person.username}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+            </div>
+          ) : null}
+
+          {hasActiveFilters ? (
+            <button
+              type="button"
+              onClick={handleReset}
+              className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface-1 px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+              <span>Reset</span>
+            </button>
+          ) : null}
         </div>
       </div>
-      {(showOwner || showAssignee) && (
-        <details className="text-sm text-muted-foreground">
-          <summary className="w-fit cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-ring">
-            <SlidersHorizontal className="mr-2 inline size-3.5" aria-hidden />
-            Responsibility filters
-          </summary>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {showOwner && (
-              <TicketResponsibilityPicker
-                label="Business Owner filter"
-                value={owner}
-                onChange={setOwner}
-              />
-            )}
-            {showAssignee && (
-              <TicketResponsibilityPicker
-                label="Assignee filter"
-                value={assignee}
-                onChange={setAssignee}
-              />
-            )}
-          </div>
-        </details>
-      )}
-      {chips.length > 0 && (
-        <div aria-label="Active filters" className="flex flex-wrap gap-2">
-          {chips.map((chip) => (
-            <span
-              key={chip}
-              className="rounded-md border border-cyan/30 bg-primary/10 px-2 py-1 text-xs text-primary"
-            >
-              {chip}
-            </span>
-          ))}
-        </div>
-      )}
-      {error && (
-        <p id={errorId} role="alert" className="text-sm text-critical">
-          {error}
+
+      {searchError ? (
+        <p role="alert" className="text-xs text-critical">
+          {searchError}
         </p>
-      )}
+      ) : null}
     </form>
   );
 }

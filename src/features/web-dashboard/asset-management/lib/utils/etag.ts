@@ -79,10 +79,6 @@ export function isRoomRetiredError(error: unknown): boolean {
   return isConflictError(error);
 }
 
-export function isNodeLifecyclePendingError(error: unknown): boolean {
-  return isApiError(error) && error.status === 503;
-}
-
 /** Invalidates both the Room detail and Room map queries for unique non-empty IDs. */
 export async function invalidateRoomLayoutQueries(
   roomIds: Array<string | null | undefined>

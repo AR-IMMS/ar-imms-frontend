@@ -5,24 +5,13 @@ import type {
   SingleResponse,
 } from './api';
 
-export type AssetApiType = 'NODE';
+export type AssetApiType = 'NODE' | 'PDU' | 'COOLING';
 export type AssetApiLifecycleState = 'ACTIVE' | 'MAINTENANCE' | 'RETIRED';
+export type AssetMaintenanceTargetState = 'ACTIVE' | 'MAINTENANCE';
 export type AssetQrTargetType = 'asset' | 'rack';
 export type LabelFormat = 'pdf' | 'svg';
 export type RackRotation = 0 | 90 | 180 | 270;
 export type AssetApiRackStatus = 'ACTIVE' | 'RETIRED';
-export type NodeLifecycleAction =
-  'RETIRE' | 'UNRETIRE' | 'UNMAP' | 'ENTER_MAINTENANCE' | 'EXIT_MAINTENANCE';
-export type NodeLifecycleOperationStage =
-  | 'GATE_CLOSE_PENDING'
-  | 'CORE_CHANGE_PENDING'
-  | 'COMMIT_PENDING_GATE_FINALIZE'
-  | 'ABORT_PENDING_GATE_RESTORE'
-  | 'COMPLETE';
-export type ActiveNodeLifecycleOperationStage = Exclude<
-  NodeLifecycleOperationStage,
-  'COMPLETE'
->;
 
 export type AssetApiSingleResponse<T> = Omit<SingleResponse<T>, 'meta'> & {
   meta?: ApiContractMeta;
@@ -47,15 +36,28 @@ export interface AssetApiModelListParams {
   asset_type?: AssetApiType;
 }
 
+export interface AssetApiHardware {
+  serial_number?: string | null;
+  cpu_arch?: string | null;
+  primary_ip?: string | null;
+  ip_addresses?: string[];
+  os?: string | null;
+  os_version?: string | null;
+  vendor?: string | null;
+  hostname?: string | null;
+  observed_at?: string | null;
+}
+
 export interface AssetApiAsset {
   id: string;
   name: string;
   asset_type: AssetApiType;
-  model_id: string | null;
-  manufacturer_serial_number: string | null;
+  model_id?: string | null;
+  manufacturer_serial_number?: string | null;
   lifecycle_state: AssetApiLifecycleState;
-  agent_id?: string | null;
+  agent_id: string | null;
   current_placement: AssetApiCurrentPlacement | null;
+  hardware?: AssetApiHardware | null;
 }
 
 export interface AssetApiReference {
@@ -63,8 +65,9 @@ export interface AssetApiReference {
   name: string;
   asset_type: AssetApiType;
   lifecycle_state: AssetApiLifecycleState;
-  agent_id?: string | null;
+  agent_id: string | null;
   current_placement: AssetApiCurrentPlacement | null;
+  hardware?: AssetApiHardware | null;
 }
 
 export interface AssetApiCurrentPlacement {
@@ -83,6 +86,20 @@ export interface AssetApiUpdateRequest {
   name?: string;
   model_id?: string | null;
   manufacturer_serial_number?: string | null;
+}
+
+export interface AssetApiMaintenanceStateRequest {
+  target_state: AssetMaintenanceTargetState;
+  reason: string;
+  ticket_id?: string;
+}
+
+export interface AssetApiMaintenanceStateResponse {
+  id: string;
+  name: string;
+  lifecycle_state: AssetApiLifecycleState;
+  reason: string;
+  ticket_id: string | null;
 }
 
 export interface AssetApiListParams {
@@ -191,27 +208,6 @@ export interface AssetApiQrResolution {
 export interface AssetApiLabelExportRequest {
   rack_ids?: string[];
   asset_ids?: string[];
-}
-
-export interface AssetApiNodeLifecycleOperation {
-  operation_id: string;
-  node_id: string;
-  action: NodeLifecycleAction;
-  stage: NodeLifecycleOperationStage;
-  error_code?: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface AssetApiNodeLifecycleOpsParams {
-  limit?: number;
-  cursor?: string;
-  node_id?: string;
-  stage?: ActiveNodeLifecycleOperationStage;
-}
-
-export interface AssetApiNodeLifecycleOperations {
-  items: AssetApiNodeLifecycleOperation[];
 }
 
 export * from './assets-legacy';

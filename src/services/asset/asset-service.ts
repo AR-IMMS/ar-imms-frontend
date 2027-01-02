@@ -6,22 +6,25 @@ import {
   httpRequestSingle,
   httpRequestSingleWithHeaders,
 } from '@/lib/http/http-methods';
+import { requestRawResponse } from '@/lib/http/http-wrapper';
+import { parseMaintenanceStateResponse } from '@/features/web-dashboard/asset-management/lib/utils/maintenance-state';
 import {
   ASSET_ENDPOINTS,
   ASSET_TOPOLOGY_ENDPOINTS,
 } from '@/lib/react-query/api-endpoint';
 import buildQueryString from '@/lib/utils/buildQueryString';
+import type { ApiError } from '@/types/api';
 import type {
   AssetApiAsset,
   AssetApiCreateRackRequest,
   AssetApiCursorListResponse,
   AssetApiListParams,
   AssetApiListResponse,
+  AssetApiMaintenanceStateRequest,
+  AssetApiMaintenanceStateResponse,
   AssetApiModel,
   AssetApiModelListParams,
   AssetApiMoveRackRequest,
-  AssetApiNodeLifecycleOperation,
-  AssetApiNodeLifecycleOpsParams,
   AssetApiPlacement,
   AssetApiPlacementHistoryEntry,
   AssetApiPlacementRequest,
@@ -84,38 +87,58 @@ export const assetService = {
       json: payload,
     }),
 
-  retireAsset: (assetId: string, idempotencyKey?: string): Promise<void> =>
-    httpPostNoContent(ASSET_ENDPOINTS.RETIRE_ASSET(assetId), {
-      ...ASSET_REQUEST_OPTIONS,
-      idempotencyKey,
-    }),
+  retireAsset: (assetId: string): Promise<void> =>
+    httpPostNoContent(
+      ASSET_ENDPOINTS.RETIRE_ASSET(assetId),
+      ASSET_REQUEST_OPTIONS
+    ),
 
-  unretireAsset: (assetId: string, idempotencyKey?: string): Promise<void> =>
-    httpPostNoContent(ASSET_ENDPOINTS.UNRETIRE_ASSET(assetId), {
-      ...ASSET_REQUEST_OPTIONS,
-      idempotencyKey,
-    }),
+  unretireAsset: (assetId: string): Promise<void> =>
+    httpPostNoContent(
+      ASSET_ENDPOINTS.UNRETIRE_ASSET(assetId),
+      ASSET_REQUEST_OPTIONS
+    ),
+
+  updateAssetMaintenanceState: async (
+    assetId: string,
+    payload: AssetApiMaintenanceStateRequest
+  ): Promise<AssetApiMaintenanceStateResponse> => {
+    const response = await requestRawResponse(
+      ASSET_ENDPOINTS.ASSET_MAINTENANCE_STATE(assetId),
+      {
+        ...ASSET_REQUEST_OPTIONS,
+        method: 'POST',
+        json: payload,
+      }
+    );
+
+    let json: unknown;
+    try {
+      json = await response.json();
+    } catch {
+      throw {
+        status: response.status,
+        code: 'INVALID_RESPONSE',
+        message: 'The API returned an invalid maintenance-state response.',
+      } satisfies ApiError;
+    }
+
+    const parsed = parseMaintenanceStateResponse(json);
+    if (!parsed) {
+      throw {
+        status: response.status,
+        code: 'INVALID_RESPONSE',
+        message: 'The API returned an invalid maintenance-state response.',
+      } satisfies ApiError;
+    }
+
+    return parsed;
+  },
 
   purgeAsset: (assetId: string): Promise<void> =>
     httpDeleteNoContent(
       ASSET_ENDPOINTS.PURGE_ASSET(assetId),
       ASSET_REQUEST_OPTIONS
-    ),
-
-  listNodeLifecycleOperations: (
-    params: AssetApiNodeLifecycleOpsParams = {}
-  ): Promise<AssetApiCursorListResponse<AssetApiNodeLifecycleOperation>> =>
-    httpGetCursorListOptionalMeta<AssetApiNodeLifecycleOperation>(
-      `${ASSET_ENDPOINTS.NODE_LIFECYCLE_OPERATIONS}${buildQueryString(params)}`,
-      ASSET_REQUEST_OPTIONS
-    ),
-
-  retryNodeLifecycleOperation: (
-    operationId: string
-  ): Promise<AssetApiSingleResponse<AssetApiNodeLifecycleOperation>> =>
-    httpRequestSingle<AssetApiNodeLifecycleOperation>(
-      ASSET_ENDPOINTS.RETRY_NODE_LIFECYCLE_OPERATION(operationId),
-      { ...ASSET_REQUEST_OPTIONS, method: 'POST' }
     ),
 
   placeAsset: (
@@ -136,11 +159,11 @@ export const assetService = {
       { ...ASSET_REQUEST_OPTIONS, method: 'PATCH', json: payload }
     ),
 
-  unmapAsset: (assetId: string, idempotencyKey?: string): Promise<void> =>
-    httpDeleteNoContent(ASSET_ENDPOINTS.ASSET_PLACEMENT(assetId), {
-      ...ASSET_REQUEST_OPTIONS,
-      idempotencyKey,
-    }),
+  unmapAsset: (assetId: string): Promise<void> =>
+    httpDeleteNoContent(
+      ASSET_ENDPOINTS.ASSET_PLACEMENT(assetId),
+      ASSET_REQUEST_OPTIONS
+    ),
 
   getAssetPlacementHistory: (
     assetId: string

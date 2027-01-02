@@ -17,7 +17,10 @@ import {
   FLEET_DEPLOYMENT_TARGET_STATE_OPTIONS,
   formatFleetTimestamp,
 } from '../../lib/fleet-ui-constants';
-import { FleetDeploymentTargetStateBadge } from '../shared/fleet-status-badge';
+import {
+  FleetDeploymentTargetAssignmentStateBadge,
+  FleetDeploymentTargetStateBadge,
+} from '../shared/fleet-status-badge';
 
 interface DeploymentTargetsSectionProps {
   targets: FleetDeploymentTarget[];
@@ -56,10 +59,11 @@ export function DeploymentTargetsSection({
       if (!term) {
         return true;
       }
-      const nodeName = agentLookup.get(target.agent_id)?.node?.name ?? '';
+      const agentInfo = agentLookup.get(target.agent_id);
+      const displayName = target.hostname || agentInfo?.node?.name || '';
       return (
         target.agent_id.toLowerCase().includes(term) ||
-        nodeName.toLowerCase().includes(term) ||
+        displayName.toLowerCase().includes(term) ||
         (target.last_error ?? '').toLowerCase().includes(term) ||
         (target.skip_reason ?? '').toLowerCase().includes(term)
       );
@@ -146,7 +150,8 @@ export function DeploymentTargetsSection({
           <div className="divide-y divide-border overflow-hidden rounded-md border border-border bg-background">
             {visibleTargets.map((target) => {
               const agentInfo = agentLookup.get(target.agent_id);
-              const nodeName = agentInfo?.node?.name;
+              const displayName =
+                target.hostname || agentInfo?.node?.name || null;
               const rollbackAllowed = canRollbackDeploymentTarget(target);
               const hasSecondaryMeta = Boolean(
                 target.skip_reason || target.previous_revision_id
@@ -155,13 +160,14 @@ export function DeploymentTargetsSection({
               return (
                 <div
                   key={target.agent_id}
-                  className="px-3.5 py-2.5 transition-colors hover:bg-surface-1/70"
+                  className="px-3.5 py-2.5 transition-colors hover:bg-surface-1"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-1.5">
                         <span className="truncate font-mono font-semibold text-foreground">
-                          {nodeName ?? `Agent ${target.agent_id.slice(0, 8)}`}
+                          {displayName ??
+                            `Agent ${target.agent_id.slice(0, 8)}`}
                         </span>
                         <button
                           type="button"
@@ -192,7 +198,15 @@ export function DeploymentTargetsSection({
                     </div>
 
                     <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                      {typeof target.wave_index === 'number' ? (
+                        <span className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+                          W{target.wave_index}
+                        </span>
+                      ) : null}
                       <FleetDeploymentTargetStateBadge state={target.state} />
+                      <FleetDeploymentTargetAssignmentStateBadge
+                        assignmentState={target.assignment_state}
+                      />
                       {target.managed_by ? (
                         <span className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                           {target.managed_by}
@@ -215,9 +229,11 @@ export function DeploymentTargetsSection({
                             disabled
                             aria-label="Rollback unavailable"
                             title={
-                              target.previous_revision_id
-                                ? 'Rollback available only for Effective or Failed targets'
-                                : 'No previous_revision_id recorded for this target'
+                              target.can_rollback === false
+                                ? 'Rollback unavailable for this target'
+                                : target.previous_revision_id
+                                  ? 'Rollback available only for Dispatched targets'
+                                  : 'No previous_revision_id recorded for this target'
                             }
                             className="inline-flex size-7 cursor-not-allowed items-center justify-center rounded border border-border bg-surface-2 text-muted-foreground opacity-45"
                           >

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ArrowUpCircle,
   FileCode2,
   RotateCcw,
   RotateCw,
@@ -19,6 +20,7 @@ interface AgentDetailHeaderProps {
   hasAssignment: boolean;
   hasRollbackTarget: boolean;
   hasActiveAssociation: boolean;
+  isRevocationSyncing: boolean;
   canManageEnrollment: boolean;
   canExecuteRollout: boolean;
   canExecuteFleetOps: boolean;
@@ -26,6 +28,7 @@ interface AgentDetailHeaderProps {
   onAssign: () => void;
   onRollback: () => void;
   onRestart: () => void;
+  onUpgradeBinary: () => void;
   onUnlink: () => void;
   onReEnroll: () => void;
 }
@@ -37,6 +40,7 @@ export function AgentDetailHeader({
   hasAssignment,
   hasRollbackTarget,
   hasActiveAssociation,
+  isRevocationSyncing,
   canManageEnrollment,
   canExecuteRollout,
   canExecuteFleetOps,
@@ -44,6 +48,7 @@ export function AgentDetailHeader({
   onAssign,
   onRollback,
   onRestart,
+  onUpgradeBinary,
   onUnlink,
   onReEnroll,
 }: AgentDetailHeaderProps) {
@@ -95,14 +100,25 @@ export function AgentDetailHeader({
               </button>
             ) : null}
 
-            {canManageEnrollment && agent.trust_status === 'REVOKED' ? (
+            {canManageEnrollment &&
+            (agent.trust_status === 'REVOKED' || isRevocationSyncing) ? (
               <button
                 type="button"
+                disabled={agent.trust_status !== 'REVOKED'}
+                title={
+                  agent.trust_status !== 'REVOKED'
+                    ? 'Waiting for Fleet Manager to finish revoking credentials and disconnecting OpAMP'
+                    : undefined
+                }
                 onClick={onReEnroll}
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:bg-primary/10"
               >
                 <UserPlus className="size-3.5" aria-hidden="true" />
-                <span>Re-enroll</span>
+                <span>
+                  {agent.trust_status !== 'REVOKED'
+                    ? 'Syncing revoke…'
+                    : 'Re-enroll'}
+                </span>
               </button>
             ) : null}
 
@@ -126,14 +142,24 @@ export function AgentDetailHeader({
 
           <div className="flex flex-wrap items-center gap-2">
             {canExecuteFleetOps && agent.trust_status !== 'REVOKED' ? (
-              <button
-                type="button"
-                onClick={onRestart}
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-amber/40 bg-amber/10 px-3 text-xs font-medium text-amber transition-colors hover:bg-amber/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <RotateCw className="size-3.5" aria-hidden="true" />
-                <span>Remote Restart</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={onUpgradeBinary}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <ArrowUpCircle className="size-3.5" aria-hidden="true" />
+                  <span>Upgrade Binary</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onRestart}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-amber/40 bg-amber/10 px-3 text-xs font-medium text-amber transition-colors hover:bg-amber/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <RotateCw className="size-3.5" aria-hidden="true" />
+                  <span>Remote Restart</span>
+                </button>
+              </>
             ) : null}
 
             {canExecuteFleetOps && hasActiveAssociation ? (
@@ -143,7 +169,7 @@ export function AgentDetailHeader({
                 className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-critical/40 bg-critical/10 px-3 text-xs font-medium text-critical transition-colors hover:bg-critical/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Unlink className="size-3.5" aria-hidden="true" />
-                <span>Unlink with Asset</span>
+                <span>Revoke Agent</span>
               </button>
             ) : null}
           </div>

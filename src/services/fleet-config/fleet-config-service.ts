@@ -6,19 +6,29 @@ import type {
   FleetCatalogListParams,
   FleetComposeDryRunResponse,
   FleetComposeRevisionRequest,
+  FleetConfigurationDetail,
+  FleetConfigurationListParams,
+  FleetConfigurationRevisionDetail,
+  FleetConfigurationRevisionSummary,
+  FleetConfigurationSummary,
+  FleetCreateConfigurationRequest,
+  FleetCreateConfigurationRevisionRequest,
   FleetCreateRawRevisionRequest,
   FleetRawYamlValidationResult,
   FleetRevision,
   FleetRevisionListParams,
   FleetRevisionSummary,
   FleetStarterTemplate,
+  FleetTemplateBundleInstantiateRequest,
   FleetTemplateInstantiateRequest,
   FleetTemplateInstantiateResult,
   FleetTemplateListParams,
+  FleetUpdateConfigurationRequest,
   FleetValidateRawYamlRequest,
 } from '@/types/fleet-config';
 import type {
   FleetCursorListResponse,
+  FleetCursorParams,
   FleetSingleResponse,
 } from '@/types/fleet-inventory';
 import { fleetOpsService } from './fleet-ops-service';
@@ -52,6 +62,17 @@ export const fleetConfigService = {
       }
     ),
 
+  instantiateTemplateBundle: (
+    payload: FleetTemplateBundleInstantiateRequest
+  ): Promise<FleetSingleResponse<FleetTemplateInstantiateResult>> =>
+    fleetRequestSingle<FleetTemplateInstantiateResult>(
+      FLEET_CONFIG_ENDPOINTS.INSTANTIATE_TEMPLATE_BUNDLE,
+      {
+        method: 'POST',
+        json: payload,
+      }
+    ),
+
   dryRunCompose: (
     payload: Omit<FleetComposeRevisionRequest, 'dry_run'>
   ): Promise<FleetSingleResponse<FleetComposeDryRunResponse>> =>
@@ -78,6 +99,64 @@ export const fleetConfigService = {
       method: 'POST',
       json: payload,
     }),
+
+  listConfigurations: (
+    params: FleetConfigurationListParams = {}
+  ): Promise<FleetCursorListResponse<FleetConfigurationSummary>> =>
+    fleetGetCursorList<FleetConfigurationSummary>(
+      `${FLEET_CONFIG_ENDPOINTS.CONFIGURATIONS}${buildQueryString(params)}`
+    ),
+
+  createConfiguration: (
+    payload: FleetCreateConfigurationRequest
+  ): Promise<FleetSingleResponse<FleetConfigurationDetail>> =>
+    fleetRequestSingle<FleetConfigurationDetail>(
+      FLEET_CONFIG_ENDPOINTS.CONFIGURATIONS,
+      {
+        method: 'POST',
+        json: payload,
+      }
+    ),
+
+  getConfiguration: (
+    configId: string
+  ): Promise<FleetSingleResponse<FleetConfigurationDetail>> =>
+    fleetRequestSingle<FleetConfigurationDetail>(
+      FLEET_CONFIG_ENDPOINTS.CONFIGURATION_BY_ID(configId),
+      { method: 'GET' }
+    ),
+
+  updateConfiguration: (
+    configId: string,
+    payload: FleetUpdateConfigurationRequest
+  ): Promise<FleetSingleResponse<FleetConfigurationSummary>> =>
+    fleetRequestSingle<FleetConfigurationSummary>(
+      FLEET_CONFIG_ENDPOINTS.CONFIGURATION_BY_ID(configId),
+      {
+        method: 'PATCH',
+        json: payload,
+      }
+    ),
+
+  listConfigurationRevisions: (
+    configId: string,
+    params: FleetCursorParams = {}
+  ): Promise<FleetCursorListResponse<FleetConfigurationRevisionSummary>> =>
+    fleetGetCursorList<FleetConfigurationRevisionSummary>(
+      `${FLEET_CONFIG_ENDPOINTS.CONFIGURATION_REVISIONS(configId)}${buildQueryString(params)}`
+    ),
+
+  createConfigurationRevision: (
+    configId: string,
+    payload: FleetCreateConfigurationRevisionRequest
+  ): Promise<FleetSingleResponse<FleetConfigurationRevisionDetail>> =>
+    fleetRequestSingle<FleetConfigurationRevisionDetail>(
+      FLEET_CONFIG_ENDPOINTS.CONFIGURATION_REVISIONS(configId),
+      {
+        method: 'POST',
+        json: payload,
+      }
+    ),
 
   listRevisions: (
     params: FleetRevisionListParams = {}

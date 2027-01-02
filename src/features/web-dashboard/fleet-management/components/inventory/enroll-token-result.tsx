@@ -1,42 +1,58 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Check, Copy, RefreshCw, Terminal } from 'lucide-react';
-import { useSynchronizeFleetInvitationMutation } from '@/hooks/fleet/use-fleet-inventory-mutations';
-import { useFleetInvitationQuery } from '@/hooks/fleet/use-fleet-inventory-queries';
+import { Check, ChevronDown, Copy } from 'lucide-react';
+import CopyableUserId from '@/components/common/copyable-user-id';
+import { useCancelFleetInvitationMutation } from '@/hooks/fleet/use-fleet-inventory-mutations';
 import { isApiError } from '@/lib/utils/parseProblemResponse';
-import type { FleetAgentOs } from '@/types/fleet-inventory';
+import { resolveEffectiveInvitationStatus } from '../../lib/fleet-invitation-utils';
+import { formatFleetTimestamp } from '../../lib/fleet-ui-constants';
 import {
-  buildEnrollCliCommand,
-  formatFleetTimestamp,
-} from '../../lib/fleet-ui-constants';
-import type { SessionFleetInvitation } from '../../hooks/useFleetStore';
+  type SessionFleetInvitation,
+  useFleetStore,
+} from '../../hooks/useFleetStore';
+import { EnrollCaSection } from './enroll-ca-section';
+import { EnrollCommandBox } from './enroll-command-box';
 import { EnrollSessionHistory } from './enroll-session-history';
 
 interface EnrollTokenResultProps {
-  activeInvitation: SessionFleetInvitation | null;
+  activeInvitation: SessionFleetInvitation;
   sessionInvitations: SessionFleetInvitation[];
+  flow: 'enroll' | 're-enroll';
+  nowMs: number;
+  alwaysShowHistory?: boolean;
+  defaultHistoryOpen?: boolean;
   onSelectInvitation: (_invitationId: string) => void;
+  onGenerateNew?: () => void;
+  generateNewLabel?: string;
+  generateNewDisabled?: boolean;
+  generateNewDisabledReason?: string;
+  onDone: () => void;
 }
 
 export function EnrollTokenResult({
   activeInvitation,
   sessionInvitations,
+  flow,
+  nowMs,
+  alwaysShowHistory = false,
+  defaultHistoryOpen = false,
   onSelectInvitation,
+  onGenerateNew,
+  generateNewLabel,
+  generateNewDisabled = false,
+  generateNewDisabledReason,
+  onDone,
 }: EnrollTokenResultProps) {
-  const [osTab, setOsTab] = useState<FleetAgentOs>('linux');
   const [copiedField, setCopiedField] = useState<'token' | 'cli' | null>(null);
-
-  const invitationStatusQuery = useFleetInvitationQuery(
-    activeInvitation?.invitation_id ?? '',
-    false
+  const [historyOpen, setHistoryOpen] = useState(defaultHistoryOpen);
+  const updateSessionInvitationStatus = useFleetStore(
+    (s) => s.updateSessionInvitationStatus
   );
-  const synchronizeMutation = useSynchronizeFleetInvitationMutation();
+  const cancelMutation = useCancelFleetInvitationMutation();
 
   useEffect(() => {
-    if (!copiedField) {
-      return;
-    }
+    if (!copiedField) return;
     const timer = window.setTimeout(() => setCopiedField(null), 1200);
     return () => window.clearTimeout(timer);
   }, [copiedField]);
@@ -50,239 +66,216 @@ export function EnrollTokenResult({
     }
   }
 
-  const token = activeInvitation?.invitation_token ?? '';
-  const cliCommand = token
-    ? buildEnrollCliCommand(osTab, token, activeInvitation?.target_agent_id)
-    : '';
-  const progressData = invitationStatusQuery.data?.data;
-  const syncData = synchronizeMutation.data?.data;
-  const effectiveStatus =
-    syncData?.status ??
-    progressData?.status ??
-    activeInvitation?.status ??
-    null;
-  const effectiveAgentId = syncData?.agent_id ?? progressData?.agent_id ?? null;
-  const effectiveAssocId =
-    syncData?.asset_association_id ??
-    progressData?.asset_association_id ??
-    null;
+  const token = activeInvitation.invitation_token ?? '';
+  const effectiveStatus = resolveEffectiveInvitationStatus(
+    activeInvitation,
+    nowMs
+  );
+  const isPending = effectiveStatus === 'PENDING';
+  const isExpired = effectiveStatus === 'EXPIRED';
+  const isCancelled =
+    effectiveStatus === 'REVOKED' || effectiveStatus === 'CANCELLED';
+  const statusTone = isCancelled
+    ? { text: 'text-critical', dot: 'bg-critical' }
+    : isExpired
+      ? { text: 'text-amber', dot: 'bg-amber' }
+      : { text: 'text-primary', dot: 'bg-primary' };
+  const targetAgentId = activeInvitation.target_agent_id;
+  const showHistoryToggle = alwaysShowHistory
+    ? sessionInvitations.length > 0
+    : sessionInvitations.length > 1;
+  const resolvedGenerateLabel =
+    generateNewLabel ??
+    (flow === 're-enroll' ? 'Generate New Token' : 'Enroll another');
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start gap-2.5 rounded-lg border border-amber/40 bg-amber/10 p-3 text-xs text-amber">
-        <AlertTriangle
-          className="mt-0.5 size-4 shrink-0"
-          strokeWidth={1.8}
-          aria-hidden="true"
-        />
-        <p className="leading-relaxed">
-          Invitation tokens are single-use and shown only in this browser
-          session. Copy the token or command before closing the workspace.
-        </p>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3.5">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="truncate text-sm font-semibold text-foreground">
+              {activeInvitation.node_name ?? activeInvitation.node_id}
+            </span>
+            <span className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs font-medium text-muted-foreground">
+              {targetAgentId
+                ? `TARGETED · ${targetAgentId.slice(0, 8)}`
+                : 'ORDINARY'}
+            </span>
+            <span
+              className={`inline-flex items-center gap-1.5 font-mono text-xs font-semibold ${statusTone.text}`}
+            >
+              <span
+                className={`size-1.5 rounded-full ${statusTone.dot}`}
+                aria-hidden="true"
+              />
+              {effectiveStatus}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span>Node</span>
+            <CopyableUserId value={activeInvitation.node_id} size="xs" />
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2.5 text-xs">
+          <span className="font-mono tabular-nums text-muted-foreground">
+            {isExpired ? 'Expired' : 'Expires'}{' '}
+            {formatFleetTimestamp(activeInvitation.expires_at)}
+          </span>
+          {isPending ? (
+            <button
+              type="button"
+              onClick={() =>
+                cancelMutation.mutate(activeInvitation.invitation_id, {
+                  onSuccess: () => {
+                    updateSessionInvitationStatus(
+                      activeInvitation.invitation_id,
+                      'CANCELLED'
+                    );
+                  },
+                })
+              }
+              disabled={cancelMutation.isPending}
+              className="inline-flex h-7 cursor-pointer items-center rounded px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-critical/10 hover:text-critical focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            >
+              {cancelMutation.isPending ? 'Cancelling…' : 'Cancel token'}
+            </button>
+          ) : null}
+        </div>
       </div>
 
-      {activeInvitation ? (
-        <div className="space-y-3 rounded-lg border border-border bg-background p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-semibold text-foreground">
-              Invitation Token
-            </span>
-            <div className="flex items-center gap-2">
-              <span className="font-mono tabular-nums text-muted-foreground">
-                Expires {formatFleetTimestamp(activeInvitation.expires_at)}
+      {cancelMutation.isError ? (
+        <p
+          role="alert"
+          className="rounded-md border border-critical/40 bg-critical/10 px-3 py-2 text-xs text-critical"
+        >
+          {isApiError(cancelMutation.error)
+            ? cancelMutation.error.message
+            : 'Unable to cancel invitation.'}
+        </p>
+      ) : null}
+
+      {token && isPending ? (
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-foreground">
+                Invitation token
               </span>
+              <span className="text-muted-foreground">
+                Single-use · visible this session only
+              </span>
+            </div>
+            <div className="flex items-center overflow-hidden rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring">
+              <input
+                type="text"
+                readOnly
+                aria-label="Generated invitation token"
+                value={token}
+                className="h-9 min-w-0 flex-1 bg-transparent px-3 font-mono text-xs text-foreground focus:outline-none"
+              />
               <button
                 type="button"
-                onClick={() => {
-                  synchronizeMutation.reset();
-                  void invitationStatusQuery.refetch();
-                }}
-                disabled={invitationStatusQuery.isFetching}
-                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded border border-border bg-surface-1 px-2 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                onClick={() => void handleCopy('token', token)}
+                className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 border-l border-border bg-surface-2 px-3 text-xs font-medium text-foreground transition-colors hover:bg-surface-3 focus-visible:outline-none"
               >
-                <RefreshCw
-                  className={`size-3 ${invitationStatusQuery.isFetching ? 'animate-spin' : ''}`}
-                  aria-hidden="true"
-                />
-                <span>Check Status</span>
+                {copiedField === 'token' ? (
+                  <>
+                    <Check
+                      className="size-3.5 text-neon-green"
+                      aria-hidden="true"
+                    />
+                    <span className="text-neon-green">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="size-3.5" aria-hidden="true" />
+                    <span>Copy</span>
+                  </>
+                )}
               </button>
-              {effectiveStatus === 'SYNC_PENDING' ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    synchronizeMutation.mutate(activeInvitation.invitation_id)
-                  }
-                  disabled={synchronizeMutation.isPending}
-                  className="inline-flex h-7 cursor-pointer items-center rounded border border-primary/40 bg-primary/10 px-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                >
-                  {synchronizeMutation.isPending ? 'Syncing…' : 'Sync Now'}
-                </button>
-              ) : null}
             </div>
           </div>
 
-          {invitationStatusQuery.isError || synchronizeMutation.isError ? (
-            <p
-              role="alert"
-              className="rounded border border-critical/40 bg-critical/10 px-2.5 py-1.5 text-xs text-critical"
-            >
-              {synchronizeMutation.isError
-                ? isApiError(synchronizeMutation.error)
-                  ? synchronizeMutation.error.message
-                  : 'Unable to synchronize invitation.'
-                : isApiError(invitationStatusQuery.error)
-                  ? invitationStatusQuery.error.message
-                  : 'Unable to fetch invitation status.'}
-            </p>
-          ) : effectiveStatus || progressData ? (
-            <div className="space-y-1.5 rounded border border-border bg-surface-1 px-3 py-2 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium text-muted-foreground">
-                  Enrollment progress:
-                </span>
-                <span className="font-mono font-semibold text-primary">
-                  {effectiveStatus ?? 'PENDING'}
-                </span>
-              </div>
-              {effectiveAgentId ? (
-                <div className="font-mono text-muted-foreground">
-                  Agent:{' '}
-                  <span className="text-foreground">{effectiveAgentId}</span>
-                </div>
-              ) : null}
-              {effectiveAssocId ? (
-                <div className="font-mono text-muted-foreground">
-                  Association:{' '}
-                  <span className="text-foreground">{effectiveAssocId}</span>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          {token ? (
-            <>
-              <div className="space-y-2">
-                <textarea
-                  readOnly
-                  rows={3}
-                  aria-label="Generated invitation token"
-                  value={token}
-                  className="w-full resize-none rounded-md border border-input bg-surface-1 p-2.5 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => void handleCopy('token', token)}
-                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-3 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {copiedField === 'token' ? (
-                      <>
-                        <Check
-                          className="size-3.5 text-neon-green"
-                          aria-hidden="true"
-                        />
-                        <span className="text-neon-green">Copied token</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="size-3.5" aria-hidden="true" />
-                        <span>Copy token</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-2 border-t border-border pt-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                    <Terminal
-                      className="size-3.5 text-primary"
-                      aria-hidden="true"
-                    />
-                    <span>Install command</span>
-                  </span>
-                  <div
-                    role="tablist"
-                    aria-label="Target host operating system"
-                    className="inline-flex rounded-md border border-border bg-surface-1 p-0.5"
-                  >
-                    {(['linux', 'windows'] as const).map((tab) => {
-                      const active = osTab === tab;
-                      return (
-                        <button
-                          key={tab}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          onClick={() => setOsTab(tab)}
-                          className={`h-7 cursor-pointer rounded px-2.5 font-mono text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                            active
-                              ? 'bg-primary text-primary-foreground'
-                              : 'text-muted-foreground hover:text-foreground'
-                          }`}
-                        >
-                          {tab === 'linux' ? 'Linux (bash)' : 'Windows (PS)'}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <pre className="custom-scrollbar overflow-x-auto rounded-md border border-border bg-surface-1 p-3 font-mono text-xs text-foreground">
-                  {cliCommand}
-                </pre>
-
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => void handleCopy('cli', cliCommand)}
-                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-3 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {copiedField === 'cli' ? (
-                      <>
-                        <Check
-                          className="size-3.5 text-neon-green"
-                          aria-hidden="true"
-                        />
-                        <span className="text-neon-green">Copied command</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="size-3.5" aria-hidden="true" />
-                        <span>Copy command</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </>
-          ) : (
-            <p className="rounded border border-border bg-surface-1 px-3 py-2 text-xs text-muted-foreground">
-              Invitation token is omitted when status is{' '}
-              <span className="font-mono text-foreground">
-                {effectiveStatus ?? 'not pending'}
-              </span>{' '}
-              or expired. Operation ID:{' '}
-              <span className="font-mono text-foreground">
-                {activeInvitation.operation_id ??
-                  activeInvitation.invitation_id}
-              </span>
-            </p>
-          )}
+          <EnrollCommandBox
+            flow={flow}
+            token={token}
+            copiedField={copiedField}
+            onCopy={(field, value) => void handleCopy(field, value)}
+          />
         </div>
       ) : (
-        <div className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-xs leading-relaxed text-muted-foreground">
-          Enter a target Node UUID on the left to generate a single-use G01
-          enrollment token and CLI bootstrap command.
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-4 py-3 text-xs text-muted-foreground">
+          <span>
+            Invitation token is unavailable while status is{' '}
+            <span className="font-mono font-semibold text-foreground">
+              {effectiveStatus}
+            </span>
+            .
+          </span>
+          <CopyableUserId value={activeInvitation.invitation_id} size="xs" />
         </div>
       )}
 
-      <EnrollSessionHistory
-        activeInvitationId={activeInvitation?.invitation_id}
-        sessionInvitations={sessionInvitations}
-        onSelectInvitation={onSelectInvitation}
-      />
+      <div className="space-y-3 border-t border-border pt-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <EnrollCaSection />
+          {showHistoryToggle ? (
+            <button
+              type="button"
+              aria-expanded={historyOpen}
+              onClick={() => setHistoryOpen((prev) => !prev)}
+              className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="tabular-nums">
+                Session history ({sessionInvitations.length})
+              </span>
+              <ChevronDown
+                className={`size-3.5 transition-transform ${historyOpen ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+          ) : null}
+        </div>
+
+        {historyOpen && showHistoryToggle ? (
+          <EnrollSessionHistory
+            activeInvitationId={activeInvitation.invitation_id}
+            sessionInvitations={sessionInvitations}
+            nowMs={nowMs}
+            onSelectInvitation={onSelectInvitation}
+          />
+        ) : null}
+
+        {generateNewDisabled && generateNewDisabledReason ? (
+          <p className="text-right text-xs text-amber">
+            {generateNewDisabledReason}
+          </p>
+        ) : null}
+
+        <div className="flex items-center justify-end gap-2">
+          {onGenerateNew ? (
+            <button
+              type="button"
+              disabled={generateNewDisabled}
+              title={
+                generateNewDisabled ? generateNewDisabledReason : undefined
+              }
+              onClick={onGenerateNew}
+              className="inline-flex h-9 cursor-pointer items-center rounded-md border border-border bg-surface-1 px-4 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-surface-1 disabled:hover:text-muted-foreground"
+            >
+              {resolvedGenerateLabel}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={onDone}
+            className="inline-flex h-9 cursor-pointer items-center rounded-md bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Done
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

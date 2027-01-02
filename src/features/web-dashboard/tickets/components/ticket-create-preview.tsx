@@ -1,4 +1,5 @@
 import TicketPriorityIcon from './ticket-priority-icon';
+import { TicketAssetAnchorPill } from './ticket-asset-pill';
 import type { TicketPriorityMetadata } from '@/services/tickets/ticket-service';
 import { CheckCircle2, Circle, ClipboardList } from 'lucide-react';
 import { badgeClass, statusTone, ticketPriority } from '../lib/ticket-ui';
@@ -73,7 +74,7 @@ export default function TicketCreatePreview({
           </div>
           <div className="flex items-center justify-between gap-2">
             <dt className="text-muted-foreground">Initial state</dt>
-            <dd className={badgeClass + ' ' + statusTone.NEW}>NEW</dd>
+            <dd className={badgeClass + ' ' + statusTone.NEW}>New</dd>
           </div>
           <div>
             <dt className="text-muted-foreground">Business Owner</dt>
@@ -91,10 +92,10 @@ export default function TicketCreatePreview({
             <dt className="text-muted-foreground">Related Assets</dt>
             <dd>
               {assets.length ? (
-                <ul className="mt-1 grid gap-1">
+                <ul className="mt-1 flex flex-wrap gap-1.5">
                   {assets.map((asset, index) => (
-                    <li className="break-all" key={index}>
-                      {asset}
+                    <li key={index}>
+                      <TicketAssetAnchorPill name={asset} />
                     </li>
                   ))}
                 </ul>

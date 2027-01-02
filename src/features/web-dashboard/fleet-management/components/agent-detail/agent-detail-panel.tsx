@@ -2,13 +2,10 @@
 
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useInfiniteFleetAgentAuditListQuery } from '@/hooks/fleet/use-fleet-config-queries';
-import {
-  useFleetAgentQuery,
-  useFleetAgentRuntimeQuery,
-} from '@/hooks/fleet/use-fleet-inventory-queries';
 import { useRestartFleetAgentMutation } from '@/hooks/fleet/use-fleet-ops-mutations';
 import { useFleetPermissions } from '@/hooks/fleet/use-fleet-permissions';
 import { useFleetAgentAssignmentQuery } from '@/hooks/fleet/use-fleet-rollout-queries';
+import { useAgentRevocationSync } from '../../hooks/useAgentRevocationSync';
 import { buildAgentRollbackCandidates } from '../../lib/fleet-rollback-candidates';
 import { FLEET_ASSIGNMENT_HISTORY_AUDIT_LIMIT } from '../../lib/fleet-ui-constants';
 import {
@@ -47,26 +44,33 @@ export function AgentDetailPanel({
   const [rollbackModalOpen, setRollbackModalOpen] = useState(false);
   const [rollbackTargetRevisionId, setRollbackTargetRevisionId] = useState<
     string | undefined
-  >(undefined);
+  >();
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const [confirmRestartOpen, setConfirmRestartOpen] = useState(false);
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [unlinkModalOpen, setUnlinkModalOpen] = useState(false);
+  const [reEnrollModalOpen, setReEnrollModalOpen] = useState(false);
 
   const { canManageEnrollment, canExecuteRollout, canExecuteFleetOps } =
     useFleetPermissions();
   const activeOperation = useFleetStore((s) => s.activeOperation);
   const setActiveOperation = useFleetStore((s) => s.setActiveOperation);
-  const openEnrollModal = useFleetStore((s) => s.openEnrollModal);
 
-  const agentQuery = useFleetAgentQuery(agentId, true);
-  const runtimeQuery = useFleetAgentRuntimeQuery(agentId, true);
+  const {
+    agentQuery,
+    runtimeQuery,
+    agent,
+    runtime,
+    isAwaitingRevocationSync,
+    syncTimedOut,
+    markRevoked,
+    retrySync,
+  } = useAgentRevocationSync(agentId);
   const assignmentQuery = useFleetAgentAssignmentQuery(agentId, true, {
     pollWhileInProgress: true,
   });
   const restartMutation = useRestartFleetAgentMutation();
 
-  const agent = agentQuery.data?.data;
-  const runtime = runtimeQuery.data?.data;
   const assignment = assignmentQuery.data?.data ?? null;
   const auditQuery = useInfiniteFleetAgentAuditListQuery(
     agentId,
@@ -86,19 +90,15 @@ export function AgentDetailPanel({
     rollbackModalOpen ||
     previewModalOpen ||
     confirmRestartOpen ||
-    unlinkModalOpen;
+    upgradeModalOpen ||
+    unlinkModalOpen ||
+    reEnrollModalOpen;
 
   useEffect(() => {
-    if (hasOpenModal || restartMutation.isPending) {
-      return;
-    }
-
+    if (hasOpenModal || restartMutation.isPending) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
+      if (event.key === 'Escape') onClose();
     };
-
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [hasOpenModal, onClose, restartMutation.isPending]);
@@ -111,14 +111,34 @@ export function AgentDetailPanel({
           const operationId =
             result.data.operation_id ||
             extractOperationIdFromLocation(result.headers);
-          if (operationId) {
+          if (operationId)
+            setActiveOperation({ operationId, type: 'RESTART', agentId });
+          setConfirmRestartOpen(false);
+        },
+      }
+    );
+  }
+
+  function handleConfirmUpgrade(targetVersion: string) {
+    restartMutation.mutate(
+      {
+        agentId,
+        idempotencyKey: createFleetIdempotencyKey(),
+        payload: { upgrade_binary: true, target_version: targetVersion },
+      },
+      {
+        onSuccess: (result) => {
+          const operationId =
+            result.data.operation_id ||
+            extractOperationIdFromLocation(result.headers);
+          if (operationId)
             setActiveOperation({
               operationId,
-              type: 'RESTART',
+              type: 'BINARY_UPGRADE',
               agentId,
+              targetVersion,
             });
-          }
-          setConfirmRestartOpen(false);
+          setUpgradeModalOpen(false);
         },
       }
     );
@@ -147,6 +167,7 @@ export function AgentDetailPanel({
           hasActiveAssociation={
             agent?.asset_association?.association_status === 'ACTIVE'
           }
+          isRevocationSyncing={isAwaitingRevocationSync}
           canManageEnrollment={canManageEnrollment}
           canExecuteRollout={canExecuteRollout}
           canExecuteFleetOps={canExecuteFleetOps}
@@ -160,16 +181,35 @@ export function AgentDetailPanel({
             restartMutation.reset();
             setConfirmRestartOpen(true);
           }}
-          onUnlink={() => setUnlinkModalOpen(true)}
-          onReEnroll={() => {
-            if (agent) {
-              openEnrollModal({
-                ...(agent.node?.id ? { prefillNodeId: agent.node.id } : {}),
-                targetAgentId: agent.agent_id,
-              });
-            }
+          onUpgradeBinary={() => {
+            restartMutation.reset();
+            setUpgradeModalOpen(true);
           }}
+          onUnlink={() => setUnlinkModalOpen(true)}
+          onReEnroll={() => setReEnrollModalOpen(true)}
         />
+
+        {isAwaitingRevocationSync ? (
+          <div
+            role="status"
+            className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber/35 bg-amber/10 px-5 py-2 text-xs text-amber"
+          >
+            <span>
+              {syncTimedOut
+                ? 'Revocation is still propagating to Fleet Manager.'
+                : 'Revocation syncing with Fleet Manager — waiting for trust status and OpAMP disconnect…'}
+            </span>
+            {syncTimedOut ? (
+              <button
+                type="button"
+                onClick={retrySync}
+                className="cursor-pointer rounded border border-amber/40 bg-surface-1 px-2 py-0.5 font-medium text-foreground transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Refresh
+              </button>
+            ) : null}
+          </div>
+        ) : null}
 
         {activeOperation?.agentId === agentId ? (
           <AgentOperationBanner
@@ -234,6 +274,7 @@ export function AgentDetailPanel({
               agentId={agentId}
               assignment={assignment}
               assignmentLoading={assignmentQuery.isLoading}
+              configuredEnvKeys={runtime?.configured_env_keys}
               canExecuteRollout={canExecuteRollout}
               canExecuteFleetOps={canExecuteFleetOps}
               onOpenAssign={() => setAssignModalOpen(true)}
@@ -252,6 +293,7 @@ export function AgentDetailPanel({
       <AgentDetailModals
         agentId={agentId}
         agent={agent}
+        runtime={runtime}
         assignment={assignment}
         nodeLookup={nodeLookup}
         rollbackCandidates={rollbackCandidates}
@@ -260,7 +302,9 @@ export function AgentDetailPanel({
         rollbackTargetRevisionId={rollbackTargetRevisionId}
         previewModalOpen={previewModalOpen}
         confirmRestartOpen={confirmRestartOpen}
+        upgradeModalOpen={upgradeModalOpen}
         unlinkModalOpen={unlinkModalOpen}
+        reEnrollModalOpen={reEnrollModalOpen}
         restartPending={restartMutation.isPending}
         restartError={restartMutation.isError ? restartMutation.error : null}
         onCloseAssign={() => setAssignModalOpen(false)}
@@ -271,7 +315,11 @@ export function AgentDetailPanel({
         onClosePreview={() => setPreviewModalOpen(false)}
         onCloseRestart={() => setConfirmRestartOpen(false)}
         onConfirmRestart={handleConfirmRestart}
+        onCloseUpgrade={() => setUpgradeModalOpen(false)}
+        onConfirmUpgrade={handleConfirmUpgrade}
         onCloseUnlink={() => setUnlinkModalOpen(false)}
+        onRevoked={markRevoked}
+        onCloseReEnroll={() => setReEnrollModalOpen(false)}
       />
     </>
   );

@@ -1,11 +1,18 @@
 'use client';
 
-import { use, useEffect } from 'react';
-import { Loader2 } from 'lucide-react';
-import { useRackOverview } from '@/hooks/monitoring/use-rack-overview';
-import { useAssetStore } from '@/features/web-dashboard/asset-management/hooks/useAssetStore';
-import RackTelemetryViewport from '@/features/web-dashboard/monitoring/rack-telemetry-viewport';
-import { RackAssetPanel } from '@/features/web-dashboard/monitoring/components/rack-asset-panel';
+import { Suspense, use } from 'react';
+import {
+  MonitoringErrorState,
+  MonitoringLoadingState,
+} from '@/features/web-dashboard/monitoring/components/monitoring-loading-state';
+import { MonitoringGrafanaWorkspace } from '@/features/web-dashboard/monitoring/components/monitoring-grafana-workspace';
+import { RackContextStrip } from '@/features/web-dashboard/monitoring/components/rack-context-strip';
+import { resolveMonitoringBinding } from '@/features/web-dashboard/monitoring/lib/monitoring-target-resolver';
+import {
+  useAssetListQuery,
+  useRackQuery,
+} from '@/hooks/asset/use-asset-queries';
+import { useRoomQuery } from '@/hooks/asset/use-asset-topology-queries';
 
 interface Props {
   params: Promise<{
@@ -13,51 +20,69 @@ interface Props {
   }>;
 }
 
-export default function RackMonitoringPage({ params }: Props) {
-  const { rackId } = use(params);
-  const { overview, loading } = useRackOverview(rackId);
+function RackMonitoringContent({ rackId }: { rackId: string }) {
+  const rackQuery = useRackQuery(rackId, Boolean(rackId));
+  const rack = rackQuery.data?.data;
+  const roomId = rack?.current_location?.room_id ?? '';
+  const roomQuery = useRoomQuery(roomId, Boolean(roomId));
+  const assetsQuery = useAssetListQuery(
+    { rack_id: rackId, page_size: 100 },
+    Boolean(rackId)
+  );
 
-  // Synchronize hierarchy parameters to AssetStore to align tree/breadcrumbs selection state
-  useEffect(() => {
-    if (overview?.rack?.rackInfo) {
-      const { siteCode, roomCode } = overview.rack.rackInfo;
-      useAssetStore.setState({
-        selectedSiteCode: siteCode || '',
-        selectedRoomCode: roomCode || '',
-        selectedRackId: rackId,
-        selectedAssetId: null,
-        selectedNodeCode: null,
-      });
-    }
-  }, [overview, rackId]);
+  if (rackQuery.isLoading && !rack) {
+    return <MonitoringLoadingState message="Loading rack context…" />;
+  }
 
-  if (loading && !overview) {
+  if (rackQuery.isError || !rack) {
     return (
-      <div className="flex-1 flex items-center justify-center h-full w-full bg-slate-950/20">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="size-8 text-cyan animate-spin" />
-          <span className="text-xs font-mono text-slate-400">
-            Initializing rack telemetry context...
-          </span>
-        </div>
-      </div>
+      <MonitoringErrorState
+        title="Rack not found"
+        description={`Could not load topology details for rack "${rackId}".`}
+        backHref="/monitoring"
+        backLabel="Back to Infrastructure Monitoring"
+      />
     );
   }
 
-  if (!overview) {
-    return (
-      <div className="flex-1 flex items-center justify-center h-full w-full bg-slate-950/20">
-        <span className="text-xs font-mono text-slate-500 uppercase">
-          Rack overview metrics context unavailable.
-        </span>
-      </div>
-    );
-  }
+  const binding = resolveMonitoringBinding({
+    scope: 'rack',
+    rackId: rack.id,
+    rackName: rack.name,
+  });
+
+  const nodes = assetsQuery.data?.data ?? [];
 
   return (
-    <div className="flex gap-0.5 w-full flex-1 min-h-0 overflow-hidden bg-slate-950/40">
-      <RackTelemetryViewport rackId={rackId} overview={overview} />
-      <RackAssetPanel overview={overview} />
-    </div>
+    <MonitoringGrafanaWorkspace
+      scope="rack"
+      title={rack.name}
+      breadcrumbs={[
+        { label: 'Infrastructure Monitoring', href: '/monitoring' },
+        { label: rack.name },
+      ]}
+      binding={binding}
+      contextStrip={
+        <RackContextStrip
+          rack={rack}
+          roomName={roomQuery.data?.data.name}
+          nodes={nodes}
+          isLoadingNodes={assetsQuery.isLoading}
+          fallbackNotice={binding.fallbackNotice}
+        />
+      }
+    />
+  );
+}
+
+export default function RackMonitoringPage({ params }: Props) {
+  const { rackId } = use(params);
+
+  return (
+    <Suspense
+      fallback={<MonitoringLoadingState message="Loading rack monitoring…" />}
+    >
+      <RackMonitoringContent rackId={rackId} />
+    </Suspense>
   );
 }

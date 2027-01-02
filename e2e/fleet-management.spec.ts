@@ -177,11 +177,11 @@ test('Phase 5 Policies contract: Full-width list + 45% Drawer, Conflict Banner, 
     page.getByRole('heading', { name: 'Fleet Policies' })
   ).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('Policy Conflict Detected:')).toBeVisible();
-  await page.getByRole('button', { name: 'Isolate Conflicted' }).click();
+  await expect(page.getByText('Policy Precedence Override:')).toBeVisible();
+  await page.getByRole('button', { name: 'Isolate Overridden' }).click();
   await page.getByRole('button', { name: 'Show All Policies' }).click();
 
-  // Inspect first policy -> 45% Drawer opens -> no Refresh button -> Conflicts + Release Override
+  // Inspect first policy -> 45% Drawer opens -> no Refresh button -> Overridden + Release Override
   await page.getByText('prod-linux-metrics').click();
   const policyDrawer = page.getByRole('dialog', { name: 'prod-linux-metrics' });
   await expect(policyDrawer).toBeVisible();
@@ -189,7 +189,7 @@ test('Phase 5 Policies contract: Full-width list + 45% Drawer, Conflict Banner, 
   await expect(policyDrawer.getByText('linux-debug-override')).toBeVisible({
     timeout: 15_000,
   });
-  await policyDrawer.getByRole('tab', { name: /Overrides \(1\)/ }).click();
+  await policyDrawer.getByRole('tab', { name: /Manual Locks \(1\)/ }).click();
   await policyDrawer.getByRole('button', { name: 'Release Override' }).click();
   await page
     .getByRole('dialog', { name: 'Release Manual Ownership Lock?' })
@@ -209,7 +209,7 @@ test('Phase 5 Policies contract: Full-width list + 45% Drawer, Conflict Banner, 
   await modal.getByLabel('Policy Name').fill('e2e-linux-prod-policy');
   await modal.getByRole('button', { name: '+env' }).click();
   await modal.getByLabel('Selector value 2').fill('prod');
-  await expect(modal.getByText(/Conflict detected with/)).toBeVisible({
+  await expect(modal.getByText(/Selector overlap with/)).toBeVisible({
     timeout: 15_000,
   });
   await modal.getByText('Prod metrics').click();

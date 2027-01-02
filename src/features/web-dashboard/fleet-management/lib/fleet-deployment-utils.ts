@@ -1,100 +1,99 @@
 import type {
   FleetDeploymentDetail,
   FleetDeploymentSummary,
+  FleetDeploymentSummaryCounts,
   FleetDeploymentTarget,
 } from '@/types/fleet-rollout';
 import { FLEET_SKIP_REASON_LABEL } from './fleet-constants';
 
 export interface FleetDeploymentCounts {
   total: number;
-  effective: number;
-  inProgress: number;
-  pendingOffline: number;
-  failed: number;
+  queued: number;
+  dispatched: number;
   skipped: number;
+  pending: number;
+  converged: number;
+  error: number;
 }
 
 function readSummaryCount(
-  summary: Record<string, number> | undefined,
-  keys: readonly string[]
+  summary: Partial<FleetDeploymentSummaryCounts> | undefined,
+  key: keyof FleetDeploymentSummaryCounts
 ): number | null {
   if (!summary) {
     return null;
   }
-  for (const key of keys) {
-    const val = summary[key];
-    if (typeof val === 'number' && Number.isFinite(val)) {
-      return Math.max(0, Math.trunc(val));
-    }
+  const val = summary[key];
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    return Math.max(0, Math.trunc(val));
   }
   return null;
 }
 
 /**
- * Normalizes aggregate rollout counters from BE `summary`, falling back to
+ * Normalizes aggregate rollout counters from BE V2 `summary`, falling back to
  * tallying `targets` when `summary` is omitted or partial.
  */
 export function extractDeploymentCounts(
-  summary?: Record<string, number>,
+  summary?: Partial<FleetDeploymentSummaryCounts>,
   totalTargets?: number,
   targets?: readonly FleetDeploymentTarget[]
 ): FleetDeploymentCounts {
-  let effective = readSummaryCount(summary, ['effective', 'EFFECTIVE']);
-  let inProgress = readSummaryCount(summary, ['in_progress', 'IN_PROGRESS']);
-  let pendingOffline = readSummaryCount(summary, [
-    'pending_offline',
-    'PENDING_OFFLINE',
-  ]);
-  let failed = readSummaryCount(summary, ['failed', 'FAILED']);
-  let skipped = readSummaryCount(summary, ['skipped', 'SKIPPED']);
+  let queued = readSummaryCount(summary, 'queued');
+  let dispatched = readSummaryCount(summary, 'dispatched');
+  let skipped = readSummaryCount(summary, 'skipped');
+  let pending = readSummaryCount(summary, 'pending');
+  let converged = readSummaryCount(summary, 'converged');
+  let error = readSummaryCount(summary, 'error');
 
   if (targets && targets.length > 0) {
     const counted = {
-      effective: 0,
-      inProgress: 0,
-      pendingOffline: 0,
-      failed: 0,
+      queued: 0,
+      dispatched: 0,
       skipped: 0,
+      pending: 0,
+      converged: 0,
+      error: 0,
     };
     for (const target of targets) {
-      if (target.state === 'EFFECTIVE') counted.effective += 1;
-      else if (target.state === 'IN_PROGRESS') counted.inProgress += 1;
-      else if (target.state === 'PENDING_OFFLINE') counted.pendingOffline += 1;
-      else if (target.state === 'FAILED') counted.failed += 1;
+      if (target.state === 'QUEUED') counted.queued += 1;
+      else if (target.state === 'DISPATCHED') counted.dispatched += 1;
       else if (target.state === 'SKIPPED') counted.skipped += 1;
+
+      if (target.assignment_state === 'PENDING') counted.pending += 1;
+      else if (target.assignment_state === 'CONVERGED') counted.converged += 1;
+      else if (target.assignment_state === 'ERROR') counted.error += 1;
     }
-    effective ??= counted.effective;
-    inProgress ??= counted.inProgress;
-    pendingOffline ??= counted.pendingOffline;
-    failed ??= counted.failed;
+    queued ??= counted.queued;
+    dispatched ??= counted.dispatched;
     skipped ??= counted.skipped;
+    pending ??= counted.pending;
+    converged ??= counted.converged;
+    error ??= counted.error;
   }
 
-  const resolvedEffective = effective ?? 0;
-  const resolvedInProgress = inProgress ?? 0;
-  const resolvedPendingOffline = pendingOffline ?? 0;
-  const resolvedFailed = failed ?? 0;
+  const resolvedQueued = queued ?? 0;
+  const resolvedDispatched = dispatched ?? 0;
   const resolvedSkipped = skipped ?? 0;
+  const resolvedPending = pending ?? 0;
+  const resolvedConverged = converged ?? 0;
+  const resolvedError = error ?? 0;
 
-  const summed =
-    resolvedEffective +
-    resolvedInProgress +
-    resolvedPendingOffline +
-    resolvedFailed +
-    resolvedSkipped;
-  const summaryTotal = readSummaryCount(summary, ['total', 'TOTAL']);
+  const summedDelivery = resolvedQueued + resolvedDispatched + resolvedSkipped;
+  const summaryTotal = readSummaryCount(summary, 'total');
   const total = Math.max(
     summaryTotal ?? totalTargets ?? targets?.length ?? 0,
-    summed
+    summedDelivery
   );
 
   return {
     total,
-    effective: resolvedEffective,
-    inProgress: resolvedInProgress,
-    pendingOffline: resolvedPendingOffline,
-    failed: resolvedFailed,
+    queued: resolvedQueued,
+    dispatched: resolvedDispatched,
     skipped: resolvedSkipped,
+    pending: resolvedPending,
+    converged: resolvedConverged,
+    error: resolvedError,
   };
 }
 
@@ -102,16 +101,137 @@ export function isDeploymentInProgress(status?: string | null): boolean {
   return status === 'IN_PROGRESS';
 }
 
-export function canRollbackDeploymentTarget(
-  target: FleetDeploymentTarget
-): boolean {
+/**
+ * Returns the trailing 8 characters of a deployment/revision ID so sequential
+ * or prefix-shared UUIDs remain visually distinct in tables.
+ */
+export function formatShortDeploymentId(id: string): string {
+  const trimmed = id.trim();
+  if (trimmed.length <= 8) {
+    return trimmed;
+  }
+  return trimmed.slice(-8);
+}
+
+export function canResumeDeployment(status?: string | null): boolean {
+  return status === 'PAUSED';
+}
+
+export function canCancelDeployment(status?: string | null): boolean {
   return (
-    Boolean(target.previous_revision_id) &&
-    (target.state === 'EFFECTIVE' || target.state === 'FAILED')
+    status === 'SCHEDULED' || status === 'PAUSED' || status === 'IN_PROGRESS'
   );
 }
 
-export function formatSkipReason(reason?: string): string {
+/**
+ * Converts backend 0-based `current_wave` to 1-based operator display (e.g. `1/2`).
+ */
+export function formatDeploymentWave(
+  currentWave?: number | null,
+  totalWaves?: number | null
+): string | null {
+  if (
+    typeof totalWaves !== 'number' ||
+    !Number.isFinite(totalWaves) ||
+    totalWaves <= 0
+  ) {
+    return null;
+  }
+  const safeTotal = Math.trunc(totalWaves);
+  const zeroBased =
+    typeof currentWave === 'number' && Number.isFinite(currentWave)
+      ? Math.max(0, Math.trunc(currentWave))
+      : 0;
+  const displayWave = Math.min(zeroBased + 1, safeTotal);
+  return `${displayWave}/${safeTotal}`;
+}
+
+export function formatDeploymentStrategy(
+  deployment: Pick<
+    FleetDeploymentSummary,
+    'strategy' | 'canary_percent' | 'current_wave' | 'total_waves'
+  >
+): string {
+  const strategy = deployment.strategy ?? 'immediate';
+  if (strategy === 'canary') {
+    return typeof deployment.canary_percent === 'number' &&
+      deployment.canary_percent > 0
+      ? `Canary (${deployment.canary_percent}%)`
+      : 'Canary';
+  }
+  if (strategy === 'rolling') {
+    const wave = formatDeploymentWave(
+      deployment.current_wave,
+      deployment.total_waves
+    );
+    return wave ? `Rolling (Wave ${wave})` : 'Rolling';
+  }
+  return 'Immediate';
+}
+
+export interface RolloutProgressSegments {
+  total: number;
+  converged: number;
+  error: number;
+  skipped: number;
+  inFlight: number;
+  convergedPct: number;
+  errorPct: number;
+  skippedPct: number;
+  inFlightPct: number;
+}
+
+/**
+ * Computes percentage widths for the segmented rollout progress bar, clamping
+ * overflow proportionally if individual counters ever exceed `total`.
+ */
+export function computeRolloutProgressSegments(
+  counts: FleetDeploymentCounts
+): RolloutProgressSegments {
+  const total = Math.max(0, counts.total);
+  const converged = Math.max(0, counts.converged);
+  const error = Math.max(0, counts.error);
+  const skipped = Math.max(0, counts.skipped);
+  const inFlight = Math.max(0, counts.pending + counts.queued);
+
+  if (total <= 0) {
+    return {
+      total: 0,
+      converged,
+      error,
+      skipped,
+      inFlight,
+      convergedPct: 0,
+      errorPct: 0,
+      skippedPct: 0,
+      inFlightPct: 0,
+    };
+  }
+
+  const denominator = Math.max(total, converged + error + skipped + inFlight);
+  return {
+    total,
+    converged,
+    error,
+    skipped,
+    inFlight,
+    convergedPct: (converged / denominator) * 100,
+    errorPct: (error / denominator) * 100,
+    skippedPct: (skipped / denominator) * 100,
+    inFlightPct: (inFlight / denominator) * 100,
+  };
+}
+
+export function canRollbackDeploymentTarget(
+  target: FleetDeploymentTarget
+): boolean {
+  if (typeof target.can_rollback === 'boolean') {
+    return target.can_rollback;
+  }
+  return Boolean(target.previous_revision_id) && target.state === 'DISPATCHED';
+}
+
+export function formatSkipReason(reason?: string | null): string {
   if (!reason) {
     return 'Skipped';
   }
@@ -129,12 +249,26 @@ export function formatSkipReason(reason?: string): string {
 export function toDeploymentSummaryRow(
   detail: FleetDeploymentDetail
 ): FleetDeploymentSummary {
+  const counts = extractDeploymentCounts(
+    detail.summary,
+    detail.targets?.length,
+    detail.targets
+  );
   return {
     deployment_id: detail.deployment_id,
+    config_id: detail.config_id,
     revision_id: detail.revision_id,
+    revision_version: detail.revision_version,
     revision_hash: detail.revision_hash,
     force_override: detail.force_override,
-    total_targets: detail.targets.length,
+    strategy: detail.strategy,
+    canary_percent: detail.canary_percent,
+    scheduled_at: detail.scheduled_at,
+    current_wave: detail.current_wave,
+    total_waves: detail.total_waves,
+    auto_rollback: detail.auto_rollback,
+    paused_reason: detail.paused_reason,
+    total_targets: counts.total,
     status: detail.status,
     summary: detail.summary,
     created_by: detail.created_by,

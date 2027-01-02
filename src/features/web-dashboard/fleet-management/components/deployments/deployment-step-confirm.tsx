@@ -5,6 +5,10 @@ import { AlertTriangle, FileCode2, ShieldCheck } from 'lucide-react';
 import CopyableUserId from '@/components/common/copyable-user-id';
 import { DetailSection } from '@/components/common/detail-section';
 import type { FleetRevision } from '@/types/fleet-config';
+import {
+  DeploymentStrategySection,
+  type DeploymentStrategyValues,
+} from './deployment-strategy-section';
 import type { PreflightStats } from './hooks/use-deployment-preflight';
 
 interface DeploymentStepConfirmProps {
@@ -17,6 +21,8 @@ interface DeploymentStepConfirmProps {
   forceOverride: boolean;
   confirmPhrase: string;
   onChangeConfirmPhrase: (_next: string) => void;
+  strategyValues: DeploymentStrategyValues;
+  onChangeStrategyValues: (_patch: Partial<DeploymentStrategyValues>) => void;
   errorMessage: string | null;
 }
 
@@ -30,6 +36,8 @@ export function DeploymentStepConfirm({
   forceOverride,
   confirmPhrase,
   onChangeConfirmPhrase,
+  strategyValues,
+  onChangeStrategyValues,
   errorMessage,
 }: DeploymentStepConfirmProps) {
   const inputId = useId();
@@ -129,6 +137,11 @@ export function DeploymentStepConfirm({
           </dl>
         </DetailSection>
       </div>
+
+      <DeploymentStrategySection
+        values={strategyValues}
+        onChange={onChangeStrategyValues}
+      />
 
       {requiresTypedConfirm ? (
         <div className="space-y-2.5 rounded-lg border border-critical/40 bg-critical/10 p-4">

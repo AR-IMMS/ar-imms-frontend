@@ -6,8 +6,6 @@ import type { FleetPreservedRawBlocks } from '../lib/fleet-composer-yaml-sync';
 
 export interface EnrollModalState {
   isOpen: boolean;
-  prefillNodeId?: string;
-  targetAgentId?: string;
 }
 
 export interface RawYamlModalState {
@@ -28,7 +26,6 @@ export interface ComposerModalState {
 
 export interface SessionFleetInvitation {
   invitation_id: string;
-  operation_id?: string;
   invitation_token?: string;
   node_id: string;
   node_name?: string;
@@ -40,8 +37,9 @@ export interface SessionFleetInvitation {
 
 export interface ActiveFleetOperation {
   operationId: string;
-  type: 'RESTART' | 'UNLINK';
+  type: 'RESTART' | 'BINARY_UPGRADE';
   agentId: string;
+  targetVersion?: string;
 }
 
 interface FleetStoreState {
@@ -54,14 +52,15 @@ interface FleetStoreState {
   clearBulkAgentIds: () => void;
 
   enrollModalState: EnrollModalState;
-  openEnrollModal: (_opts?: {
-    prefillNodeId?: string;
-    targetAgentId?: string;
-  }) => void;
+  openEnrollModal: () => void;
   closeEnrollModal: () => void;
 
   sessionInvitations: SessionFleetInvitation[];
   addSessionInvitation: (_item: SessionFleetInvitation) => void;
+  updateSessionInvitationStatus: (
+    _invitationId: string,
+    _status: string
+  ) => void;
 
   activeOperation: ActiveFleetOperation | null;
   setActiveOperation: (_op: ActiveFleetOperation | null) => void;
@@ -111,14 +110,7 @@ export const useFleetStore = create<FleetStoreState>((set) => ({
   clearBulkAgentIds: () => set({ selectedBulkAgentIds: [] }),
 
   enrollModalState: { isOpen: false },
-  openEnrollModal: (opts) =>
-    set({
-      enrollModalState: {
-        isOpen: true,
-        ...(opts?.prefillNodeId ? { prefillNodeId: opts.prefillNodeId } : {}),
-        ...(opts?.targetAgentId ? { targetAgentId: opts.targetAgentId } : {}),
-      },
-    }),
+  openEnrollModal: () => set({ enrollModalState: { isOpen: true } }),
   closeEnrollModal: () => set({ enrollModalState: { isOpen: false } }),
 
   sessionInvitations: [],
@@ -130,6 +122,12 @@ export const useFleetStore = create<FleetStoreState>((set) => ({
           (existing) => existing.invitation_id !== item.invitation_id
         ),
       ].slice(0, MAX_SESSION_INVITATIONS),
+    })),
+  updateSessionInvitationStatus: (invitationId, status) =>
+    set((state) => ({
+      sessionInvitations: state.sessionInvitations.map((item) =>
+        item.invitation_id === invitationId ? { ...item, status } : item
+      ),
     })),
 
   activeOperation: null,

@@ -69,38 +69,39 @@ export default function PolicyWorkspaceView() {
           </p>
         ) : (
           <>
-            {workspace.conflictedPolicyCount > 0 ? (
+            {workspace.overriddenPolicyCount > 0 ? (
               <div
                 role="alert"
-                className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-lg border border-critical/40 bg-critical/10 px-4 py-2.5 text-xs"
+                className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-lg border border-amber/40 bg-amber/10 px-4 py-2.5 text-xs"
               >
-                <div className="flex items-center gap-2 text-critical">
+                <div className="flex items-center gap-2 text-amber">
                   <AlertTriangle
                     className="size-4 shrink-0"
                     aria-hidden="true"
                   />
                   <span className="font-semibold">
-                    Policy Conflict Detected:
+                    Policy Precedence Override:
                   </span>
                   <span className="text-foreground">
-                    {workspace.conflictedPolicyCount}{' '}
-                    {workspace.conflictedPolicyCount === 1
+                    {workspace.overriddenPolicyCount}{' '}
+                    {workspace.overriddenPolicyCount === 1
                       ? 'policy has'
                       : 'policies have'}{' '}
-                    overlapping selectors ({workspace.totalConflictCount}{' '}
-                    conflicted agent assignments failing safely to CONFLICT).
+                    selectors outranked by a higher-precedence policy (
+                    {workspace.totalOverriddenWarningCount} overridden agent
+                    assignments).
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() =>
-                    workspace.setConflictsOnly(!workspace.conflictsOnly)
+                    workspace.setOverriddenOnly(!workspace.overriddenOnly)
                   }
-                  className="inline-flex h-8 cursor-pointer items-center rounded-md border border-critical/40 bg-surface-1 px-3 font-semibold text-critical transition-colors hover:bg-critical/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex h-8 cursor-pointer items-center rounded-md border border-amber/40 bg-surface-1 px-3 font-semibold text-amber transition-colors hover:bg-amber/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  {workspace.conflictsOnly
+                  {workspace.overriddenOnly
                     ? 'Show All Policies'
-                    : 'Isolate Conflicted'}
+                    : 'Isolate Overridden'}
                 </button>
               </div>
             ) : null}
@@ -108,14 +109,14 @@ export default function PolicyWorkspaceView() {
             <PolicyWorkspaceFilters
               searchValue={workspace.searchValue}
               enabledFilter={workspace.enabledFilter}
-              conflictsOnly={workspace.conflictsOnly}
+              overriddenOnly={workspace.overriddenOnly}
               onSearchChange={workspace.setSearchValue}
               onEnabledFilterChange={(next) => {
                 setSelectedPolicyId(null);
                 workspace.setEnabledFilter(next);
                 workspace.pagination.reset();
               }}
-              onConflictsOnlyChange={workspace.setConflictsOnly}
+              onOverriddenOnlyChange={workspace.setOverriddenOnly}
             />
 
             {workspace.toggleError ? (
@@ -187,7 +188,6 @@ export default function PolicyWorkspaceView() {
         <PolicyInspectorPanel
           key={selectedPolicyId}
           policyId={selectedPolicyId}
-          allSummaryItems={workspace.allPolicies}
           canManagePolicies={canManagePolicies}
           canExecuteRollout={canExecuteRollout}
           hasExternalModalOpen={Boolean(formTarget || deleteTarget)}

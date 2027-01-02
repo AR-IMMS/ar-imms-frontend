@@ -14,16 +14,12 @@ import {
   useRackListQuery,
   useRackQuery,
 } from '@/hooks/asset/use-asset-queries';
-import { isApiError } from '@/lib/utils/parseProblemResponse';
 import type { AssetApiAsset } from '@/types/assets';
-import { useNodeActivePendingOp } from '../../hooks/useActivePendingOps';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import {
   ASSET_PAGE_SIZE_MAX,
   RACK_DEFAULT_U_CAPACITY,
 } from '../../lib/constant';
-import { isNodeLifecyclePendingError } from '../../lib/utils/etag';
-import { NodePendingOperationBanner } from '../panel/node-pending-operation-banner';
 import { NodeSlotGrid } from './node-slot-grid';
 
 export default function SelectNodeSlotModal() {
@@ -55,10 +51,6 @@ function SlotSelectionForm({
   const setConfirmMoveModalState = useAssetStore(
     (s) => s.setConfirmMoveModalState
   );
-  const setPendingLifecycleOpsOpen = useAssetStore(
-    (s) => s.setPendingLifecycleOpsOpen
-  );
-  const { pendingOp } = useNodeActivePendingOp(nodeId, Boolean(nodeId));
 
   const placeAsset = usePlaceAssetMutation();
   const moveAsset = useMoveAssetPlacementMutation();
@@ -116,18 +108,11 @@ function SlotSelectionForm({
   };
 
   const handleNext = () => {
-    if (pendingOp) {
-      toast.warning(
-        'This node has a pending Fleet gate operation. Resolve it in Pending Ops first.'
-      );
-      return;
-    }
     if (!effectiveRackId || selectedSlot === null) {
       toast.error('Select a target rack and U-position slot.');
       return;
     }
 
-    const unretireKey = crypto.randomUUID();
     const label = asset?.name ?? 'node';
     handleClose();
     setConfirmMoveModalState({
@@ -144,37 +129,17 @@ function SlotSelectionForm({
       },
       onConfirm: async () => {
         const payload = { rack_id: effectiveRackId, u_position: selectedSlot };
-        try {
-          if (isRetiredNode) {
-            await unretireAsset.mutateAsync({
-              assetId: nodeId,
-              idempotencyKey: unretireKey,
-            });
-          }
-          if (isAlreadyPlaced) {
-            await moveAsset.mutateAsync({ assetId: nodeId, payload });
-            toast.success(`Moved ${label} to ${rackName} (U${selectedSlot}).`);
-          } else {
-            await placeAsset.mutateAsync({ assetId: nodeId, payload });
-            toast.success(
-              `${isRetiredNode ? 'Restored and placed' : 'Placed'} ${label} in ${rackName} (U${selectedSlot}).`
-            );
-          }
-        } catch (error) {
-          if (isNodeLifecyclePendingError(error)) {
-            const opId = isApiError(error) ? error.operationId : undefined;
-            toast.warning(
-              `Operation is pending in Fleet gate${opId ? ` (Operation ID: ${opId})` : ''}. Retry it from Pending Ops.`,
-              {
-                action: {
-                  label: 'Open Pending Ops',
-                  onClick: () => setPendingLifecycleOpsOpen(true),
-                },
-              }
-            );
-            return;
-          }
-          throw error;
+        if (isRetiredNode) {
+          await unretireAsset.mutateAsync({ assetId: nodeId });
+        }
+        if (isAlreadyPlaced) {
+          await moveAsset.mutateAsync({ assetId: nodeId, payload });
+          toast.success(`Moved ${label} to ${rackName} (U${selectedSlot}).`);
+        } else {
+          await placeAsset.mutateAsync({ assetId: nodeId, payload });
+          toast.success(
+            `${isRetiredNode ? 'Restored and placed' : 'Placed'} ${label} in ${rackName} (U${selectedSlot}).`
+          );
         }
       },
     });
@@ -183,23 +148,12 @@ function SlotSelectionForm({
   return (
     <ModalLayout
       onClose={handleClose}
-      eyebrow="NODE PLACEMENT // SELECT TARGET SLOT"
-      title={`Node: ${asset?.name ?? nodeId}`}
+      title={`Place ${asset?.name ?? nodeId}`}
       isPending={isLoading}
       maxWidth="max-w-2xl"
     >
       <div className="flex max-h-[75vh] flex-col justify-between gap-4 p-6">
         <div className="custom-scrollbar space-y-4 overflow-y-auto pr-1">
-          {pendingOp && (
-            <NodePendingOperationBanner
-              operation={pendingOp}
-              onOpenPendingOps={() => {
-                handleClose();
-                setPendingLifecycleOpsOpen(true);
-              }}
-            />
-          )}
-
           <div className="space-y-1.5">
             <label
               htmlFor="target-rack-select"
@@ -210,11 +164,7 @@ function SlotSelectionForm({
             <select
               id="target-rack-select"
               value={effectiveRackId}
-              disabled={
-                Boolean(pendingOp) ||
-                racksQuery.isLoading ||
-                placedRacks.length === 0
-              }
+              disabled={racksQuery.isLoading || placedRacks.length === 0}
               onChange={(e) => {
                 setSelectedRackId(e.target.value);
                 setSelectedSlot(null);
@@ -255,7 +205,7 @@ function SlotSelectionForm({
               nodeId={nodeId}
               occupiedMap={occupiedMap}
               selectedSlot={selectedSlot}
-              disabled={Boolean(pendingOp)}
+              disabled={false}
               onSelectSlot={setSelectedSlot}
             />
           )}
@@ -271,12 +221,7 @@ function SlotSelectionForm({
           </button>
           <button
             type="button"
-            disabled={
-              Boolean(pendingOp) ||
-              !effectiveRackId ||
-              selectedSlot === null ||
-              isLoading
-            }
+            disabled={!effectiveRackId || selectedSlot === null || isLoading}
             onClick={handleNext}
             className="min-h-9 rounded-lg bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >

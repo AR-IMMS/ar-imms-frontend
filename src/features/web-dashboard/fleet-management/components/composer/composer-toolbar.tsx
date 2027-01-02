@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode, RefObject } from 'react';
+import type { ReactNode } from 'react';
 import { CheckCheck, FileCode2, LayoutTemplate, Save } from 'lucide-react';
 
 export type ComposerMode = 'graph' | 'form';
@@ -18,8 +18,7 @@ interface ComposerToolbarProps {
   isValidating: boolean;
   isSaving: boolean;
   saveLabel?: string;
-  templateContainerRef: RefObject<HTMLDivElement | null>;
-  templatePanel: ReactNode;
+  templatePanel?: ReactNode;
   onDescriptionChange: (_value: string) => void;
   onModeChange: (_mode: ComposerMode) => void;
   onToggleTemplates: () => void;
@@ -39,7 +38,6 @@ export function ComposerToolbar({
   isValidating,
   isSaving,
   saveLabel = 'Save Revision',
-  templateContainerRef,
   templatePanel,
   onDescriptionChange,
   onModeChange,
@@ -59,7 +57,7 @@ export function ComposerToolbar({
         className="h-8 min-w-48 flex-1 rounded-md border border-input bg-background px-2.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
 
-      <div ref={templateContainerRef} className="relative">
+      <div className="relative">
         <button
           type="button"
           onClick={onToggleTemplates}
@@ -69,7 +67,7 @@ export function ComposerToolbar({
             className="size-3.5 text-primary"
             aria-hidden="true"
           />
-          <span>Starter Templates</span>
+          <span>Stack Builder</span>
         </button>
         {templatePanel}
       </div>

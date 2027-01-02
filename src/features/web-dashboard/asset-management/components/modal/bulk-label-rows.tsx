@@ -37,11 +37,19 @@ export function BulkRackRow({
           aria-hidden="true"
         />
         <div className="min-w-0 flex-1">
-          <div className="truncate font-mono text-xs font-semibold text-foreground">
-            {rack.name}
+          <div className="flex items-center gap-1.5">
+            <span
+              className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-xs font-medium ${rack.current_location ? 'border-green-500 bg-green-500/10 text-green-500' : 'border-border bg-surface-1 text-muted-foreground'}`}
+            >
+              {rack.current_location ? 'ACTIVE' : 'ARCHIVED'}
+            </span>
+            <div className="truncate font-mono text-xs font-semibold text-foreground">
+              {rack.name}
+            </div>
           </div>
           <div className="truncate font-mono text-xs tabular-nums text-muted-foreground">
-            {rack.u_capacity}U · {rack.location_label ?? 'Unplaced'}
+            {rack.u_capacity}U{' '}
+            {rack.current_location ? '· ' + rack.location_label : ''}
           </div>
         </div>
       </label>
@@ -108,21 +116,20 @@ export function BulkNodeRow({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <span
-              className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-xs font-medium ${ASSET_LIFECYCLE_COLOR[node.lifecycle_state]}`}
+              className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-xs font-medium ${node.current_placement || node.lifecycle_state === 'RETIRED' ? ASSET_LIFECYCLE_COLOR[node.lifecycle_state] : 'border-border bg-surface-1 text-muted-foreground'}`}
             >
-              {node.lifecycle_state}
+              {node.current_placement || node.lifecycle_state === 'RETIRED'
+                ? node.lifecycle_state
+                : 'ARCHIVED'}
             </span>
             <span className="truncate font-mono text-xs font-semibold text-foreground">
               {node.name}
             </span>
           </div>
           <div className="truncate font-mono text-xs tabular-nums text-muted-foreground">
-            {node.current_placement
-              ? `Placed · U${node.current_placement.u_position}`
-              : 'Unplaced'}
             {node.manufacturer_serial_number
-              ? ` · SN ${node.manufacturer_serial_number}`
-              : ''}
+              ? `SN ${node.manufacturer_serial_number}`
+              : 'SN N/A'}
           </div>
         </div>
       </label>

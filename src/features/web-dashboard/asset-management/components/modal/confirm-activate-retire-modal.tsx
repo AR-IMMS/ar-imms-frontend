@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AlertTriangle, RotateCcw, Unlink } from 'lucide-react';
 import { toast } from 'sonner';
 import ModalLayout from '@/components/layout/modal-layout';
@@ -12,22 +12,20 @@ import {
   useUnretireAssetMutation,
   useUnretireRackApiMutation,
 } from '@/hooks/asset/use-asset-mutations';
+import { useAssetListQuery } from '@/hooks/asset/use-asset-queries';
 import { useUnretireRoomMutation } from '@/hooks/asset/use-asset-topology-mutations';
 import { isApiError } from '@/lib/utils/parseProblemResponse';
 import { useAssetStore } from '../../hooks/useAssetStore';
 import { resolveRoomEtag } from '../../hooks/useRoomMapWithEtag';
-import {
-  handleRoomLayoutConflict,
-  isNodeLifecyclePendingError,
-} from '../../lib/utils/etag';
+import { ASSET_PAGE_SIZE_MAX } from '../../lib/constant';
+import { unmapAllAssetsInRack } from '../../lib/utils/batch-topology-detach';
+import { handleRoomLayoutConflict } from '../../lib/utils/etag';
 import { getLifecycleCopy } from './lifecycle-modal-copy';
+import { AttachedNodesList } from './purge-attached-list';
 
 export default function ConfirmRetireModal() {
   const lifecycleModalState = useAssetStore((s) => s.lifecycleModalState);
   const setLifecycleModalState = useAssetStore((s) => s.setLifecycleModalState);
-  const setPendingLifecycleOpsOpen = useAssetStore(
-    (s) => s.setPendingLifecycleOpsOpen
-  );
   const setSelectedRoomId = useAssetStore((s) => s.setSelectedRoomId);
   const setActivePanelType = useAssetStore((s) => s.setActivePanelType);
   const setIsUnmappedDrawerOpen = useAssetStore(
@@ -42,11 +40,26 @@ export default function ConfirmRetireModal() {
   const unretireAsset = useUnretireAssetMutation();
   const unretireRoom = useUnretireRoomMutation();
   const [isExecuting, setIsExecuting] = useState(false);
-  const keysRef = useRef<{
-    scope: string;
-    primary: string;
-    retire: string;
-  } | null>(null);
+  const [progressText, setProgressText] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const isRetireRack = lifecycleModalState?.action === 'retire-rack';
+  const rackAssetsQuery = useAssetListQuery(
+    {
+      rack_id: lifecycleModalState?.entityId ?? '',
+      page_size: ASSET_PAGE_SIZE_MAX,
+    },
+    Boolean(isRetireRack && lifecycleModalState?.entityId)
+  );
+
+  const mountedNodes = useMemo(() => {
+    if (!isRetireRack) return [];
+    return [...(rackAssetsQuery.data?.data ?? [])].sort(
+      (a, b) =>
+        (b.current_placement?.u_position ?? 0) -
+        (a.current_placement?.u_position ?? 0)
+    );
+  }, [isRetireRack, rackAssetsQuery.data]);
 
   if (!lifecycleModalState) return null;
 
@@ -57,29 +70,10 @@ export default function ConfirmRetireModal() {
     displayName,
     isPlaced,
     placedNodeCount,
+    hasBoundAgent,
     roomId,
     siteId,
   } = lifecycleModalState;
-  const scopeKey = `${entityId}:${action}`;
-  const getStableKeys = () => {
-    if (keysRef.current?.scope !== scopeKey) {
-      keysRef.current = {
-        scope: scopeKey,
-        primary: crypto.randomUUID(),
-        retire: crypto.randomUUID(),
-      };
-    }
-    return keysRef.current;
-  };
-  const showPendingToast = (message: string, error: unknown) => {
-    const opId = isApiError(error) ? error.operationId : undefined;
-    toast.warning(opId ? `${message} (Operation ID: ${opId})` : message, {
-      action: {
-        label: 'Open Pending Ops',
-        onClick: () => setPendingLifecycleOpsOpen(true),
-      },
-    });
-  };
   const isPending =
     isExecuting ||
     unplaceRack.isPending ||
@@ -90,31 +84,71 @@ export default function ConfirmRetireModal() {
     unretireAsset.isPending ||
     unretireRoom.isPending;
 
+  const effectiveNodeCount = isRetireRack
+    ? rackAssetsQuery.data
+      ? mountedNodes.length
+      : (placedNodeCount ?? 0)
+    : 0;
   const isNodeBlocked = action === 'retire-node' && isPlaced === true;
-  const hasNodesInRack = action === 'retire-rack' && (placedNodeCount ?? 0) > 0;
+  const hasNodesInRack = isRetireRack && effectiveNodeCount > 0;
   const isRackUnplaceNeeded =
-    action === 'retire-rack' && isPlaced === true && !hasNodesInRack;
-  const copy = getLifecycleCopy(action, { isPlaced, placedNodeCount });
+    isRetireRack && isPlaced === true && !hasNodesInRack;
+  const copy = getLifecycleCopy(action, {
+    isPlaced,
+    placedNodeCount: effectiveNodeCount,
+    hasBoundAgent,
+  });
 
   const handleClose = () => {
     if (isPending) return;
-    keysRef.current = null;
+    setErrorMessage(null);
+    setProgressText(null);
     setLifecycleModalState(null);
   };
 
-  const handlePrimaryConfirm = async () => {
-    if (isPending || isNodeBlocked || hasNodesInRack || isRackUnplaceNeeded)
-      return;
+  const handleConfirm = async () => {
+    if (isPending || (isRetireRack && rackAssetsQuery.isLoading)) return;
     setIsExecuting(true);
+    setErrorMessage(null);
     try {
-      if (action === 'unplace-rack') {
+      if (isRetireRack && (hasNodesInRack || isRackUnplaceNeeded)) {
+        if (mountedNodes.length > 0) {
+          await unmapAllAssetsInRack({
+            assets: mountedNodes,
+            unmapAsset: unmapAsset.mutateAsync,
+            onProgress: setProgressText,
+          });
+        }
+        if (isPlaced) {
+          setProgressText('Unplacing rack…');
+          const etag = roomId ? await resolveRoomEtag(roomId) : undefined;
+          await unplaceRack.mutateAsync({
+            rackId: entityId,
+            etag,
+            roomId: roomId ?? undefined,
+          });
+        }
+        setProgressText('Retiring rack…');
+        await retireRack.mutateAsync(entityId);
+        toast.success(
+          mountedNodes.length > 0
+            ? `Unmapped ${mountedNodes.length} node(s) and retired rack "${displayName}".`
+            : `Rack "${displayName}" unplaced and retired.`
+        );
+      } else if (isNodeBlocked) {
+        setProgressText('Unmapping node…');
+        await unmapAsset.mutateAsync({ assetId: entityId });
+        setProgressText('Retiring node…');
+        await retireAsset.mutateAsync({ assetId: entityId });
+        toast.success(`Node "${displayName}" unmapped and retired.`);
+      } else if (action === 'unplace-rack') {
         const etag = roomId ? await resolveRoomEtag(roomId) : undefined;
         await unplaceRack.mutateAsync({
           rackId: entityId,
           etag,
           roomId: roomId ?? undefined,
         });
-        toast.success(`Rack "${displayName}" unplaced and moved to Unmapped.`);
+        toast.success(`Rack "${displayName}" unplaced to Archived Store.`);
       } else if (action === 'retire-rack') {
         await retireRack.mutateAsync(entityId);
         toast.success(`Rack "${displayName}" retired.`);
@@ -122,22 +156,13 @@ export default function ConfirmRetireModal() {
         await unretireRack.mutateAsync(entityId);
         toast.success(`Rack "${displayName}" restored to ACTIVE.`);
       } else if (action === 'unmap-node') {
-        await unmapAsset.mutateAsync({
-          assetId: entityId,
-          idempotencyKey: getStableKeys().primary,
-        });
-        toast.success(`Node "${displayName}" unmapped to Unmapped.`);
+        await unmapAsset.mutateAsync({ assetId: entityId });
+        toast.success(`Node "${displayName}" unmapped to Archived Store.`);
       } else if (action === 'retire-node') {
-        await retireAsset.mutateAsync({
-          assetId: entityId,
-          idempotencyKey: getStableKeys().retire,
-        });
+        await retireAsset.mutateAsync({ assetId: entityId });
         toast.success(`Node "${displayName}" retired.`);
       } else if (action === 'unretire-node') {
-        await unretireAsset.mutateAsync({
-          assetId: entityId,
-          idempotencyKey: getStableKeys().primary,
-        });
+        await unretireAsset.mutateAsync({ assetId: entityId });
         toast.success(`Node "${displayName}" restored to ACTIVE.`);
       } else if (action === 'unretire-room') {
         await unretireRoom.mutateAsync(entityId);
@@ -146,77 +171,22 @@ export default function ConfirmRetireModal() {
         setSelectedRoomId(entityId, siteId ?? undefined);
         setActivePanelType('room');
       }
-      keysRef.current = null;
       setLifecycleModalState(null);
     } catch (error) {
-      if (action === 'unplace-rack') {
+      if (action === 'unplace-rack' || isRetireRack) {
         handleRoomLayoutConflict(error, [roomId]);
-      } else if (isNodeLifecyclePendingError(error)) {
-        showPendingToast(
-          'Operation is pending in Fleet gate. Retry it from Pending Ops.',
-          error
-        );
-        keysRef.current = null;
-        setLifecycleModalState(null);
       }
+      if (isRetireRack) {
+        void rackAssetsQuery.refetch();
+      }
+      setErrorMessage(
+        isApiError(error)
+          ? (error.detail ?? error.message)
+          : 'Could not complete lifecycle action.'
+      );
     } finally {
       setIsExecuting(false);
-    }
-  };
-
-  const handleUnmapOrUnplaceAndRetire = async () => {
-    if (isPending || (!isNodeBlocked && !isRackUnplaceNeeded)) return;
-    setIsExecuting(true);
-    let detached = false;
-    try {
-      if (isRackUnplaceNeeded) {
-        const etag = roomId ? await resolveRoomEtag(roomId) : undefined;
-        await unplaceRack.mutateAsync({
-          rackId: entityId,
-          etag,
-          roomId: roomId ?? undefined,
-        });
-        detached = true;
-        await retireRack.mutateAsync(entityId);
-        toast.success(`Rack "${displayName}" unplaced and retired.`);
-        keysRef.current = null;
-        setLifecycleModalState(null);
-        return;
-      }
-
-      const keys = getStableKeys();
-      await unmapAsset.mutateAsync({
-        assetId: entityId,
-        idempotencyKey: keys.primary,
-      });
-      detached = true;
-      await retireAsset.mutateAsync({
-        assetId: entityId,
-        idempotencyKey: keys.retire,
-      });
-      toast.success(`Node "${displayName}" unmapped and retired.`);
-      keysRef.current = null;
-      setLifecycleModalState(null);
-    } catch (error) {
-      if (isRackUnplaceNeeded) {
-        if (!detached) handleRoomLayoutConflict(error, [roomId]);
-        if (detached) {
-          setLifecycleModalState({ ...lifecycleModalState, isPlaced: false });
-        }
-      } else if (isNodeLifecyclePendingError(error)) {
-        showPendingToast(
-          detached
-            ? 'Node was unmapped, but retirement is pending in Pending Ops.'
-            : 'Unmap is pending in Fleet gate. Retry it from Pending Ops before retiring.',
-          error
-        );
-        keysRef.current = null;
-        setLifecycleModalState(null);
-      } else if (detached) {
-        setLifecycleModalState({ ...lifecycleModalState, isPlaced: false });
-      }
-    } finally {
-      setIsExecuting(false);
+      setProgressText(null);
     }
   };
 
@@ -234,16 +204,22 @@ export default function ConfirmRetireModal() {
       : copy.tone === 'restore'
         ? 'text-neon-green'
         : 'text-amber';
+  const confirmLabel = hasNodesInRack
+    ? 'Unplace all & Retire'
+    : isRackUnplaceNeeded
+      ? 'Unplace & Retire'
+      : isNodeBlocked
+        ? 'Unmap & Retire'
+        : copy.confirmLabel;
 
   return (
     <ModalLayout
       onClose={handleClose}
-      eyebrow="ASSET LIFECYCLE ACTION"
       title={`${titlePrefix}: ${displayName}`}
       isPending={isPending}
       maxWidth="max-w-md"
     >
-      <div className="space-y-5 p-6">
+      <div className="space-y-4 p-6">
         <div
           className={`flex items-start gap-3 rounded-lg border p-4 ${boxTone}`}
         >
@@ -275,10 +251,21 @@ export default function ConfirmRetireModal() {
           </div>
         </div>
 
+        {hasNodesInRack ? <AttachedNodesList nodes={mountedNodes} /> : null}
+
+        {errorMessage ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-critical/40 bg-critical/10 px-3.5 py-2.5 text-xs leading-relaxed text-critical"
+          >
+            {errorMessage}
+          </div>
+        ) : null}
+
         <dl className="divide-y divide-border rounded-lg border border-border bg-surface-1 text-xs">
           <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
             <dt className="text-muted-foreground">Target ID</dt>
-            <dd className="max-w-60 truncate font-semibold text-foreground">
+            <dd className="max-w-60 truncate font-mono font-semibold text-foreground">
               {entityId}
             </dd>
           </div>
@@ -288,48 +275,29 @@ export default function ConfirmRetireModal() {
           </div>
         </dl>
 
-        <div className="flex flex-wrap items-center justify-center gap-2.5 border-t border-border pt-4">
+        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border pt-4">
           <button
             type="button"
             disabled={isPending}
             onClick={handleClose}
-            className="min-h-9 rounded-lg border border-border px-3.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+            className="min-h-9 cursor-pointer rounded-lg border border-border px-3.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
             Cancel
           </button>
-
-          {isNodeBlocked || isRackUnplaceNeeded ? (
-            <>
-              <button
-                type="button"
-                disabled={true}
-                className="min-h-9 cursor-not-allowed rounded-lg bg-destructive/40 px-3.5 py-2 text-xs font-medium text-destructive-foreground/70"
-              >
-                {isRackUnplaceNeeded ? 'Retire Rack' : 'Retire Node'}
-              </button>
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={handleUnmapOrUnplaceAndRetire}
-                className="min-h-9 rounded-lg bg-destructive px-3.5 py-2 text-xs font-medium text-destructive-foreground transition-colors hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-              >
-                {isPending
-                  ? 'Processing…'
-                  : isRackUnplaceNeeded
-                    ? 'Unplace & Retire Rack Now'
-                    : 'Unmap & Retire Node Now'}
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              disabled={isPending || hasNodesInRack}
-              onClick={handlePrimaryConfirm}
-              className={`min-h-9 rounded-lg px-4 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${copy.tone === 'critical' ? 'bg-destructive text-destructive-foreground hover:brightness-110' : copy.tone === 'restore' ? 'bg-neon-green text-slate-950 font-semibold hover:brightness-110' : 'bg-amber text-slate-950 font-semibold hover:brightness-110'}`}
-            >
-              {isPending ? 'Processing…' : copy.confirmLabel}
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={isPending || (isRetireRack && rackAssetsQuery.isLoading)}
+            onClick={handleConfirm}
+            className={`min-h-9 cursor-pointer rounded-lg px-4 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${
+              copy.tone === 'critical'
+                ? 'bg-destructive text-destructive-foreground hover:brightness-110'
+                : copy.tone === 'restore'
+                  ? 'bg-neon-green font-semibold text-slate-950 hover:brightness-110'
+                  : 'bg-amber font-semibold text-slate-950 hover:brightness-110'
+            }`}
+          >
+            {isPending ? (progressText ?? 'Processing…') : confirmLabel}
+          </button>
         </div>
       </div>
     </ModalLayout>

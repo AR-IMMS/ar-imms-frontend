@@ -70,6 +70,7 @@ export type LifecycleModalState = {
   displayName: string;
   isPlaced?: boolean;
   placedNodeCount?: number;
+  hasBoundAgent?: boolean;
   roomId?: string | null;
   siteId?: string | null;
 } | null;
@@ -81,11 +82,12 @@ export type PurgeModalState = {
   entityId: string;
   displayName: string;
   siteId?: string | null;
+  roomId?: string | null;
   activeRackCount?: number;
   isPlaced?: boolean;
   placedNodeCount?: number;
+  hasBoundAgent?: boolean;
   isMaintenance?: boolean;
-  hasPendingOp?: boolean;
 } | null;
 
 export interface ConfirmMoveTargetCoords {
@@ -171,7 +173,6 @@ export interface AssetStoreState {
   purgeModalState: PurgeModalState;
   assignNodeModalState: AssignNodeModalState;
   confirmMoveModalState: ConfirmMoveModalState;
-  pendingLifecycleOpsOpen: boolean;
   qrLookupModalOpen: boolean;
   qrMappings: Record<string, AssetApiQrMapping>;
 
@@ -217,7 +218,6 @@ export interface AssetStoreState {
   setPurgeModalState: (_state: PurgeModalState) => void;
   setAssignNodeModalState: (_state: AssignNodeModalState) => void;
   setConfirmMoveModalState: (_state: ConfirmMoveModalState) => void;
-  setPendingLifecycleOpsOpen: (_isOpen: boolean) => void;
   setQrLookupModalOpen: (_isOpen: boolean) => void;
   setQrMapping: (_mapping: AssetApiQrMapping) => void;
   removeQrMapping: (_targetType: AssetQrTargetType, _targetId: string) => void;

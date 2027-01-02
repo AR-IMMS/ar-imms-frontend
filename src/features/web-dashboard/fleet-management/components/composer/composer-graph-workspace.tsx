@@ -1,11 +1,13 @@
 'use client';
 
 import { useMemo } from 'react';
+import { Lock } from 'lucide-react';
 import type { FleetComposerNodeKind } from '@/types/fleet-config';
 import {
   FLEET_COMPOSER_KINDS,
   FLEET_GRAPH_LAYOUT,
 } from '../../lib/fleet-composer-constants';
+import { isManagedEgressNode } from '../../lib/fleet-composer-egress';
 import {
   countGraphNodes,
   getGraphNodes,
@@ -213,6 +215,7 @@ export function ComposerGraphWorkspace(props: ComposerWorkspaceProps) {
                 const selected =
                   selectedNode?.kind === kind && selectedNode.key === key;
                 const included = isIncluded(ref);
+                const locked = isManagedEgressNode(kind, node);
                 const label =
                   key.length > MAX_LABEL_CHARS
                     ? `${key.slice(0, MAX_LABEL_CHARS - 1)}…`
@@ -223,7 +226,7 @@ export function ComposerGraphWorkspace(props: ComposerWorkspaceProps) {
                     role="button"
                     tabIndex={0}
                     aria-pressed={selected}
-                    aria-label={`${FLEET_COMPONENT_KIND_LABEL[kind]} ${key}`}
+                    aria-label={`${FLEET_COMPONENT_KIND_LABEL[kind]} ${key}${locked ? ' (Egress Locked)' : ''}`}
                     transform={`translate(${columnX(kindIndex)} ${rowY(index)})`}
                     onClick={() => onSelectNode(selected ? null : ref)}
                     onKeyDown={(event) => {
@@ -243,9 +246,11 @@ export function ComposerGraphWorkspace(props: ComposerWorkspaceProps) {
                       className={
                         selected
                           ? 'fill-surface-2 stroke-primary'
-                          : included
-                            ? 'fill-surface-2 stroke-border'
-                            : 'fill-surface-1 stroke-border'
+                          : locked
+                            ? 'fill-surface-2 stroke-amber/50'
+                            : included
+                              ? 'fill-surface-2 stroke-border'
+                              : 'fill-surface-1 stroke-border'
                       }
                     />
                     <text
@@ -259,6 +264,16 @@ export function ComposerGraphWorkspace(props: ComposerWorkspaceProps) {
                     >
                       {label}
                     </text>
+                    {locked ? (
+                      <Lock
+                        x={nodeWidth - 20}
+                        y={nodeHeight / 2 - 6}
+                        width={12}
+                        height={12}
+                        className="text-amber"
+                        aria-hidden="true"
+                      />
+                    ) : null}
                   </g>
                 );
               })

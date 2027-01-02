@@ -82,16 +82,20 @@ function normalizeAssetPlacement(
 }
 
 function normalizeAssetTarget(raw: JsonRecord): AssetApiReference {
+  const rawType = raw.asset_type ?? raw.assetType;
+  const assetType =
+    rawType === 'PDU' || rawType === 'COOLING' ? rawType : 'NODE';
   return {
     id: readString(raw.id) ?? '',
     name: readString(raw.name) ?? '',
-    asset_type: 'NODE',
+    asset_type: assetType,
     lifecycle_state: toLifecycleState(
       raw.lifecycle_state ?? raw.lifecycleState
     ),
     current_placement: normalizeAssetPlacement(
       raw.current_placement ?? raw.currentPlacement
     ),
+    agent_id: readString(raw.agent_id ?? raw.agentId) ?? null,
   };
 }
 

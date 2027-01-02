@@ -3,7 +3,9 @@ import type {
   FleetComposerSchemaVersion,
 } from '@/types/fleet-config';
 import type {
+  FleetAgentConfigState,
   FleetAgentConnectivity,
+  FleetAgentManagedBy,
   FleetAgentOs,
   FleetAgentTrustStatus,
   FleetAssociationStatus,
@@ -11,8 +13,10 @@ import type {
 } from '@/types/fleet-inventory';
 import type {
   FleetAssignmentState,
+  FleetAuditExportFormat,
   FleetDeploymentStatus,
   FleetDeploymentTargetState,
+  FleetRolloutStrategy,
 } from '@/types/fleet-rollout';
 
 export const FLEET_DEFAULT_PAGE_LIMIT = 20;
@@ -49,6 +53,7 @@ export const FLEET_COMPOSER_SCHEMA_VERSION: FleetComposerSchemaVersion = 'v1';
 
 export const FLEET_ERROR_CODES = {
   SECRET_LITERAL_REJECTED: 'SECRET_LITERAL_REJECTED',
+  TEMPLATE_BUNDLE_CONFLICT: 'TEMPLATE_BUNDLE_CONFLICT',
   CONFLICT: 'CONFLICT',
   OWNED_BY_MANUAL: 'OWNED_BY_MANUAL',
   RESTART_COOLDOWN: 'RESTART_COOLDOWN',
@@ -58,17 +63,10 @@ export const FLEET_ERROR_CODES = {
 } as const;
 
 export const FLEET_TERMINAL_OPERATION_STATUSES: readonly FleetOperationStatus[] =
-  [
-    'SUCCEEDED',
-    'VERIFIED_HEALTHY',
-    'FAILED',
-    'COMPLETED',
-    'REJECTED',
-    'REQUIRES_ATTENTION',
-  ];
+  ['VERIFIED_HEALTHY', 'FAILED'];
 
 export const FLEET_IN_PROGRESS_ASSIGNMENT_STATES: readonly FleetAssignmentState[] =
-  ['DESIRED', 'RECEIVED', 'APPLYING', 'APPLIED'];
+  ['PENDING'];
 
 export const FLEET_TRUST_STATUS_LABEL: Record<FleetAgentTrustStatus, string> = {
   ACTIVE: 'Active',
@@ -116,18 +114,27 @@ export const FLEET_OS_LABEL: Record<FleetAgentOs, string> = {
   windows: 'Windows',
 };
 
+export const FLEET_CONFIG_STATE_LABEL: Record<FleetAgentConfigState, string> = {
+  CONVERGED: 'Converged',
+  PENDING: 'Pending',
+  ERROR: 'Error',
+  UNASSIGNED: 'Unassigned',
+};
+
+export const FLEET_AGENT_MANAGED_BY_LABEL: Record<FleetAgentManagedBy, string> =
+  {
+    POLICY: 'Policy',
+    MANUAL: 'Manual',
+  };
+
 export const FLEET_ASSIGNMENT_STATE_LABEL: Record<
   FleetAssignmentState,
   string
 > = {
-  DESIRED: 'DESIRED',
-  RECEIVED: 'RECEIVED',
-  APPLYING: 'APPLYING',
-  APPLIED: 'APPLIED',
-  EFFECTIVE: 'EFFECTIVE',
-  FAILED: 'FAILED',
-  CONFLICT: 'CONFLICT',
-  DRIFT_RECONCILE_HALTED: 'DRIFT RECONCILE HALTED',
+  PENDING: 'PENDING',
+  CONVERGED: 'CONVERGED',
+  ERROR: 'ERROR',
+  UNSPECIFIED: 'UNSPECIFIED',
 };
 
 export const FLEET_OPERATION_STATUS_LABEL: Record<
@@ -135,16 +142,8 @@ export const FLEET_OPERATION_STATUS_LABEL: Record<
   string
 > = {
   PENDING: 'PENDING',
-  SENT: 'SENT',
-  IN_PROGRESS: 'IN PROGRESS',
-  SUCCEEDED: 'SUCCEEDED',
   VERIFIED_HEALTHY: 'VERIFIED HEALTHY',
   FAILED: 'FAILED',
-  ACCEPTED: 'ACCEPTED',
-  RUNNING: 'RUNNING',
-  COMPLETED: 'COMPLETED',
-  REJECTED: 'REJECTED',
-  REQUIRES_ATTENTION: 'REQUIRES ATTENTION',
 };
 
 export const FLEET_COMPONENT_KIND_LABEL: Record<FleetComponentKind, string> = {
@@ -164,26 +163,57 @@ export const FLEET_DEPLOYMENT_STATUS_LABEL: Record<
   FleetDeploymentStatus,
   string
 > = {
-  IN_PROGRESS: 'IN PROGRESS',
-  COMPLETED: 'COMPLETED',
-  COMPLETED_WITH_FAILURES: 'COMPLETED WITH FAILURES',
+  IN_PROGRESS: 'Rolling out',
+  COMPLETED: 'Succeeded',
+  COMPLETED_WITH_FAILURES: 'Completed with errors',
+  SCHEDULED: 'Scheduled',
+  PAUSED: 'Paused',
+  ROLLED_BACK: 'Rolled back',
+  CANCELLED: 'Cancelled',
+  UNSPECIFIED: 'Unspecified',
 };
+
+export const FLEET_ROLLOUT_STRATEGY_LABEL: Record<
+  FleetRolloutStrategy,
+  string
+> = {
+  immediate: 'Immediate',
+  canary: 'Canary',
+  rolling: 'Rolling Waves',
+};
+
+export const FLEET_AUDIT_EXPORT_FORMATS: readonly FleetAuditExportFormat[] = [
+  'ndjson',
+  'cef',
+];
 
 export const FLEET_DEPLOYMENT_TARGET_STATE_LABEL: Record<
   FleetDeploymentTargetState,
   string
 > = {
-  PENDING_OFFLINE: 'PENDING OFFLINE',
-  IN_PROGRESS: 'IN PROGRESS',
-  EFFECTIVE: 'EFFECTIVE',
-  FAILED: 'FAILED',
+  QUEUED: 'QUEUED',
+  DISPATCHED: 'DISPATCHED',
   SKIPPED: 'SKIPPED',
   UNSPECIFIED: 'UNSPECIFIED',
 };
 
 export const FLEET_SKIP_REASON_LABEL: Record<string, string> = {
   OWNED_BY_MANUAL: 'Manual lock',
+  AGENT_NOT_FOUND_OR_REVOKED: 'Agent not found or revoked',
+  INCOMPATIBLE_RUNTIME: 'Incompatible runtime',
+  DEPLOYMENT_CANCELLED: 'Deployment cancelled',
+  MISSING_ENV_VARS: 'Missing required env vars',
   SUPERSEDED_BY_NEWER_DEPLOYMENT: 'Superseded by newer deployment',
+  AUTO_ROLLBACK: 'Auto-rollback triggered',
+  CANARY_HELD: 'Held at canary gate',
+};
+
+export const FLEET_PACKAGE_STATUS_LABEL: Record<string, string> = {
+  PENDING: 'Pending',
+  DOWNLOADING: 'Downloading',
+  INSTALLING: 'Installing',
+  INSTALLED: 'Installed',
+  INSTALL_FAILED: 'Install Failed',
 };
 
 export const FLEET_AUDIT_KNOWN_ACTIONS = [
@@ -201,6 +231,6 @@ export const FLEET_AUDIT_KNOWN_ACTIONS = [
   'fleet.snapshot.captured',
   'fleet.collector.restarted',
   'agent_management.fleet_invitation.created',
-  'agent_management.fleet_enrollment.synchronized',
+  'agent_management.fleet_invitation.cancelled',
   'agent_management.fleet_association.unlinked',
 ] as const;

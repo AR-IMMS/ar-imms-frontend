@@ -13,6 +13,7 @@ import type {
 import type {
   FleetAssignmentState,
   FleetDeploymentStatus,
+  FleetDeploymentTargetAssignmentState,
   FleetDeploymentTargetState,
 } from '@/types/fleet-rollout';
 import {
@@ -33,7 +34,9 @@ import {
 import {
   FLEET_ASSIGNMENT_STATE_STYLES,
   FLEET_CONNECTIVITY_STYLES,
+  FLEET_DEPLOYMENT_STATUS_DOT_STYLES,
   FLEET_DEPLOYMENT_STATUS_STYLES,
+  FLEET_DEPLOYMENT_TARGET_ASSIGNMENT_STATE_STYLES,
   FLEET_DEPLOYMENT_TARGET_STATE_STYLES,
   FLEET_OPERATION_STATUS_STYLES,
   FLEET_OS_STYLES,
@@ -126,7 +129,7 @@ export function FleetRevisionSourceBadge({
 }) {
   if (!source) {
     return (
-      <span className="inline-flex items-center rounded border border-border bg-surface-2 px-2 py-0.5 font-mono text-xs text-muted-foreground">
+      <span className="inline-flex items-center rounded-md border border-border bg-surface-2 px-2.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap text-muted-foreground">
         Unknown
       </span>
     );
@@ -134,7 +137,7 @@ export function FleetRevisionSourceBadge({
 
   return (
     <span
-      className={`${BASE_BADGE_CLASS} ${FLEET_REVISION_SOURCE_STYLES[source]}`}
+      className={`inline-flex items-center rounded-md border px-2.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap ${FLEET_REVISION_SOURCE_STYLES[source]}`}
     >
       {FLEET_REVISION_SOURCE_LABEL[source]}
     </span>
@@ -176,8 +179,12 @@ export function FleetDeploymentStatusBadge({
 }) {
   if (!status) {
     return (
-      <span className="inline-flex items-center rounded border border-border bg-surface-2 px-2 py-0.5 font-mono uppercase text-xs text-muted-foreground">
-        Unknown
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2.5 py-0.5 text-xs font-medium whitespace-nowrap text-muted-foreground">
+        <span
+          aria-hidden="true"
+          className="size-1.5 shrink-0 rounded-full bg-muted-foreground"
+        />
+        <span>Unknown</span>
       </span>
     );
   }
@@ -186,11 +193,26 @@ export function FleetDeploymentStatusBadge({
   const styleClass = isKnown
     ? FLEET_DEPLOYMENT_STATUS_STYLES[status as FleetDeploymentStatus]
     : 'border-border bg-surface-2 text-muted-foreground';
+  const dotClass = isKnown
+    ? FLEET_DEPLOYMENT_STATUS_DOT_STYLES[status as FleetDeploymentStatus]
+    : 'bg-muted-foreground';
   const label = isKnown
     ? FLEET_DEPLOYMENT_STATUS_LABEL[status as FleetDeploymentStatus]
     : status;
 
-  return <span className={`${BASE_BADGE_CLASS} ${styleClass}`}>{label}</span>;
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${styleClass}`}
+    >
+      <span
+        aria-hidden="true"
+        className={`size-1.5 shrink-0 rounded-full ${dotClass} ${
+          status === 'IN_PROGRESS' ? 'animate-pulse' : ''
+        }`}
+      />
+      <span>{label}</span>
+    </span>
+  );
 }
 
 export function FleetDeploymentTargetStateBadge({
@@ -215,4 +237,28 @@ export function FleetDeploymentTargetStateBadge({
     : state;
 
   return <span className={`${BASE_BADGE_CLASS} ${styleClass}`}>{label}</span>;
+}
+
+export function FleetDeploymentTargetAssignmentStateBadge({
+  assignmentState,
+}: {
+  assignmentState?: FleetDeploymentTargetAssignmentState | (string & {}) | null;
+}) {
+  if (!assignmentState) {
+    return null;
+  }
+
+  const isKnown =
+    assignmentState in FLEET_DEPLOYMENT_TARGET_ASSIGNMENT_STATE_STYLES;
+  const styleClass = isKnown
+    ? FLEET_DEPLOYMENT_TARGET_ASSIGNMENT_STATE_STYLES[
+        assignmentState as FleetDeploymentTargetAssignmentState
+      ]
+    : 'border-border bg-surface-2 text-muted-foreground';
+
+  return (
+    <span className={`${BASE_BADGE_CLASS} ${styleClass}`}>
+      {assignmentState}
+    </span>
+  );
 }

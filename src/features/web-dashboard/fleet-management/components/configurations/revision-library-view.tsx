@@ -2,17 +2,14 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { FileCode2, GitCompareArrows, Layers } from 'lucide-react';
+import { GitCompareArrows, Layers, Plus } from 'lucide-react';
 import { useFleetPermissions } from '@/hooks/fleet/use-fleet-permissions';
-import type { FleetRevisionSummary } from '@/types/fleet-config';
+import type { FleetConfigurationSummary } from '@/types/fleet-config';
 import { useFleetStore } from '../../hooks/useFleetStore';
 import { FLEET_ROUTES } from '../../lib/fleet-ui-constants';
-import { VisualComposerModal } from '../composer/visual-composer-modal';
 import { FleetCursorPagination } from '../shared/fleet-cursor-pagination';
 import { useRevisionLibrary } from './hooks/use-revision-library';
-import { RawYamlEditorModal } from './raw-yaml-editor-modal';
 import { RevisionCompareModal } from './revision-compare-modal';
-import { RevisionDetailPanel } from './revision-detail-panel';
 import { RevisionLibraryFilters } from './revision-library-filters';
 import { RevisionLibraryTable } from './revision-library-table';
 
@@ -27,13 +24,11 @@ export default function RevisionLibraryView() {
   const setSelectedDeployRevisionId = useFleetStore(
     (s) => s.setSelectedDeployRevisionId
   );
-  const openRawYamlModal = useFleetStore((s) => s.openRawYamlModal);
-  const openComposerModal = useFleetStore((s) => s.openComposerModal);
 
   const library = useRevisionLibrary(canReadFleet);
 
-  function handleBulkDeploy(revision: FleetRevisionSummary) {
-    setSelectedDeployRevisionId(revision.revision_id);
+  function handleBulkDeploy(config: FleetConfigurationSummary) {
+    setSelectedDeployRevisionId(config.latest_revision_id);
     router.push(FLEET_ROUTES.deployments);
   }
 
@@ -57,19 +52,23 @@ export default function RevisionLibraryView() {
               <>
                 <button
                   type="button"
-                  onClick={() => openRawYamlModal()}
+                  onClick={() =>
+                    router.push(
+                      FLEET_ROUTES.configurationNew({ mode: 'templates' })
+                    )
+                  }
                   className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-1 px-3.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/50 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <FileCode2 className="size-3.5" aria-hidden="true" />
-                  <span>New from YAML</span>
+                  <Layers className="size-3.5" aria-hidden="true" />
+                  <span>Templates</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => openComposerModal()}
+                  onClick={() => router.push(FLEET_ROUTES.configurationNew())}
                   className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <Layers className="size-3.5" aria-hidden="true" />
-                  <span>Visual Composer</span>
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  <span>New Configuration</span>
                 </button>
               </>
             ) : null}
@@ -89,9 +88,15 @@ export default function RevisionLibraryView() {
           <>
             <div className="shrink-0 space-y-3">
               <RevisionLibraryFilters
+                platform={library.platform}
                 source={library.source}
                 searchValue={library.searchValue}
                 isExactLookup={library.isExactUuidLookup}
+                onPlatformChange={(next) => {
+                  library.setPlatform(next);
+                  library.pagination.reset();
+                  setSelectedRevisionId(null);
+                }}
                 onSourceChange={(next) => {
                   library.setSource(next);
                   library.pagination.reset();
@@ -99,6 +104,7 @@ export default function RevisionLibraryView() {
                 }}
                 onSearchChange={(val) => {
                   library.setSearchValue(val);
+                  library.pagination.reset();
                   setSelectedRevisionId(null);
                 }}
               />
@@ -115,7 +121,7 @@ export default function RevisionLibraryView() {
 
             <div className="flex flex-1 min-h-0 flex-col">
               <RevisionLibraryTable
-                revisions={library.visibleRevisions}
+                configurations={library.visibleConfigurations}
                 selectedRevisionId={selectedRevisionId}
                 cloningId={library.cloningId}
                 isLoading={library.tableLoading}
@@ -125,15 +131,19 @@ export default function RevisionLibraryView() {
                 canWriteConfig={canWriteFleetConfig}
                 canDeploy={canExecuteRollout}
                 onRetry={library.retry}
-                onSelect={(id) =>
-                  setSelectedRevisionId(selectedRevisionId === id ? null : id)
+                onSelect={(configId) =>
+                  router.push(FLEET_ROUTES.configurationDetail(configId))
                 }
-                onClone={(rev) => void library.handleCloneRaw(rev)}
-                onCloneToComposer={(rev) =>
-                  void library.handleCloneToComposer(rev)
+                onClone={(cfg) =>
+                  router.push(
+                    FLEET_ROUTES.configurationNew({
+                      mode: 'yaml',
+                      cloneFrom: cfg.config_id,
+                    })
+                  )
                 }
                 onDeploy={handleBulkDeploy}
-                onCreate={() => openRawYamlModal()}
+                onCreate={() => router.push(FLEET_ROUTES.configurationNew())}
               />
             </div>
 
@@ -141,7 +151,7 @@ export default function RevisionLibraryView() {
               <div className="shrink-0">
                 <FleetCursorPagination
                   pageIndex={library.pagination.pageIndex}
-                  itemCount={library.visibleRevisions.length}
+                  itemCount={library.visibleConfigurations.length}
                   hasPrevious={library.pagination.hasPrevious}
                   nextCursor={library.pagination.nextCursor}
                   canQuery={canReadFleet}
@@ -159,27 +169,16 @@ export default function RevisionLibraryView() {
         )}
       </div>
 
-      {selectedRevisionId && canReadFleet ? (
-        <RevisionDetailPanel
-          key={selectedRevisionId}
-          revisionId={selectedRevisionId}
-          onClose={() => setSelectedRevisionId(null)}
-        />
-      ) : null}
-
       {compareOpen && canReadFleet ? (
         <RevisionCompareModal
-          initialBaseId={library.visibleRevisions[1]?.revision_id ?? ''}
-          initialTargetId={library.visibleRevisions[0]?.revision_id ?? ''}
+          initialBaseId={
+            library.visibleConfigurations[1]?.latest_revision_id ?? ''
+          }
+          initialTargetId={
+            library.visibleConfigurations[0]?.latest_revision_id ?? ''
+          }
           onClose={() => setCompareOpen(false)}
         />
-      ) : null}
-
-      {canWriteFleetConfig ? (
-        <>
-          <RawYamlEditorModal />
-          <VisualComposerModal />
-        </>
       ) : null}
     </div>
   );

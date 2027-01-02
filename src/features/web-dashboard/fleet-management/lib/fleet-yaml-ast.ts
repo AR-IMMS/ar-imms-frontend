@@ -7,7 +7,10 @@ import {
   parseDocument,
 } from 'yaml';
 import { FLEET_ENV_REFERENCE_PREFIX } from './fleet-composer-constants';
-import { parseDiagnosticLine } from './fleet-composer-secrets';
+import {
+  extractEnvFallbackDefault,
+  parseDiagnosticLine,
+} from './fleet-composer-secrets';
 
 export interface FleetYamlSyntaxError {
   line: number;
@@ -65,7 +68,14 @@ function sanitizeEnvVar(path: string, key: string): string {
 
 function classifySecretReason(key: string, value: string): string | null {
   const trimmed = value.trim();
-  if (!trimmed || trimmed.includes(FLEET_ENV_REFERENCE_PREFIX)) {
+  if (!trimmed) {
+    return null;
+  }
+  const fallback = extractEnvFallbackDefault(trimmed);
+  if (fallback) {
+    return `Env fallback literal "\${env:${fallback.varName}:-...}" rejected — use "\${env:${fallback.varName}}"`;
+  }
+  if (trimmed.includes(FLEET_ENV_REFERENCE_PREFIX)) {
     return null;
   }
   if (PEM_KEY_PATTERN.test(trimmed)) {
@@ -138,6 +148,7 @@ export function findYamlSecretFindings(yamlText: string): FleetSecretFinding[] {
       if (!reason) {
         return;
       }
+      const fallback = extractEnvFallbackDefault(node.value.trim());
       const startOffset = node.range?.[0] ?? 0;
       const valueEnd = node.range?.[1];
       const { line, col } = toLineCol(lineCounter, startOffset);
@@ -147,7 +158,7 @@ export function findYamlSecretFindings(yamlText: string): FleetSecretFinding[] {
         path: path || lastKey || 'value',
         key: lastKey || 'secret',
         reason,
-        suggestedEnvVar: sanitizeEnvVar(path, lastKey),
+        suggestedEnvVar: fallback?.varName || sanitizeEnvVar(path, lastKey),
         ...(typeof node.range?.[0] === 'number' && typeof valueEnd === 'number'
           ? { range: [node.range[0], valueEnd] as [number, number] }
           : {}),

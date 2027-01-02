@@ -210,6 +210,10 @@ async function session(browser, role) {
       );
     }
 
+    if (p === '/api/v1/tickets/metadata/states') {
+      assert.equal(method, 'GET');
+      return route.fulfill(payload({ NEW: 1, OPEN: 2, PENDING: 3, CLOSED: 4 }));
+    }
     if (p === '/api/v1/tickets/metadata/priorities' && priorityFailure)
       return route.fulfill({
         status: 503,
@@ -400,6 +404,13 @@ async function session(browser, role) {
     if (role === 'TECHNICIAN' && !assigned)
       return route.fulfill(problem(404, 'NOT_FOUND', 'Ticket unavailable'));
     if (method === 'GET') {
+      if (action === 'responsibilities')
+        return route.fulfill(
+          payload({
+            business_owner_name: 'Preview Operator',
+            assignee_name: 'Preview Technician',
+          })
+        );
       if (action === 'articles') return route.fulfill(paged(articles));
       if (action === 'links')
         return route.fulfill(
@@ -468,13 +479,15 @@ async function signIn(page, role) {
   await page.getByRole('button', { name: /sign in/i }).click();
   const landing = {
     OPERATOR: '/assets',
-    TECHNICIAN: '/tickets/me',
+    TECHNICIAN: '/assets',
     IT_ADMIN: '/users',
   };
   await page.waitForURL(origin + landing[role]);
-  if (role === 'OPERATOR') {
+  if (role !== 'IT_ADMIN') {
     await page.getByRole('link', { name: 'Alerts & Tickets' }).click();
-    await page.waitForURL(origin + '/tickets');
+    await page.waitForURL(
+      origin + (role === 'TECHNICIAN' ? '/tickets/me' : '/tickets')
+    );
   }
 }
 async function seen(locator) {
@@ -504,6 +517,11 @@ const snapshot = (page, name) =>
     const op = await session(browser, 'OPERATOR');
     await seen(op.page.getByRole('heading', { name: 'Ticket Management' }));
     await seen(op.page.getByText('Sensor inspection', { exact: true }));
+    await seen(
+      op.page
+        .getByRole('row', { name: /Sensor inspection/ })
+        .getByText('NEW', { exact: false })
+    );
     const bell = op.page.getByLabel('Ticket notifications', { exact: true });
     await seen(bell.getByText('Notifications', { exact: true }));
     const notificationResponse = (response) =>
@@ -628,6 +646,20 @@ const snapshot = (page, name) =>
     await click(saved, 'Retry same request');
     await op.page.waitForURL('**/tickets/323');
     await seen(op.page.getByRole('heading', { name: 'Sensor inspection' }));
+    const responsibilities = op.page
+      .locator('section')
+      .filter({
+        has: op.page.getByRole('heading', {
+          name: 'Responsibilities',
+          exact: true,
+        }),
+      })
+      .last();
+    await seen(responsibilities.getByText('Preview Operator', { exact: true }));
+    await seen(
+      responsibilities.getByText('Preview Technician', { exact: true })
+    );
+    await seen(op.page.getByRole('button', { name: 'Update progress' }));
     const creates = bodyCalls.filter((call) => call.p === '/api/v1/tickets');
     assert.equal(creates.length, 2);
     assert.deepEqual(creates[0], creates[1]);
@@ -883,7 +915,8 @@ const snapshot = (page, name) =>
     );
     assert.equal(await it.page.getByLabel('Ticket notifications').count(), 0);
     await it.page.goto(origin + '/tickets/323');
-    await seen(it.page.getByRole('heading', { name: 'Ticket access denied' }));
+    await it.page.waitForURL(origin + '/403');
+    await seen(it.page.getByRole('heading', { name: 'Access denied' }));
     assert.equal(
       requests.some(
         (r) =>
@@ -902,7 +935,7 @@ const snapshot = (page, name) =>
       false
     );
     console.log(
-      'PASS Edge with fake Core: notification badge/read/link, list/cursor, create and same-key retry, edit, responsibilities, Asset links, Technician progress, Article 401/refresh and plain text, Evidence PNG/PDF and download, Archive/Restore, loss of access, Owner close, reopen, dependency error and IT Admin denial'
+      'PASS Edge with fake Core: live state catalog, responsibility names, notification badge/read/link, list/cursor, create and same-key retry, edit, responsibilities, Asset links, Technician progress, Article 401/refresh and plain text, Evidence PNG/PDF and download, Archive/Restore, loss of access, Owner close, reopen, dependency error and IT Admin denial'
     );
   } finally {
     await browser.close();
